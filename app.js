@@ -178,8 +178,9 @@ function filterImgs(list) {
   const seen = new Set(), out = [];
   for (const im of list) {
     const src = im.src.replace(/&amp;/g, '&');
-    if (/\.(svg|gif|ico)(\?|$)/i.test(src)) continue;
-    if (/logo|icon|avatar|sprite|banner|pixel|1x1|blank|placeholder|emoji|qrcode|button/i.test(src)) continue;
+    if (/\.(svg|gif|ico|html?|php|aspx?)(\?|$)/i.test(src)) continue;
+    if (/logo|icon|avatar|sprite|banner|pixel|1x1|blank|placeholder|emoji|qrcode|button|\/graphics\/|restruct\/i\/|avplayer|doubleclick|googlesyndication|adsystem|\/ads?\//i.test(src)) continue;
+    if (/^(e\.)?vnexpress\.net$|^(download|tải)/i.test((im.alt || '').trim())) continue;
     const k = src.split('?')[0];
     if (seen.has(k)) continue; seen.add(k);
     out.push({ src, alt: (im.alt || '').slice(0, 160) });
