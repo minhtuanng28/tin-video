@@ -2,10 +2,11 @@
 // đọc bài → ảnh → Gemini viết kịch bản → fact-check → giọng AI → khớp phụ đề → nhạc + SFX → dựng MP4 (canvas + Mediabunny)
 import { VOICES, PROVIDERS, voiceKey, findVoice, SAMPLE } from './voices.js?v=5';
 import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=5';
+import { TRACKS, renderTrack } from './music.js?v=9';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const FPS = 30, OUTRO = 2.6, INTRO = 1.4, VPAD = 0.25;
+const FPS = 30, OUTRO = 3.3, INTRO = 1.4, VPAD = 0.25;
 let W = 1080, H = 1920;
 const WPS = { vi: 3.4, en: 2.6 };
 
@@ -21,6 +22,7 @@ const DEFAULTS = {
   intro: true, band: true, badge: true, wm: true, outroOn: true, stats: true, sfx: true, progress: true,
   bgmVol: 0.12, quality: 'high', webImages: true, brief: '', len: 60, mode: 'check',
   vbeeAppId: '', vbeeToken: '', myVoices: [], voiceSource: 'ai',
+  cta: 'Click follow', bgmTrack: 'news', defaultLogo: true,
 };
 PROVIDERS.vbee = { name: 'Vbee', note: 'giọng nhân bản trên Vbee, cần App ID + Token + điểm API' };
 const saved = safeJSON(localStorage.getItem('tv_settings')) || {};
@@ -72,7 +74,7 @@ async function idbGet(k) { try { const db = await idb(); return await new Promis
 
 // ================================================================ settings dialog
 const dlg = $('#dlg');
-const FIELDS = ['geminiKey', 'textModel', 'ttsModel', 'elevenKey', 'elevenModel', 'azureKey', 'azureRegion', 'fptKey', 'fptSpeed', 'jinaKey', 'vbeeAppId', 'vbeeToken', 'channel', 'handle', 'introTag', 'bandText', 'outro', 'wmPos', 'wmOpacity', 'pron'];
+const FIELDS = ['geminiKey', 'textModel', 'ttsModel', 'elevenKey', 'elevenModel', 'azureKey', 'azureRegion', 'fptKey', 'fptSpeed', 'jinaKey', 'vbeeAppId', 'vbeeToken', 'channel', 'handle', 'introTag', 'bandText', 'outro', 'cta', 'wmPos', 'wmOpacity', 'pron'];
 function fillSettings() { FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k] ?? ''; }); }
 function readSettings() {
   FIELDS.forEach(k => { const el = $('#s_' + k); if (!el) return; S[k] = (el.type === 'range' || el.type === 'number') ? (parseFloat(el.value) || 0) : (el.tagName === 'TEXTAREA' ? el.value : el.value.trim()); });
@@ -87,10 +89,13 @@ $('#s_logo').onchange = async e => {
   const data = await f.arrayBuffer(); await idbSet('logo', { name: f.name, type: f.type, data });
   await loadLogo(); log('Đã lưu logo.', 'o');
 };
-$('#btnClearLogo').onclick = async () => { await idbSet('logo', null); state.logo = null; $('#logoPrev').style.backgroundImage = ''; $('#s_logo').value = ''; refreshPreview(); };
+$('#btnClearLogo').onclick = async () => { await idbSet('logo', null); S.defaultLogo = false; saveS(); state.logo = null; $('#logoPrev').style.backgroundImage = ''; $('#s_logo').value = ''; refreshPreview(); };
+$('#btnDefaultLogo').onclick = async () => { await idbSet('logo', null); S.defaultLogo = true; saveS(); $('#s_logo').value = ''; await loadLogo(); log('Đang dùng logo Mintun mặc định.', 'o'); };
 async function loadLogo() {
-  const L = await idbGet('logo'); if (!L?.data) return;
-  const url = URL.createObjectURL(new Blob([L.data], { type: L.type || 'image/png' }));
+  const L = await idbGet('logo'); let url = null;
+  if (L?.data) url = URL.createObjectURL(new Blob([L.data], { type: L.type || 'image/png' }));
+  else if (S.defaultLogo !== false) url = 'assets/logo-mintun.png?v=1';
+  if (!url) { state.logo = null; return; }
   try { state.logo = await loadImg(url); $('#logoPrev').style.backgroundImage = `url(${url})`; refreshPreview(); } catch {}
 }
 
@@ -125,11 +130,13 @@ function initStyle() {
   ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
   bindOpt('bgmVol', 'bgmVol', () => $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%');
   $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%';
+  $('#o_bgmTrack').innerHTML = '<option value="none">Không nhạc nền</option>' + Object.entries(TRACKS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('') + '<option value="mine">Nhạc của tôi (tải lên)</option>';
+  bindOpt('bgmTrack', 'bgmTrack', updateBgmUI); updateBgmUI();
   $('#o_bgm').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    state.bgm = await f.arrayBuffer(); await idbSet('bgm', { name: f.name, data: state.bgm }); $('#bgmName').textContent = 'Nhạc nền: ' + f.name;
+    state.bgm = await f.arrayBuffer(); await idbSet('bgm', { name: f.name, data: state.bgm }); state.bgmName = f.name; updateBgmUI();
   };
-  $('#btnClearBgm').onclick = async () => { state.bgm = null; await idbSet('bgm', null); $('#bgmName').textContent = 'Chưa có nhạc nền.'; $('#o_bgm').value = ''; };
+  $('#btnBgmPrev').onclick = previewBgm;
   renderThemes(); renderVoices();
 }
 function renderThemes() {
@@ -209,6 +216,26 @@ async function previewVoice(v, btn) {
     a.src = url; await a.play();
   } catch (e) { log(e.message, 'e'); alert(e.message); }
   finally { btn.textContent = '▶'; btn.disabled = false; }
+}
+
+function updateBgmUI() {
+  const v = S.bgmTrack; $('#o_bgmTrack').value = v;
+  $('#bgmMine').classList.toggle('hidden', v !== 'mine');
+  $('#btnBgmPrev').disabled = v === 'none';
+  $('#bgmName').textContent = v === 'none' ? 'Video không có nhạc nền.' : v === 'mine' ? (state.bgm ? 'Nhạc của bạn: ' + (state.bgmName || 'đã tải lên') : 'Chọn file mp3 của bạn.') : 'Nhạc tự tạo trên trình duyệt, không vướng bản quyền.';
+}
+let bgmPlaying = null;
+async function previewBgm() {
+  const b = $('#btnBgmPrev');
+  if (bgmPlaying) { try { bgmPlaying.stop(); } catch {} bgmPlaying = null; b.textContent = '▶ Nghe'; return; }
+  try {
+    b.textContent = '…'; let buf;
+    if (S.bgmTrack === 'mine') { if (!state.bgm) return alert('Chưa tải file nhạc.'); buf = await audioCtx().decodeAudioData(state.bgm.slice(0)); }
+    else buf = await renderTrack(S.bgmTrack, 14);
+    const ac = audioCtx(); await ac.resume(); const src = ac.createBufferSource(), g = ac.createGain();
+    g.gain.value = Math.min(2, S.bgmVol / 0.12); src.buffer = buf; src.connect(g).connect(ac.destination); src.start(0, 0, 14);
+    bgmPlaying = src; b.textContent = '■ Dừng'; src.onended = () => { if (bgmPlaying === src) { bgmPlaying = null; b.textContent = '▶ Nghe'; } };
+  } catch (e) { b.textContent = '▶ Nghe'; alert('Không phát được: ' + e.message); }
 }
 
 // ================================================================ step 1: sources
@@ -852,9 +879,14 @@ function showCaption() {
 async function mixAudio(voice, tl) {
   const rate = 48000, duration = tl.duration, oc = new OfflineAudioContext(2, Math.ceil(duration * rate), rate);
   const v = oc.createBufferSource(); v.buffer = voice; v.connect(oc.destination); v.start(tl.voiceStart);
-  if (state.bgm && S.bgmVol > 0) {
+  let mb = null;
+  try {
+    if (S.bgmTrack === 'mine' && state.bgm) mb = await oc.decodeAudioData(state.bgm.slice(0));
+    else if (TRACKS[S.bgmTrack]) mb = await renderTrack(S.bgmTrack, duration);
+  } catch { log('Không đọc được nhạc nền, bỏ qua.', 'w'); }
+  if (mb && S.bgmVol > 0) {
     try {
-      const mb = await oc.decodeAudioData(state.bgm.slice(0)); const m = oc.createBufferSource(); m.buffer = mb; m.loop = true;
+      const m = oc.createBufferSource(); m.buffer = mb; m.loop = true;
       const g = oc.createGain(), vol = S.bgmVol, os = tl.outroStart;
       g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(tl.intro ? vol * 2 : vol, 0.4);
       if (tl.intro) { g.gain.setValueAtTime(vol * 2, tl.intro - 0.2); g.gain.linearRampToValueAtTime(vol, tl.intro + 0.2); }
@@ -1085,24 +1117,58 @@ function drawIntro(t, D, L, alpha) {
   ctx.fillStyle = S.color; ctx.fillText(tag, W / 2, ty + 2 * s);
   ctx.restore(); ctx.textAlign = 'left';
 }
+function drawCursor(x, y, k, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(1.9 * s * k, 1.9 * s * k);
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 34); ctx.lineTo(9, 26); ctx.lineTo(15, 40); ctx.lineTo(21, 37); ctx.lineTo(15, 24); ctx.lineTo(27, 24); ctx.closePath();
+  ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 8; ctx.fillStyle = '#fff'; ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = 2.4; ctx.strokeStyle = '#111'; ctx.lineJoin = 'round'; ctx.stroke();
+  ctx.restore();
+}
+function heart(x, y, r) { ctx.beginPath(); ctx.moveTo(x, y + r * 0.35); ctx.bezierCurveTo(x, y - r * 0.3, x - r, y - r * 0.3, x - r, y + r * 0.25); ctx.bezierCurveTo(x - r, y + r * 0.7, x, y + r * 1.05, x, y + r * 1.3); ctx.bezierCurveTo(x, y + r * 1.05, x + r, y + r * 0.7, x + r, y + r * 0.25); ctx.bezierCurveTo(x + r, y - r * 0.3, x, y - r * 0.3, x, y + r * 0.35); ctx.fill(); }
 function drawOutro(dt, L, th) {
-  const s = L.s, a = ease(dt / 0.5);
-  ctx.fillStyle = `rgba(0,0,0,${0.78 * a})`; ctx.fillRect(0, 0, W, H);
+  const s = L.s, a = ease(dt / 0.45), land = W > H, en = S.lang === 'en';
+  ctx.fillStyle = `rgba(0,0,0,${0.82 * a})`; ctx.fillRect(0, 0, W, H);
+  const rg = ctx.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, Math.max(W, H) * 0.55);
+  rg.addColorStop(0, `rgba(${hexRgb(S.color)},${0.32 * a})`); rg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const size = 210 * s, cy = H / 2 - 170 * s, k = easeBack(dt / 0.5);
-  ctx.save(); ctx.translate(W / 2, cy); ctx.scale(k, k);
-  if (state.logo) { const lw = size * state.logo.naturalWidth / state.logo.naturalHeight; ctx.drawImage(state.logo, -lw / 2, -size / 2, lw, size); }
-  else { ctx.fillStyle = S.color; rr(ctx, -size / 2, -size / 2, size, size, 50 * s); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `900 ${120 * s}px ${FF()}`; ctx.fillText((S.channel || 'T')[0].toUpperCase(), 0, 8 * s); }
+  // avatar / logo
+  const size = (land ? 250 : H / W > 1.5 ? 360 : 280) * s, cy = land ? H * 0.27 : H * (H / W > 1.5 ? 0.3 : 0.27), k = easeBack(dt / 0.55);
+  ctx.save(); ctx.translate(W / 2, cy); ctx.scale(k, k); ctx.rotate(Math.sin(dt * 2.2) * 0.03);
+  if (state.logo) { const r = state.logo.naturalWidth / state.logo.naturalHeight, lw = r >= 1 ? size : size * r, lh = r >= 1 ? size / r : size; ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 30 * s; ctx.drawImage(state.logo, -lw / 2, -lh / 2, lw, lh); ctx.shadowBlur = 0; }
+  else { ctx.fillStyle = S.color; rr(ctx, -size / 2, -size / 2, size, size, 60 * s); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `900 ${size * 0.55}px ${FF()}`; ctx.fillText((S.channel || 'T')[0].toUpperCase(), 0, size * 0.04); }
   ctx.restore();
-  ctx.fillStyle = '#fff'; ctx.font = `900 ${84 * s}px ${FF()}`; ctx.fillText(S.channel || '', W / 2, cy + size / 2 + 80 * s);
-  if (S.handle) { ctx.font = `600 ${38 * s}px ${FF()}`; ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(S.handle, W / 2, cy + size / 2 + 145 * s); }
-  ctx.font = `600 ${40 * s}px ${FF()}`; ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  const lines = wrap(ctx, S.outro || '', W - 200 * s).slice(0, 2); lines.forEach((ln, i) => ctx.fillText(ln, W / 2, cy + size / 2 + 215 * s + i * 54 * s));
-  const by = cy + size / 2 + 215 * s + lines.length * 54 * s + 50 * s, label = S.lang === 'en' ? '+ Follow' : '+ Theo dõi';
-  ctx.font = `800 ${40 * s}px ${FF()}`; const bw = ctx.measureText(label).width + 80 * s, pulse = 1 + 0.04 * Math.sin(dt * 7);
-  ctx.translate(W / 2, by); ctx.scale(pulse, pulse); ctx.fillStyle = S.color; rr(ctx, -bw / 2, -38 * s, bw, 76 * s, 38 * s); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.fillText(label, 0, 2 * s);
+  let y = cy + size / 2 + 70 * s;
+  ctx.fillStyle = '#fff'; ctx.font = `900 ${80 * s}px ${FF()}`; ctx.fillText(S.channel || '', W / 2, y);
+  if (S.handle) { y += 62 * s; ctx.font = `600 ${38 * s}px ${FF()}`; ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.fillText(S.handle, W / 2, y); }
+  // CTA
+  const ca = ease((dt - 0.35) / 0.4); y += 110 * s;
+  ctx.globalAlpha = a * ca; ctx.font = `900 ${70 * s}px ${FF()}`; ctx.fillStyle = S.hl; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 16 * s;
+  ctx.fillText(S.cta || 'Click follow', W / 2, y + (1 - ca) * 30 * s); ctx.shadowBlur = 0;
+  const ay = y + 62 * s + Math.sin(dt * 9) * 9 * s;
+  ctx.strokeStyle = S.hl; ctx.lineWidth = 9 * s; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(W / 2 - 26 * s, ay - 12 * s); ctx.lineTo(W / 2, ay + 12 * s); ctx.lineTo(W / 2 + 26 * s, ay - 12 * s); ctx.stroke();
+  // nút Follow + con trỏ bấm
+  const tc = 1.45, followed = dt >= tc + 0.06, press = dt >= tc && dt < tc + 0.16 ? 0.92 : 1;
+  const by = y + 175 * s, bw = 470 * s, bh = 116 * s, pulse = followed ? 1 : 1 + 0.035 * Math.sin(dt * 8);
+  ctx.save(); ctx.translate(W / 2, by); ctx.scale(press * pulse, press * pulse);
+  ctx.shadowColor = `rgba(${hexRgb(S.color)},0.6)`; ctx.shadowBlur = followed ? 0 : 30 * s;
+  ctx.fillStyle = followed ? '#ffffff' : S.color; rr(ctx, -bw / 2, -bh / 2, bw, bh, bh / 2); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.fillStyle = followed ? S.color : '#fff'; ctx.font = `900 ${54 * s}px ${FF()}`;
+  ctx.fillText(followed ? (en ? '✓ Following' : '✓ Đã follow') : '+ Follow', 0, 3 * s);
   ctx.restore();
+  // gợn sóng + tim bay lên khi bấm
+  if (dt >= tc && dt < tc + 0.7) { const p = (dt - tc) / 0.7; ctx.globalAlpha = a * (1 - p); ctx.strokeStyle = '#fff'; ctx.lineWidth = 6 * s; ctx.beginPath(); ctx.arc(W / 2 + bw * 0.18, by + 10 * s, (30 + 160 * p) * s, 0, 7); ctx.stroke(); }
+  if (followed) { const p = Math.min(1, (dt - tc) / 1.4); ctx.globalAlpha = a * (1 - p); ctx.fillStyle = '#ff3b6b'; [[-0.32, 0], [0.05, 0.25], [0.36, 0.1], [-0.12, 0.45]].forEach(([dx, d]) => heart(W / 2 + dx * bw + Math.sin((dt + d) * 6) * 10 * s, by - 40 * s - (p + d * 0.3) * 260 * s, 22 * s)); }
+  ctx.globalAlpha = a;
+  // câu outro
+  if (S.outro) { ctx.font = `600 ${36 * s}px ${FF()}`; ctx.fillStyle = 'rgba(255,255,255,0.85)'; wrap(ctx, S.outro, W - 180 * s).slice(0, 2).forEach((ln, i) => ctx.fillText(ln, W / 2, by + 120 * s + i * 48 * s)); }
+  // con trỏ: bay vào rồi bấm
+  if (dt > 0.55) {
+    const m = ease((dt - 0.6) / 0.75), tx = W / 2 + bw * 0.18, ty = by + 10 * s;
+    const sx = W * 0.82, sy = Math.min(H - 80 * s, by + 330 * s), cx = sx + (tx - sx) * m, cy2 = sy + (ty - sy) * m;
+    ctx.globalAlpha = a * Math.min(1, (dt - 0.55) / 0.2) * (dt > tc + 1.2 ? Math.max(0, 1 - (dt - tc - 1.2) / 0.3) : 1);
+    drawCursor(cx, cy2, press < 1 ? 0.85 : 1, s);
+  }
+  ctx.restore(); ctx.textAlign = 'left';
 }
 function captionGroups(words) {
   const groups = []; let cur = []; const max = S.sub === 'pop' ? 3 : (W > H ? 8 : 6);
@@ -1484,7 +1550,7 @@ function openProject(p) {
 // ================================================================ init
 (async function init() {
   checkKey(); initStyle();
-  const b = await idbGet('bgm'); if (b?.data) { state.bgm = b.data; $('#bgmName').textContent = 'Nhạc nền: ' + b.name; }
+  const b = await idbGet('bgm'); if (b?.data) { state.bgm = b.data; state.bgmName = b.name; if (!saved.bgmTrack) { S.bgmTrack = 'mine'; saveS(); } } updateBgmUI();
   await loadLogo(); refreshPreview(); updateVSrc(); loadLabTakes();
   await handleParams();
   log('Sẵn sàng. Dùng Chrome/Edge bản mới trên máy tính để dựng MP4.');

@@ -287,7 +287,10 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
           </div>
         </div>
         <div class="two">
-          <div><label>Nhạc nền (mp3)</label><div class="row"><input id="o_bgm" type="file" accept="audio/*" class="grow"><button id="btnClearBgm" class="sm ghost">Bỏ</button></div><div class="hint" id="bgmName">Chưa có nhạc nền.</div></div>
+          <div><label>Nhạc nền</label>
+            <div class="row"><select id="o_bgmTrack" class="grow"></select><button id="btnBgmPrev" class="sm" title="Nghe thử 12 giây">▶ Nghe</button></div>
+            <div id="bgmMine" class="hidden" style="margin-top:6px"><input id="o_bgm" type="file" accept="audio/*"></div>
+            <div class="hint" id="bgmName">Nhạc tự tạo trên trình duyệt, không vướng bản quyền.</div></div>
           <div><label>Âm lượng nhạc: <span id="bgmVolV"></span></label><input id="o_bgmVol" type="range" min="0" max="0.5" step="0.01">
             <label>Chất lượng file</label><select id="o_quality"><option value="high">Cao (nét, file nặng)</option><option value="medium">Vừa (nhẹ, đăng nhanh)</option></select></div>
         </div>
@@ -391,7 +394,11 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         <div><label>Chữ ở intro</label><input id="s_introTag" placeholder="TIN MARKETING"></div>
         <div><label>Chữ dải tin mở đầu</label><input id="s_bandText" placeholder="TIN NÓNG"></div>
       </div>
-      <label>Câu outro</label><input id="s_outro">
+      <div class="row" style="margin-top:8px"><button class="sm" id="btnDefaultLogo">Dùng logo Mintun mặc định</button><span class="hint">Ảnh đã tách nền sẵn trong app.</span></div>
+      <div class="two">
+        <div><label>Chữ kêu gọi ở outro</label><input id="s_cta" placeholder="Click follow"></div>
+        <div><label>Câu outro</label><input id="s_outro"></div>
+      </div>
       <div class="two">
         <div><label>Vị trí watermark</label><select id="s_wmPos"><option value="br">Dưới phải</option><option value="bl">Dưới trái</option><option value="tr">Trên phải</option><option value="tl">Trên trái</option></select></div>
         <div><label>Độ đậm watermark</label><input id="s_wmOpacity" type="range" min="0.2" max="1" step="0.05"></div>
@@ -488,6 +495,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>

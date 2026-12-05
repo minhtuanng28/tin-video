@@ -20,7 +20,7 @@ Web: https://minhtuanng28.github.io/tin-video/
 | Azure | Nam Minh, Hoài My · Andrew, Ava, Emma, Brian, Jenny | key + vùng Azure Speech |
 | FPT.AI | Lê Minh, Ban Mai, Thu Minh… | key FPT.AI |
 
-**Dựng hình:** khổ 9:16 · 4:5 · 1:1 · 16:9 · 8 mẫu màu · 12 phông tiếng Việt · 5 kiểu phụ đề (karaoke, hộp nền, bật từng chữ, đơn giản, tắt) · intro thương hiệu · dải “TIN NÓNG” · logo + tên kênh · watermark @handle · thẻ số liệu đếm số · tiếng “vút” chuyển cảnh · nhạc nền · outro “+ Theo dõi” · ảnh bìa PNG · lịch sử video · luật phát âm.
+**Dựng hình:** khổ 9:16 · 4:5 · 1:1 · 16:9 · 8 mẫu màu · 12 phông tiếng Việt · 5 kiểu phụ đề (karaoke, hộp nền, bật từng chữ, đơn giản, tắt) · intro thương hiệu · dải “TIN NÓNG” · logo + tên kênh · watermark @handle · thẻ số liệu đếm số · tiếng “vút” chuyển cảnh · **6 bản nhạc nền tự tạo** (Nhịp tin nóng, Công nghệ, Lofi chill, Tươi vui, Sang trọng/BĐS, Trầm lắng – không vướng bản quyền, nghe thử, chỉnh âm lượng, hoặc tắt nhạc / dùng nhạc của bạn) · **outro “Click follow”** (avatar, con trỏ bấm Follow → “Đã follow”) · logo Mintun mặc định · ảnh bìa PNG · lịch sử video · luật phát âm.
 
 **Giọng của tôi:**
 - *Tự thu từng cảnh* – máy nhắc chữ hiện lời từng cảnh, phím cách để thu/dừng, tự cắt khoảng lặng, phụ đề khớp chính xác.
