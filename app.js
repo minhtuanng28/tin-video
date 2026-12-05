@@ -1395,24 +1395,8 @@ $('#btnElevenImport').onclick = async () => {
   } catch (e) { alert(e.message); }
 };
 
-// ---- Vbee: kéo giọng cá nhân
-$('#btnVbeeImport').onclick = async () => {
-  if (!hasKey('vbee')) return alert('Cần Vbee App ID + Token (⚙ Cài đặt → Vbee).');
-  try {
-    let r;
-    try { r = await fetch('https://vbee.vn/api/public/v1/voices?voice_ownership=PERSONAL&voiceOwnership=PERSONAL&limit=100', { headers: { Authorization: 'Bearer ' + S.vbeeToken, 'App-Id': S.vbeeAppId } }); }
-    catch { throw new Error('Vbee chặn gọi API từ web ngoài. Hãy nhập mã giọng thủ công, hoặc dùng “Nhập file giọng có sẵn”.'); }
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.status === 0) throw new Error('Vbee: ' + (j.error?.message || j.message || r.status));
-    const vs = j.result?.voices || [];
-    vs.forEach(v => addMyVoice({ p: 'vbee', id: v.code, name: v.name, g: v.gender === 'female' ? 'f' : 'm' }));
-    alert(vs.length ? `Đã thêm ${vs.length} giọng cá nhân từ Vbee.` : 'Không thấy giọng cá nhân nào trên Vbee.');
-  } catch (e) { alert(e.message); }
-};
-$('#btnVbeeAdd').onclick = () => {
-  const code = $('#vbeeCode').value.trim(); if (!code) return;
-  addMyVoice({ p: 'vbee', id: code, name: $('#vbeeName').value.trim() || code, g: 'm' }); $('#vbeeCode').value = ''; log('Đã thêm giọng Vbee ' + code, 'o');
-};
+// ---- Vbee: API tạo giọng bị chặn CORS → dùng file xuất từ Vbee Studio
+$('#btnUseFileMode').onclick = () => { S.voiceSource = 'file'; saveS(); state.voice = null; updateVSrc(); $('#dlgLab').close(); log('Đã chuyển nguồn giọng sang “Nhập file giọng có sẵn”.', 'o'); };
 
 // ---- nguồn giọng cho video: AI / tự thu / file
 segInit('#segVSrc', 'voiceSource', v => v, () => { state.voice = null; updateVSrc(); });

@@ -414,14 +414,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
       </div>
     </fieldset>
     <fieldset>
-      <legend>Vbee (dùng giọng nhân bản của bạn trên Vbee)</legend>
-      <div class="two">
-        <div><label>Vbee App ID</label><input id="s_vbeeAppId" autocomplete="off"></div>
-        <div><label>Vbee Token</label><input id="s_vbeeToken" type="password" autocomplete="off"></div>
-      </div>
-      <div class="hint">Vbee Studio → Tích hợp API → Tạo ứng dụng. Cần điểm API (khác điểm Studio).</div>
-    </fieldset>
-    <fieldset>
       <legend>Luật phát âm</legend>
       <textarea id="s_pron" rows="5" placeholder="Mỗi dòng: chữ viết = cách đọc&#10;TP.HCM = Thành phố Hồ Chí Minh&#10;KOL = cây ô eo"></textarea>
       <div class="hint">Chỉ đổi chữ gửi cho giọng đọc, phụ đề vẫn giữ nguyên chữ gốc.</div>
@@ -446,7 +438,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
     <div class="tabs" id="labTabs" style="margin-top:12px">
       <button data-k="rec" class="on">1. Thu mẫu giọng</button>
       <button data-k="eleven">2. Nhân bản bằng ElevenLabs</button>
-      <button data-k="vbee">3. Lấy giọng từ Vbee</button>
+      <button data-k="vbee">3. Dùng giọng Vbee</button>
       <button data-k="mine">Giọng đã có</button>
     </div>
     <div data-lab="rec">
@@ -468,10 +460,14 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
       <div class="row" style="margin-top:10px"><button class="primary sm" id="btnCloneEleven">Tạo giọng nhân bản</button><button class="sm ghost" id="btnElevenImport">Lấy giọng nhân bản đã có trong tài khoản ElevenLabs</button></div>
     </div>
     <div data-lab="vbee" class="hidden">
-      <p class="hint" style="font-size:13px">Nhân bản giọng trên Vbee Studio (Nhân bản giọng → Tạo giọng, tải gói mẫu ở bước 1 lên). Sau đó bấm nút dưới để kéo các giọng cá nhân về app. Cần Vbee App ID + Token ở ⚙ Cài đặt và còn điểm API.</p>
-      <div class="row"><button class="primary sm" id="btnVbeeImport">Lấy giọng cá nhân từ Vbee</button><a class="btn sm ghost" href="https://studio.vbee.vn/studio/voice-cloning/voices" target="_blank" rel="noopener">Mở trang nhân bản của Vbee</a></div>
-      <div class="two" style="margin-top:8px"><div><label>Hoặc nhập mã giọng Vbee</label><input id="vbeeCode" placeholder="vd: hn_male_..."></div><div><label>Tên hiển thị</label><input id="vbeeName" placeholder="anh thái công"></div></div>
-      <div class="row" style="margin-top:8px"><button class="sm" id="btnVbeeAdd">Thêm mã giọng</button></div>
+      <p style="font-size:14px;margin:6px 0 10px">Vbee <b>chặn gọi API tạo giọng từ web bên ngoài</b>, nên app không tự gọi được giọng nhân bản trên Vbee. Cách dùng giọng Vbee của bạn (vd “anh thái công”) – mất khoảng 1 phút:</p>
+      <ol style="font-size:14px;line-height:1.7;padding-left:20px;margin:0">
+        <li>Nếu muốn giọng mới: tải gói mẫu ở tab 1 → Vbee Studio → <i>Nhân bản giọng</i> → Tạo giọng.</li>
+        <li>Viết kịch bản trong app → ở bước 3 chọn <b>“Nhập file giọng có sẵn”</b> → bấm <b>“Copy toàn bộ lời đọc”</b>.</li>
+        <li>Dán vào Vbee Studio → chọn giọng của bạn → <i>Tạo audio</i> → tải MP3.</li>
+        <li>Thả file MP3 vào app → bấm dựng video. Phụ đề tự khớp theo giọng.</li>
+      </ol>
+      <div class="row" style="margin-top:12px"><a class="btn sm primary" href="https://studio.vbee.vn/studio/text-to-speech" target="_blank" rel="noopener">Mở Vbee Studio</a><a class="btn sm ghost" href="https://studio.vbee.vn/studio/voice-cloning/voices" target="_blank" rel="noopener">Trang nhân bản giọng Vbee</a><button class="sm" id="btnUseFileMode">Chuyển video sang “Nhập file giọng”</button></div>
     </div>
     <div data-lab="mine" class="hidden"><div id="labMine"></div></div>
   </div>
@@ -491,6 +487,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>
