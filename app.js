@@ -12,7 +12,7 @@ const FONT = '"Be Vietnam Pro", system-ui, sans-serif';
 const DEFAULTS = {
   geminiKey: '', textModel: 'gemini-3.6-flash',
   ttsProvider: 'gemini', ttsModel: 'gemini-3.8-flash-tts', voice: 'Charon', accent: 'Northern (Hanoi)',
-  ttsMode: 'whole', ttsStyle: 'calm, mature and confident man in his early 30s from Hanoi, warm low voice, steady news-reading pace',
+  ttsMode: 'whole', ttsStyle: 'mature, confident Hanoi man in his early 30s, warm low voice, natural and fairly brisk news-reading pace with short pauses',
   elevenKey: '', elevenVoice: '', elevenModel: 'eleven_v3',
   fptKey: '', fptVoice: 'leminh', fptSpeed: 0,
   channel: 'Mintun', color: '#ff5a1f', hl: '#ffd54a', outro: 'Theo dõi để xem tin nóng mỗi ngày', layout: 'box',
