@@ -11,13 +11,16 @@ const FONT = '"Be Vietnam Pro", system-ui, sans-serif';
 // ---------------------------------------------------------------- settings
 const DEFAULTS = {
   geminiKey: '', textModel: 'gemini-3.6-flash',
-  ttsProvider: 'gemini', ttsModel: 'gemini-3.8-flash-tts', voice: 'Kore', accent: 'Southern (Saigon)',
-  ttsMode: 'whole', ttsStyle: 'clear, brisk, energetic Vietnamese news presenter',
+  ttsProvider: 'gemini', ttsModel: 'gemini-3.8-flash-tts', voice: 'Charon', accent: 'Northern (Hanoi)',
+  ttsMode: 'whole', ttsStyle: 'calm, mature and confident man in his early 30s from Hanoi, warm low voice, steady news-reading pace',
   elevenKey: '', elevenVoice: '', elevenModel: 'eleven_v3',
+  fptKey: '', fptVoice: 'leminh', fptSpeed: 0,
   channel: 'Mintun', color: '#ff5a1f', hl: '#ffd54a', outro: 'Theo dõi để xem tin nóng mỗi ngày', layout: 'box',
   bgmVol: 0.12, jinaKey: '', brief: '', len: 60, mode: 'check',
 };
 const S = Object.assign({}, DEFAULTS, safeJSON(localStorage.getItem('tv_settings')) || {});
+const PRESET_NAM_BAC = { voice: 'Charon', accent: 'Northern (Hanoi)', ttsStyle: DEFAULTS.ttsStyle, fptVoice: 'leminh' };
+if (!S.v2) { Object.assign(S, PRESET_NAM_BAC, { v2: 1 }); try { localStorage.setItem('tv_settings', JSON.stringify(S)); } catch {} }
 function saveS() { try { localStorage.setItem('tv_settings', JSON.stringify(S)); } catch {} }
 function safeJSON(t) { try { return JSON.parse(t); } catch { return null; } }
 
@@ -57,21 +60,38 @@ function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } c
 
 // ---------------------------------------------------------------- settings dialog
 const dlg = $('#dlg');
-const FIELDS = ['geminiKey', 'textModel', 'ttsProvider', 'ttsModel', 'voice', 'accent', 'ttsMode', 'ttsStyle', 'elevenKey', 'elevenVoice', 'elevenModel', 'channel', 'color', 'outro', 'hl', 'layout', 'bgmVol', 'jinaKey'];
+const FIELDS = ['geminiKey', 'textModel', 'ttsProvider', 'ttsModel', 'voice', 'accent', 'ttsMode', 'ttsStyle', 'elevenKey', 'elevenVoice', 'elevenModel', 'fptKey', 'fptVoice', 'fptSpeed', 'channel', 'color', 'outro', 'hl', 'layout', 'bgmVol', 'jinaKey'];
 function fillSettings() {
   FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k]; });
   $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%';
   toggleTtsBoxes();
 }
 function readSettings() {
-  FIELDS.forEach(k => { const el = $('#s_' + k); if (el) S[k] = el.type === 'range' ? parseFloat(el.value) : el.value.trim(); });
+  FIELDS.forEach(k => { const el = $('#s_' + k); if (el) S[k] = (el.type === 'range' || el.type === 'number') ? (parseFloat(el.value) || 0) : el.value.trim(); });
   saveS(); checkKey();
 }
 function toggleTtsBoxes() {
   const p = $('#s_ttsProvider').value;
   $('#geminiTtsBox').classList.toggle('hidden', p !== 'gemini');
   $('#elevenBox').classList.toggle('hidden', p !== 'eleven');
+  $('#fptBox').classList.toggle('hidden', p !== 'fpt');
 }
+$('#btnPresetNamBac').onclick = () => {
+  $('#s_voice').value = PRESET_NAM_BAC.voice; $('#s_accent').value = PRESET_NAM_BAC.accent;
+  $('#s_ttsStyle').value = PRESET_NAM_BAC.ttsStyle; $('#s_fptVoice').value = 'leminh';
+  readSettings(); log('Đã chọn giọng nam miền Bắc ~30 tuổi, chững chạc.', 'o');
+};
+$('#btnTestVoice').onclick = async () => {
+  readSettings();
+  const b = $('#btnTestVoice'); b.disabled = true; b.textContent = 'Đang tạo…';
+  try {
+    const text = `Chào các bạn, mình là ${S.channel || 'Mintun'}. Hôm nay có một tin đáng chú ý về thị trường bất động sản Hà Nội: giá căn hộ tăng mười hai phần trăm chỉ trong ba tháng.`;
+    const buf = S.ttsProvider === 'eleven' ? (await elevenTTS(text)).buffer : await ttsOne(text);
+    const a = $('#voiceSample'); a.src = URL.createObjectURL(encodeWav(buf)); a.classList.remove('hidden'); a.play().catch(() => {});
+    log(`Nghe thử: ${S.ttsProvider === 'gemini' ? S.voice + ' · ' + S.ttsModel : S.ttsProvider === 'fpt' ? 'FPT ' + S.fptVoice : 'ElevenLabs'} (${buf.duration.toFixed(1)}s).`, 'o');
+  } catch (e) { log(e.message, 'e'); alert(e.message); }
+  finally { b.disabled = false; b.textContent = '▶ Nghe thử giọng'; }
+};
 function checkKey() { $('#needKey').classList.toggle('hidden', !!S.geminiKey); }
 $('#btnSettings').onclick = () => { fillSettings(); dlg.showModal(); };
 $('#btnCloseDlg').onclick = () => { readSettings(); dlg.close(); };
@@ -480,6 +500,31 @@ async function elevenTTS(text) {
   return { buffer, alignment: j.alignment || j.normalized_alignment };
 }
 
+async function fptTTS(text) {
+  if (!S.fptKey) throw new Error('Cần FPT.AI API key (⚙ Cài đặt → Giọng đọc → FPT.AI). Lấy tại console.fpt.ai.');
+  const r = await fetch('https://api.fpt.ai/hmi/tts/v5', {
+    method: 'POST',
+    headers: { api_key: S.fptKey, voice: S.fptVoice || 'leminh', speed: String(S.fptSpeed || 0), format: 'mp3' },
+    body: text,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error('FPT.AI: ' + (j.message || r.status));
+  const link = j.async;
+  // file được tạo bất đồng bộ (5 giây – 2 phút): hỏi lại đến khi có
+  const tryGet = async u => { const x = await fetch(u, { cache: 'no-store' }); if (!x.ok) throw new Error(x.status); const b = new Uint8Array(await x.arrayBuffer()); if (b.length < 1000) throw new Error('chưa xong'); return b; };
+  for (let i = 0; i < 40; i++) {
+    await sleep(i < 3 ? 2000 : 3000);
+    try { return await decodeAny(await tryGet(link), 'audio/mpeg'); }
+    catch {
+      try { return await decodeAny(await tryGet('https://corsproxy.io/?url=' + encodeURIComponent(link)), 'audio/mpeg'); } catch {}
+    }
+  }
+  throw new Error('FPT.AI tạo giọng quá lâu, thử lại sau.');
+}
+
+// gọi giọng đọc cho 1 đoạn chữ theo nhà cung cấp đang chọn (Gemini / FPT)
+function ttsOne(text) { return S.ttsProvider === 'fpt' ? fptTTS(text) : geminiTTS(text); }
+
 function concatBuffers(bufs, gap = 0.22) {
   const rate = bufs[0].sampleRate, g = Math.round(gap * rate);
   const total = bufs.reduce((a, b) => a + b.length, 0) + g * (bufs.length - 1);
@@ -607,7 +652,7 @@ async function produce(keepVoice) {
   $('#dl').classList.add('hidden'); $('#dlAudio').classList.add('hidden');
   $('#out').classList.add('hidden'); $('#stage').classList.remove('hidden');
   try {
-    const key = JSON.stringify([sc.scenes.map(s => s.text), S.ttsProvider, S.ttsModel, S.voice, S.accent, S.ttsStyle, S.ttsMode, S.elevenVoice, S.elevenModel]);
+    const key = JSON.stringify([sc.scenes.map(s => s.text), S.ttsProvider, S.ttsModel, S.voice, S.accent, S.ttsStyle, S.ttsMode, S.elevenVoice, S.elevenModel, S.fptVoice, S.fptSpeed]);
     if (!keepVoice || !state.voice || state.voice.key !== key) {
       pipe('tts', 'run'); status('Đang tạo giọng đọc AI…', 0.45);
       let buffer, timing;
@@ -620,14 +665,14 @@ async function produce(keepVoice) {
         const bufs = [];
         for (let i = 0; i < sc.scenes.length; i++) {
           status(`Giọng đọc cảnh ${i + 1}/${sc.scenes.length}…`, 0.45 + 0.15 * i / sc.scenes.length);
-          bufs.push(await geminiTTS(sc.scenes[i].text));
+          bufs.push(await ttsOne(sc.scenes[i].text));
         }
         const c = concatBuffers(bufs); buffer = c.buffer;
         pipe('tts', 'done'); pipe('sync', 'run');
         timing = computeTiming(sc.scenes, buffer, { marks: c.marks });
       } else {
         const { full } = tokenize(sc.scenes);
-        buffer = await geminiTTS(full);
+        buffer = await ttsOne(full);
         pipe('tts', 'done'); pipe('sync', 'run');
         timing = computeTiming(sc.scenes, buffer);
       }

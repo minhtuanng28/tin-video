@@ -12,7 +12,7 @@ Web: https://minhtuanng28.github.io/tin-video/
 | Ảnh | Lọc logo/icon, tải ảnh qua proxy để vẽ lên canvas | wsrv.nl |
 | Kịch bản | Hook → thân → câu kết, mỗi cảnh có chữ lớn + chọn ảnh | Gemini (mặc định `gemini-3.6-flash`) |
 | Fact-check | So từng câu với bài gốc, sửa sai số liệu/tên/ý | Gemini (chế độ “Tự kiểm & sửa”) |
-| Giọng đọc | Đọc cả bài hoặc từng cảnh | Gemini TTS (`gemini-3.8-flash-tts`) hoặc ElevenLabs |
+| Giọng đọc | Đọc cả bài hoặc từng cảnh. Preset mặc định: nam miền Bắc ~30 tuổi, chững chạc | Gemini TTS (`gemini-3.8-flash-tts`, giọng Charon), FPT.AI (Lê Minh – nam Bắc) hoặc ElevenLabs |
 | Khớp phụ đề | ElevenLabs: thời gian chính xác từng ký tự. Gemini: chia theo nhịp đọc rồi bắt vào khoảng lặng | Web Audio |
 | Nhạc nền | Trộn nhạc của bạn, tự nhỏ dần cuối video | OfflineAudioContext |
 | Dựng MP4 | Ảnh Ken Burns, chuyển cảnh mờ, phụ đề karaoke, badge kênh, outro | Canvas + WebCodecs + [Mediabunny](https://mediabunny.dev) |

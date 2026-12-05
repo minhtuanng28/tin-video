@@ -216,7 +216,7 @@ dialog legend{padding:0 6px;font-weight:700;font-size:13px}
     <fieldset>
       <legend>Gemini (viết kịch bản)</legend>
       <label>Gemini API key</label>
-      <input id="s_geminiKey" type="password" placeholder="AIza..." autocomplete="off">
+      <input id="s_geminiKey" type="password" placeholder="Dán key vào đây (AIza… hoặc AQ.…)" autocomplete="off">
       <div class="hint">Lấy tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Chỉ lưu trong trình duyệt này (localStorage), không gửi đi đâu ngoài Google.</div>
       <label>Model viết kịch bản</label>
       <input id="s_textModel" list="textModels">
@@ -226,11 +226,35 @@ dialog legend{padding:0 6px;font-weight:700;font-size:13px}
     </fieldset>
     <fieldset>
       <legend>Giọng đọc</legend>
+      <div class="row" style="margin-top:8px">
+        <button class="sm" id="btnPresetNamBac" type="button">★ Nam miền Bắc ~30 tuổi, chững chạc</button>
+        <button class="sm" id="btnTestVoice" type="button">▶ Nghe thử giọng</button>
+      </div>
+      <audio id="voiceSample" controls class="hidden" style="width:100%;margin-top:8px"></audio>
       <label>Nhà cung cấp</label>
       <select id="s_ttsProvider">
         <option value="gemini">Gemini TTS (dùng chung key Gemini)</option>
+        <option value="fpt">FPT.AI (giọng Việt thật: Lê Minh – nam Bắc)</option>
         <option value="eleven">ElevenLabs (phụ đề khớp chính xác từng chữ)</option>
       </select>
+      <div id="fptBox" class="hidden">
+        <label>FPT.AI API key</label>
+        <input id="s_fptKey" type="password" autocomplete="off" placeholder="Lấy tại console.fpt.ai">
+        <div class="two">
+          <div><label>Giọng</label>
+            <select id="s_fptVoice">
+              <option value="leminh">Lê Minh · nam miền Bắc</option>
+              <option value="giahuy">Gia Huy · nam miền Trung</option>
+              <option value="banmai">Ban Mai · nữ miền Bắc</option>
+              <option value="thuminh">Thu Minh · nữ miền Bắc</option>
+              <option value="lannhi">Lan Nhi · nữ miền Nam</option>
+              <option value="linhsan">Linh San · nữ miền Nam</option>
+              <option value="myan">Mỹ An · nữ miền Trung</option>
+            </select>
+          </div>
+          <div><label>Tốc độ (-3 → +3)</label><input id="s_fptSpeed" type="number" min="-3" max="3" step="1"></div>
+        </div>
+      </div>
       <div id="geminiTtsBox">
         <div class="two">
           <div><label>Model TTS</label>
@@ -245,6 +269,10 @@ dialog legend{padding:0 6px;font-weight:700;font-size:13px}
               <option value="Leda">Leda · nữ, trẻ</option>
               <option value="Zephyr">Zephyr · nữ, sáng</option>
               <option value="Charon">Charon · nam, kiểu bản tin</option>
+              <option value="Sadaltager">Sadaltager · nam, hiểu biết</option>
+              <option value="Alnilam">Alnilam · nam, dứt khoát</option>
+              <option value="Rasalgethi">Rasalgethi · nam, truyền đạt</option>
+              <option value="Schedar">Schedar · nam, đều giọng</option>
               <option value="Orus">Orus · nam, chắc</option>
               <option value="Puck">Puck · nam, vui</option>
               <option value="Fenrir">Fenrir · nam, hào hứng</option>
