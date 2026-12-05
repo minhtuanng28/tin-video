@@ -22,7 +22,7 @@ const DEFAULTS = {
   intro: true, band: true, badge: true, wm: true, outroOn: true, stats: true, sfx: true, progress: true,
   bgmVol: 0.12, quality: 'high', webImages: true, brief: '', len: 60, mode: 'check',
   vbeeAppId: '', vbeeToken: '', myVoices: [], voiceSource: 'ai',
-  cta: 'Click follow', bgmTrack: 'news', defaultLogo: true,
+  cta: 'Click follow', bgmTrack: 'news', defaultLogo: true, subOffset: 0,
 };
 PROVIDERS.vbee = { name: 'Vbee', note: 'giọng nhân bản trên Vbee, cần App ID + Token + điểm API' };
 const saved = safeJSON(localStorage.getItem('tv_settings')) || {};
@@ -61,6 +61,7 @@ function busy(on) {
   ['#btnRead', '#btnScript', '#btnRender', '#btnRerender', '#btnRescript', '#btnUsePaste', '#btnUseTopic', '#btnUseOwn', '#btnDirector'].forEach(s => { const b = $(s); if (b) b.disabled = on; });
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } }
 async function fetchT(url, ms = 15000, opt = {}) { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); try { return await fetch(url, { ...opt, signal: c.signal }); } finally { clearTimeout(t); } }
 function countWords(t) { return (t.trim().match(/\S+/g) || []).length; }
@@ -75,9 +76,13 @@ async function idbGet(k) { try { const db = await idb(); return await new Promis
 // ================================================================ settings dialog
 const dlg = $('#dlg');
 const FIELDS = ['geminiKey', 'textModel', 'ttsModel', 'elevenKey', 'elevenModel', 'azureKey', 'azureRegion', 'fptKey', 'fptSpeed', 'jinaKey', 'vbeeAppId', 'vbeeToken', 'channel', 'handle', 'introTag', 'bandText', 'outro', 'cta', 'wmPos', 'wmOpacity', 'pron'];
-function fillSettings() { FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k] ?? ''; }); }
+const LSget = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const LSset = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
+function fillSettings() { FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k] ?? ''; }); $('#s_bdbUrl').value = LSget('bdb_api_url'); $('#s_bdbKey').value = LSget('bdb_key'); }
 function readSettings() {
   FIELDS.forEach(k => { const el = $('#s_' + k); if (!el) return; S[k] = (el.type === 'range' || el.type === 'number') ? (parseFloat(el.value) || 0) : (el.tagName === 'TEXTAREA' ? el.value : el.value.trim()); });
+  const u = $('#s_bdbUrl').value.trim(), k = $('#s_bdbKey').value.trim();
+  if (u !== LSget('bdb_api_url') || k !== LSget('bdb_key')) { LSset('bdb_api_url', u); LSset('bdb_key', k); deskTuyenCache = null; }
   saveS(); checkKey(); renderVoices(); refreshPreview();
 }
 function checkKey() { $('#needKey').classList.toggle('hidden', !!S.geminiKey); }
@@ -129,6 +134,8 @@ function initStyle() {
   bindOpt('font', 'font', () => ensureFont().then(refreshPreview));
   ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
   bindOpt('bgmVol', 'bgmVol', () => $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%');
+  const subOffTxt = () => { const v = +S.subOffset || 0; $('#subOffV').textContent = v === 0 ? '0 (tự khớp)' : (v > 0 ? 'chữ trễ ' : 'chữ sớm ') + Math.abs(v).toFixed(2) + 's'; };
+  bindOpt('subOffset', 'subOffset', () => { subOffTxt(); refreshPreview(); }); subOffTxt();
   $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%';
   $('#o_bgmTrack').innerHTML = '<option value="none">Không nhạc nền</option>' + Object.entries(TRACKS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('') + '<option value="mine">Nhạc của tôi (tải lên)</option>';
   bindOpt('bgmTrack', 'bgmTrack', updateBgmUI); updateBgmUI();
@@ -273,7 +280,7 @@ async function readArticle() {
     if (!art || art.text.length < 150) throw new Error('Không đọc được bài. ' + errs.join(' · ') + ' → Thử tab “Dán chữ bài”.');
     log(`Đọc được ${art.text.length.toLocaleString('vi-VN')} ký tự, ${art.images.length} ảnh.`, 'o');
     setArticle({ kind: 'article', url, ...art });
-  } catch (e) { pipe('read', ''); status('Lỗi đọc bài.', 0); log(e.message, 'e'); alert(e.message); }
+  } catch (e) { pipe('read', ''); status('Lỗi đọc bài.', 0); log(e.message, 'e'); if (!state.autoFull) alert(e.message); }
   finally { busy(false); }
 }
 async function viaJina(url) {
@@ -535,8 +542,8 @@ Giữ nguyên ngôn ngữ của kịch bản, số cảnh, giọng kể, trườ
     await fillWebImages(state.script);
     showScript();
     status('Kịch bản xong. Chỉnh nếu cần rồi bấm “Tạo giọng đọc & dựng video”.', 0.4);
-    saveProject();
-  } catch (e) { status('Lỗi khi viết kịch bản.', 0); log(e.message, 'e'); alert(e.message); resetPipe(['script', 'check']); }
+    saveProject(); return true;
+  } catch (e) { status('Lỗi khi viết kịch bản.', 0); log(e.message, 'e'); if (!state.autoFull) alert(e.message); resetPipe(['script', 'check']); return false; }
   finally { busy(false); }
 }
 async function fillWebImages(sc) {
@@ -769,7 +776,122 @@ function alignToRaw(scenes, spoken, al) {
   return { marks, wordTimes };
 }
 function introDur() { return S.intro ? INTRO : 0; }
+// ---------------------------------------------------------------- khớp phụ đề theo âm tiết
+// Tiếng Việt: 1 chữ = 1 âm tiết = 1 "nhịp năng lượng" trong giọng đọc. Dò các nhịp + chỗ ngắt hơi,
+// khớp chỗ ngắt với dấu câu (quy hoạch động), rồi rải từng chữ vào đúng nhịp âm tiết.
+const VI_DIA = /[àáảãạăắằẳẵặâấầẩẫậđèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]/i;
+function vowelGroups(s) { const m = s.toLowerCase().replace(/e$/, '').match(/[aeiouyàáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵ]+/g); return m ? m.length : 1; }
+function sylCount(w) {
+  const core = w.toLowerCase().replace(/[^\p{L}\p{N}%$.,]/gu, '').replace(/[.,]+$/, '');
+  if (!core) return 0.3;
+  const en = S.lang === 'en', num = core.match(/\d[\d.,]*/);
+  if (num) {
+    const dsep = en ? '.' : ',', parts = num[0].split(dsep), ip = parts[0].replace(/[.,]/g, ''), dec = parts.length > 1 ? parts[1].replace(/\D/g, '').length : 0;
+    let n = en ? Math.max(1, ip.length * 1.6) : Math.max(1, ip.length * 2 - 1);
+    if (dec) n += 1 + dec;
+    if (core.includes('%')) n += en ? 2 : 2;
+    if (core.includes('$')) n += 1;
+    const rest = core.replace(/[\d.,%$]/g, ''); if (rest) n += en ? vowelGroups(rest) : 1;
+    return n;
+  }
+  if (en) return Math.max(1, vowelGroups(core));
+  if (VI_DIA.test(core)) return 1;
+  const vg = vowelGroups(core);
+  return core.length > 4 && vg > 1 ? vg : 1;
+}
+function voiceFeatures(buf) {
+  const sr = buf.sampleRate, d = buf.getChannelData(0), hop = Math.round(sr * 0.01), win = Math.round(sr * 0.03), env = [];
+  for (let i = 0; i + win <= d.length; i += hop) { let s = 0; for (let k = i; k < i + win; k += 2) s += d[k] * d[k]; env.push(Math.sqrt(2 * s / win)); }
+  const sm = env.map((_, i) => { let a = 0, c = 0; for (let k = -3; k <= 3; k++) { const v = env[i + k]; if (v != null) { a += v; c++; } } return a / c; });
+  const so = [...sm].sort((a, b) => a - b), p95 = so[Math.floor(so.length * 0.95)] || 0.1, thr = Math.max(0.003, p95 * 0.08);
+  const T = i => i * 0.01 + 0.015;
+  // nhịp âm tiết = đỉnh năng lượng, cách nhau ≥ 90ms, có "hõm" giữa hai đỉnh
+  const peaks = [];
+  for (let i = 2; i < sm.length - 2; i++) {
+    const v = sm[i]; if (v < thr * 2.2) continue;
+    let isMax = true; for (let k = -5; k <= 5; k++) if (sm[i + k] > v) { isMax = false; break; }
+    if (!isMax) continue;
+    const prev = peaks.at(-1);
+    if (prev) {
+      let mn = Infinity; for (let k = prev.i; k <= i; k++) mn = Math.min(mn, sm[k]);
+      if (i - prev.i < 9 || mn > 0.82 * Math.min(prev.v, v)) { if (v > prev.v) { prev.i = i; prev.v = v; } continue; }
+    }
+    peaks.push({ i, v });
+  }
+  // khoảng lặng ≥ 100ms
+  const pauses = []; let st = -1;
+  for (let i = 0; i < sm.length; i++) {
+    if (sm[i] <= thr) { if (st < 0) st = i; }
+    else if (st >= 0) { if (i - st >= 10) pauses.push({ a: T(st), b: T(i), dur: (i - st) * 0.01 }); st = -1; }
+  }
+  const first = sm.findIndex(v => v > thr); let last = sm.length - 1; while (last > 0 && sm[last] <= thr) last--;
+  return { peaks: peaks.map(p => T(p.i)), pauses, start: T(Math.max(0, first)), end: T(last) + 0.03 };
+}
+function alignSpan(ws, F, T0, T1) {
+  if (!ws.length) return;
+  // thu hẹp vào phần có tiếng
+  const inner = F.pauses.filter(p => p.b > T0 && p.a < T1);
+  for (const p of inner) { if (p.a <= T0 + 0.02 && p.b < T1) T0 = Math.max(T0, p.b); if (p.b >= T1 - 0.02 && p.a > T0) T1 = Math.min(T1, p.a); }
+  const syl = ws.map(w => sylCount(w.w)), C = [0]; syl.forEach(x => C.push(C.at(-1) + x)); const CT = C.at(-1) || 1;
+  const pk = F.peaks.filter(t => t >= T0 - 0.02 && t <= T1), M = pk.length || 1;
+  const pz = F.pauses.filter(p => p.a > T0 + 0.05 && p.b < T1 - 0.05);
+  // ranh giới dự kiến: sau chữ có dấu câu / hết cảnh
+  const B = [];
+  ws.forEach((w, i) => {
+    if (i === ws.length - 1) return;
+    const major = /[.!?…]$/.test(w.w) || ws[i + 1].scene !== w.scene, minor = /[,;:—–-]$/.test(w.w);
+    if (major || minor) B.push({ i, e: C[i + 1] / CT, wgt: ws[i + 1].scene !== w.scene ? 1.6 : major ? 1 : 0.55 });
+  });
+  const J = pz.map(p => { const mid = (p.a + p.b) / 2; const dc = pk.filter(t => t < mid).length; return { ...p, h: 0.6 * dc / M + 0.4 * (mid - T0) / Math.max(0.1, T1 - T0) }; });
+  // quy hoạch động: ghép ranh giới với khoảng lặng (giữ thứ tự)
+  const nb = B.length, nj = J.length, INF = 1e9, dp = Array.from({ length: nb + 1 }, () => new Float64Array(nj + 1).fill(INF)), bk = Array.from({ length: nb + 1 }, () => new Int8Array(nj + 1));
+  dp[0][0] = 0;
+  for (let k = 0; k <= nb; k++) for (let j = 0; j <= nj; j++) {
+    const c = dp[k][j]; if (c >= INF) continue;
+    if (k < nb && c + 0.14 * B[k].wgt < dp[k + 1][j]) { dp[k + 1][j] = c + 0.14 * B[k].wgt; bk[k + 1][j] = 1; }
+    if (j < nj) { const v = c + 0.015 + J[j].dur * 0.08; if (v < dp[k][j + 1]) { dp[k][j + 1] = v; bk[k][j + 1] = 2; } }
+    if (k < nb && j < nj) { const v = c + Math.abs(B[k].e - J[j].h) * 2.2 - Math.min(0.5, J[j].dur) * 0.25 * B[k].wgt; if (v < dp[k + 1][j + 1]) { dp[k + 1][j + 1] = v; bk[k + 1][j + 1] = 3; } }
+  }
+  const match = []; let k = nb, j = nj;
+  while (k > 0 || j > 0) { const m = bk[k][j]; if (m === 3) { match.push([B[k - 1].i, J[j - 1]]); k--; j--; } else if (m === 1) k--; else j--; }
+  match.reverse();
+  // các đoạn giữa hai mốc: rải chữ theo nhịp âm tiết
+  const anchors = [{ i: -1, t: T0 }]; match.forEach(([i, p]) => anchors.push({ i, a: p.a, b: p.b })); anchors.push({ i: ws.length - 1, a: T1 });
+  for (let s = 0; s < anchors.length - 1; s++) {
+    const from = anchors[s].i + 1, to = anchors[s + 1].i, tA = s === 0 ? anchors[0].t : anchors[s].b, tB = anchors[s + 1].a;
+    if (to < from) continue;
+    const seg = ws.slice(from, to + 1), E = C[to + 1] - C[from], q = pk.filter(t => t >= tA - 0.03 && t < tB);
+    let lastStart = -1;
+    seg.forEach((w, n) => {
+      const e = C[from + n] - C[from];
+      let t;
+      if (q.length >= 2) { const idx = Math.min(q.length - 1, Math.floor(e / E * q.length + 1e-6)); t = n === 0 ? tA : Math.max(tA, q[idx] - 0.07); }
+      else t = tA + (tB - tA) * e / E;
+      if (lastStart >= 0 && t < lastStart + 0.06) t = lastStart + 0.06;
+      w.start = Math.min(t, tB - 0.05); lastStart = w.start;
+    });
+    seg.forEach((w, n) => { w.end = n < seg.length - 1 ? Math.max(w.start + 0.05, seg[n + 1].start - 0.02) : Math.max(w.start + 0.08, tB); });
+  }
+}
 function computeTiming(scenes, buffer, raw = {}) {
+  const { words } = tokenize(scenes), nS = scenes.length;
+  let marks = raw.marks || null;
+  if (raw.wordTimes && raw.wordTimes.length === words.length) words.forEach((w, i) => Object.assign(w, raw.wordTimes[i]));
+  else {
+    const F = voiceFeatures(buffer);
+    if (marks) scenes.forEach((_, si) => alignSpan(words.filter(w => w.scene === si), F, marks[si].start, marks[si].end));
+    else alignSpan(words, F, F.start, F.end);
+  }
+  if (!marks) marks = scenes.map((_, si) => { const ws = words.filter(w => w.scene === si); return { start: ws[0]?.start ?? 0, end: ws.at(-1)?.end ?? 0 }; });
+  const off = introDur() + VPAD, so = +S.subOffset || 0;
+  const vis = marks.map((m, i) => ({ start: i === 0 ? -VPAD : (marks[i - 1].end + m.start) / 2 }));
+  vis.forEach((v, i) => v.end = i < nS - 1 ? vis[i + 1].start : buffer.duration + 0.4);
+  words.forEach(w => { w.start += off + so; w.end += off + so; });
+  vis.forEach(v => { v.start += off; v.end += off; });
+  const voiceEnd = off + buffer.duration;
+  return { words, scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? OUTRO : 0.4) };
+}
+function legacyTiming(scenes, buffer, raw = {}) {
   const { words } = tokenize(scenes), nS = scenes.length;
   let marks = raw.marks || null;
   if (raw.wordTimes && raw.wordTimes.length === words.length) words.forEach((w, i) => Object.assign(w, raw.wordTimes[i]));
@@ -863,8 +985,10 @@ async function produce(keepVoice) {
     const dl = $('#dl'); dl.href = url; dl.download = slug(sc.title || state.article.title) + '.mp4'; dl.classList.remove('hidden');
     status(`Xong! Video ${tl.duration.toFixed(1)}s · ${S.aspect} · ${(blob.size / 1e6).toFixed(1)} MB`, 1);
     log('Hoàn tất video.', 'o'); showCaption(); $('#btnRerender').classList.remove('hidden'); saveProject(true);
+    state.lastVideo = { blob, duration: tl.duration, aspect: S.aspect, sent: false }; deskReady();
+    return blob;
   } catch (e) {
-    console.error(e); status('Lỗi: ' + e.message, 0); log(e.message, 'e'); alert(e.message);
+    console.error(e); status('Lỗi: ' + e.message, 0); log(e.message, 'e'); if (!state.autoFull) alert(e.message);
     ['tts', 'sync', 'mix', 'render'].forEach(k => { if ($(`#pipe [data-k="${k}"]`).classList.contains('run')) pipe(k, ''); });
   } finally { busy(false); }
 }
@@ -933,6 +1057,7 @@ async function renderMp4(tl, audio, onProgress) {
   if (!vcodec) throw new Error(`Máy không mã hoá được video ${W}×${H}.`);
   if (!acodec) throw new Error('Trình duyệt không mã hoá được âm thanh (AAC/Opus).');
   log(`Mã hoá: ${W}×${H}, video ${vcodec}, âm thanh ${acodec}.`);
+  if (acodec !== 'aac') log('Trình duyệt này không mã hoá được AAC nên dùng Opus. Facebook/TikTok có thể không nhận tiếng: dựng trên Chrome hoặc Edge của Windows/Mac.', 'w');
   const q = S.quality === 'medium' ? MB.QUALITY_MEDIUM : MB.QUALITY_HIGH;
   const output = new MB.Output({ format, target: new MB.BufferTarget() });
   const vs = new MB.CanvasSource(canvas, { codec: vcodec, quality: q, keyFrameInterval: 2 }); output.addVideoTrack(vs, { frameRate: FPS });
@@ -1227,7 +1352,14 @@ function drawCaptions(t, tl, L, th) {
 // ---------------------------------------------------------------- cover (ảnh bìa)
 $('#btnCover').onclick = makeCover;
 async function makeCover() {
-  if (!state.script) return; setSize(); await ensureFont();
+  if (!state.script) return;
+  const { blob, title } = await coverBlob();
+  const a = $('#dlCover'); a.href = URL.createObjectURL(blob); a.download = slug(title) + '-bia.png'; a.classList.remove('hidden');
+  $('#out').classList.add('hidden'); $('#stage').classList.remove('hidden');
+  log('Đã tạo ảnh bìa – bấm “Ảnh bìa” để tải.', 'o');
+}
+async function coverBlob() {
+  setSize(); await ensureFont();
   const L = lay(), s = L.s, th = T(), P = proj(); const im = sceneImage(P, 0);
   ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
   if (im) coverDraw(ctx, im.el, 0, 0, W, H, 1.05, 0.5, 0.5);
@@ -1244,11 +1376,72 @@ async function makeCover() {
   });
   const stat = state.script.scenes.find(x => x.stat)?.stat;
   if (stat && S.stats) { ctx.font = `900 ${120 * s}px ${FF()}`; const w = ctx.measureText(stat).width + 60 * s; ctx.fillStyle = '#e11d2e'; rr(ctx, W - L.pad - w, y - 190 * s, w, 160 * s, 24 * s); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(stat, W - L.pad - w + 30 * s, y - 106 * s); }
-  const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-  const a = $('#dlCover'); a.href = URL.createObjectURL(blob); a.download = slug(title) + '-bia.png'; a.classList.remove('hidden');
-  $('#out').classList.add('hidden'); $('#stage').classList.remove('hidden');
-  log('Đã tạo ảnh bìa – bấm “Ảnh bìa” để tải.', 'o');
+  const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.86));
+  return { blob, title };
 }
+
+// ---------------------------------------------------------------- gửi sang Bàn duyệt (agent đăng bài)
+let deskTuyenCache = null;
+async function deskApi(action, data, ms = 60000) {
+  const url = LSget('bdb_api_url'), key = LSget('bdb_key');
+  if (!url || !key) throw new Error('Chưa kết nối Bàn duyệt: vào ⚙ Cài đặt → Bàn duyệt bài, dán URL Web App và mã bàn.');
+  const r = await fetchT(url, ms, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, key, ...data }) });
+  let j; try { j = await r.json(); } catch { throw new Error('Bàn duyệt trả về lỗi HTTP ' + r.status); }
+  if (!j.ok) throw new Error(j.loi || 'Bàn duyệt báo lỗi');
+  return j;
+}
+function deskMsg(t, cls = '') { const m = $('#deskMsg'); m.textContent = t; m.className = 'hint ' + cls; }
+async function loadDeskTuyen() {
+  const sel = $('#deskTuyen');
+  if (!LSget('bdb_api_url')) { sel.innerHTML = '<option value="">Chưa kết nối</option>'; deskMsg('Chưa kết nối Bàn duyệt: vào ⚙ Cài đặt → “Bàn duyệt bài”, hoặc mở Bàn duyệt trong Học viện một lần.'); return []; }
+  if (!deskTuyenCache) {
+    try { deskTuyenCache = (await deskApi('tuyen', {}, 30000)).tuyen; }
+    catch { try { deskTuyenCache = (await deskApi('danh_sach', {}, 45000)).tuyen || []; } catch (e) { sel.innerHTML = '<option value="">Không tải được tuyến</option>'; deskMsg(e.message, 'err'); return []; } }
+  }
+  const want = state.desk?.tuyen || LSget('tv_desk_tuyen');
+  sel.innerHTML = deskTuyenCache.map(t => `<option value="${esc(t.tuyen_id)}">${esc(t.ten_tuyen || t.tuyen_id)} · ${esc(t.ten_page || t.page_key)}</option>`).join('') || '<option value="">Chưa có tuyến nào</option>';
+  if (want && deskTuyenCache.some(t => t.tuyen_id === want)) sel.value = want;
+  else { const g = deskTuyenCache.find(t => /mkt|marketing/i.test(t.tuyen_id + ' ' + t.ten_tuyen)); if (g) sel.value = g.tuyen_id; }
+  return deskTuyenCache;
+}
+function deskReady() {
+  const v = state.lastVideo, b = $('#btnSendDesk');
+  b.disabled = !v || v.sent; b.textContent = v?.sent ? '✓ Đã gửi' : '📤 Gửi duyệt';
+  if (v && !v.sent) deskMsg(v.blob.size > 33e6 ? `Video ${(v.blob.size / 1e6).toFixed(0)} MB hơi nặng (tối đa ~34 MB). Nên chọn Chất lượng “Vừa” rồi “Dựng lại”.` : `Video ${(v.blob.size / 1e6).toFixed(1)} MB sẵn sàng gửi.`);
+  loadDeskTuyen();
+}
+const b64 = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+function notifyHost(msg) { [window.parent !== window ? window.parent : null, window.opener].forEach(w => { try { w && w.postMessage(msg, location.origin); } catch {} }); }
+async function sendToDesk() {
+  const v = state.lastVideo; if (!v || v.sent) return false;
+  const tuyen = $('#deskTuyen').value; if (!tuyen) { deskMsg('Chọn tuyến bài trước.', 'err'); return false; }
+  if (v.blob.size > 34e6) { deskMsg('Video quá nặng để gửi. Chọn Chất lượng “Vừa” rồi “Dựng lại”.', 'err'); return false; }
+  const b = $('#btnSendDesk'); b.disabled = true; b.textContent = 'Đang gửi…';
+  try {
+    LSset('tv_desk_tuyen', tuyen);
+    deskMsg('Đang tạo ảnh bìa và tải video lên Drive… (video ' + (v.blob.size / 1e6).toFixed(1) + ' MB, mất khoảng 20–60 giây)');
+    let bia = ''; try { bia = await b64((await coverBlob()).blob); } catch {}
+    $('#out').classList.remove('hidden'); $('#stage').classList.add('hidden');
+    const sc = state.script, a = state.article;
+    const r = await deskApi('them_video', {
+      tuyen_id: tuyen, gio_dang: $('#deskGio').value || '', thay_bai: state.desk?.post || '',
+      video_b64: await b64(v.blob), ten_file: slug(sc.title || a.title), anh_bia_b64: bia,
+      tieu_de: sc.title || a.title, link_nguon: a.url || '', ten_nguon: a.site || '',
+      kich_ban: sc.scenes.map(x => x.text).join('\n'), caption_goi_y: $('#postCaption').textContent,
+      thoi_luong: Math.round(v.duration), ti_le: v.aspect,
+    }, 300000);
+    v.sent = true; b.textContent = '✓ Đã gửi';
+    deskMsg('✓ ' + (r.thong_bao || 'Đã gửi') + '. Mở Học viện → phòng MKT → Bàn duyệt để xem.', 'ok');
+    log('Đã gửi video sang Bàn duyệt (' + r.id + ').', 'o');
+    notifyHost({ type: 'tv-sent', id: r.id, post: state.desk?.post || '', title: sc.title });
+    return true;
+  } catch (e) {
+    b.disabled = false; b.textContent = '📤 Gửi lại';
+    deskMsg('Gửi lỗi: ' + (e.name === 'AbortError' ? 'quá thời gian chờ, kiểm tra lại Bàn duyệt trước khi gửi lại' : e.message), 'err');
+    log('Gửi Bàn duyệt lỗi: ' + e.message, 'e'); return false;
+  }
+}
+$('#btnSendDesk').onclick = sendToDesk;
 
 // ---------------------------------------------------------------- preview
 let previewTimer = null, playing = null;
@@ -1560,12 +1753,33 @@ async function handleParams() {
   const P = new URLSearchParams(location.search), inFrame = window.top !== window;
   const back = $('#btnAcademy');
   if (back) { back.classList.toggle('hidden', inFrame); }
-  const url = P.get('url'), topic = P.get('topic'), project = P.get('project'), auto = P.get('auto') === '1';
+  const url = P.get('url'), topic = P.get('topic'), project = P.get('project'), full = P.get('auto') === 'full', auto = P.get('auto') === '1' || full;
+  if (P.get('post') || P.get('tuyen')) state.desk = { post: P.get('post') || '', tuyen: P.get('tuyen') || '' };
+  if (P.get('title') && P.get('tuyen')) LSset('tv_desk_tuyen', P.get('tuyen'));
   const tab = k => $(`#srcTabs [data-k="${k}"]`).click();
   if (project) { const p = ((await idbGet('projects')) || []).find(x => x.id === project); if (p) openProject(p); else log('Không tìm thấy video trong lịch sử.', 'w'); }
-  else if (url) { tab('link'); $('#url').value = url; if (auto) { await readArticle(); if (state.article && S.geminiKey) writeScript(); } }
-  else if (topic) { tab('topic'); $('#topicText').value = topic; if (auto) { setArticle({ kind: 'topic', url: '', title: topic.slice(0, 100), text: topic, images: [] }); if (S.geminiKey) writeScript(); } }
+  else if (url) { tab('link'); $('#url').value = url; if (auto && !full) { await readArticle(); if (state.article && S.geminiKey) writeScript(); } }
+  else if (topic) { tab('topic'); $('#topicText').value = topic; if (auto) { setArticle({ kind: 'topic', url: '', title: topic.slice(0, 100), text: topic, images: [] }); if (S.geminiKey && !full) writeScript(); } }
   if (url || topic || project) history.replaceState(null, '', location.pathname + (P.get('from') ? '?from=' + P.get('from') : ''));
+  if (full && (url || topic)) autoFull(url ? 'url' : 'topic');
+}
+/** Bàn duyệt bấm “🎬 Làm video”: đọc bài → kịch bản → giọng → dựng → gửi duyệt, không cần bấm gì. */
+async function autoFull(kind) {
+  state.autoFull = true; const fail = m => { log('Tự động dừng: ' + m, 'w'); notifyHost({ type: 'tv-fail', post: state.desk?.post || '', msg: m }); state.autoFull = false; };
+  try {
+    if (!S.geminiKey) return fail('chưa có Gemini key (⚙ Cài đặt).');
+    const v = currentVoice(); if (S.voiceSource !== 'ai' || !hasKey(v.p)) { S.voiceSource = 'ai'; updateVSrc(); }
+    if (!hasKey(currentVoice().p)) return fail(`giọng ${currentVoice().name} thiếu key.`);
+    if (kind === 'url' && !state.article) await readArticle();
+    if (!state.article) return fail('không đọc được bài báo. Dán nội dung vào tab “Dán bài” rồi làm tiếp.');
+    if (!state.script) { const ok = await writeScript(); if (!ok || !state.script) return fail('lỗi viết kịch bản.'); }
+    const blob = await produce(false); if (!blob) return fail('lỗi dựng video.');
+    await loadDeskTuyen();
+    if (!LSget('bdb_api_url')) return fail('chưa kết nối Bàn duyệt – video đã dựng xong, tải về hoặc cài kết nối rồi bấm Gửi duyệt.');
+    if (state.lastVideo.blob.size > 34e6) return fail('video nặng hơn 34 MB – chọn chất lượng “Vừa” rồi dựng lại.');
+    await sendToDesk();
+  } catch (e) { fail(e.message); }
+  finally { state.autoFull = false; }
 }
 
-window.__tv = { analyzeTake, trimSil, mergedSamples, concatBuffers, renderLab, addMyVoice, state, S, computeTiming, estimateTiming, renderMp4, drawFrame, mixAudio, ensureImage, renderScenes, setSize, refreshPreview, makeCover, applyPron, alignToRaw };
+window.__tv = { legacyTiming, voiceFeatures, sylCount, analyzeTake, trimSil, mergedSamples, concatBuffers, renderLab, addMyVoice, state, S, computeTiming, estimateTiming, renderMp4, drawFrame, mixAudio, ensureImage, renderScenes, setSize, refreshPreview, makeCover, applyPron, alignToRaw };

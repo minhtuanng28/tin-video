@@ -121,6 +121,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;padding:6px 14px 14px;m
 legend{padding:0 6px;font-weight:700;font-size:13px}
 .hint{font-size:12px;color:var(--muted);margin-top:4px}
 .copybox{font-size:13px;white-space:pre-wrap;background:#0f0f12;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
+.desk{margin-top:16px;padding:12px;border:1px solid #8b5cf655;background:#8b5cf610;border-radius:12px}.desk h3{margin:0 0 4px;font-size:15px}.desk .sub{margin:0 0 8px}#deskMsg.ok{color:#4ade80}#deskMsg.err{color:#f87171}
 .warnbox{font-size:13px;background:#2a1515;border:1px solid #5a2323;color:#ffb3b3;border-radius:10px;padding:10px 12px;margin-bottom:12px}
 .logoprev{width:64px;height:64px;border-radius:12px;background:#222 center/contain no-repeat;border:1px solid var(--line)}
 .hist li{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid var(--line);cursor:pointer}
@@ -292,7 +293,9 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
             <div id="bgmMine" class="hidden" style="margin-top:6px"><input id="o_bgm" type="file" accept="audio/*"></div>
             <div class="hint" id="bgmName">Nhạc tự tạo trên trình duyệt, không vướng bản quyền.</div></div>
           <div><label>Âm lượng nhạc: <span id="bgmVolV"></span></label><input id="o_bgmVol" type="range" min="0" max="0.5" step="0.01">
-            <label>Chất lượng file</label><select id="o_quality"><option value="high">Cao (nét, file nặng)</option><option value="medium">Vừa (nhẹ, đăng nhanh)</option></select></div>
+            <label>Chất lượng file</label><select id="o_quality"><option value="high">Cao (nét, file nặng)</option><option value="medium">Vừa (nhẹ, đăng nhanh)</option></select>
+            <label>Lệch phụ đề: <span id="subOffV"></span></label><input id="o_subOffset" type="range" min="-0.6" max="0.6" step="0.05" title="Chữ hiện sớm hơn giọng → kéo sang phải. Chữ hiện muộn → kéo sang trái.">
+            <div class="hint">Phụ đề tự khớp theo âm tiết. Còn lệch thì chỉnh ở đây rồi “Dựng lại”, không phải tạo lại giọng.</div></div>
         </div>
         <div class="row" style="margin-top:12px"><button id="btnPlayPreview" class="sm">▶ Xem nhanh chuyển động (không tiếng)</button><span class="hint">Logo, tên kênh, @handle chỉnh ở ⚙ Cài đặt → Thương hiệu.</span></div>
       </section>
@@ -336,6 +339,14 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         <p class="sub">Caption gợi ý cho TikTok / Reels / Shorts.</p>
         <div class="copybox" id="postCaption"></div>
         <div class="row" style="margin-top:8px"><button id="btnCopyCap" class="sm">Copy caption</button><button id="btnCover" class="sm">Tạo ảnh bìa</button></div>
+        <div class="desk" id="deskBox">
+          <h3>📤 Gửi sang Bàn duyệt (Học viện)</h3>
+          <p class="sub">Video lên Drive, AI viết caption, thẻ hiện trong Bàn duyệt phòng MKT. Bạn sửa caption rồi Duyệt, đến giờ agent tự đăng Reels lên Page.</p>
+          <div class="row"><select id="deskTuyen" class="grow"><option value="">Đang tải tuyến bài…</option></select>
+            <input id="deskGio" type="time" title="Giờ đăng (bỏ trống = giờ của tuyến)" style="width:auto">
+            <button id="btnSendDesk" class="primary" disabled>📤 Gửi duyệt</button></div>
+          <div class="hint" id="deskMsg"></div>
+        </div>
       </section>
     </main>
 
@@ -427,6 +438,14 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
       <div class="hint">Chỉ đổi chữ gửi cho giọng đọc, phụ đề vẫn giữ nguyên chữ gốc.</div>
     </fieldset>
     <fieldset>
+      <legend>Bàn duyệt bài (Học viện)</legend>
+      <label>URL Web App của agent đăng bài</label>
+      <input id="s_bdbUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec">
+      <label>Mã bàn duyệt</label>
+      <input id="s_bdbKey" type="password" autocomplete="off">
+      <div class="hint">Dùng chung với Bàn duyệt trong Học viện: cài ở một bên là bên kia cũng có.</div>
+    </fieldset>
+    <fieldset>
       <legend>Đọc bài báo</legend>
       <label>Jina Reader key (tuỳ chọn)</label>
       <input id="s_jinaKey" type="password" autocomplete="off" placeholder="Không bắt buộc">
@@ -495,6 +514,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>
