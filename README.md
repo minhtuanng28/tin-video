@@ -22,6 +22,12 @@ Web: https://minhtuanng28.github.io/tin-video/
 
 **Dựng hình:** khổ 9:16 · 4:5 · 1:1 · 16:9 · 8 mẫu màu · 12 phông tiếng Việt · 5 kiểu phụ đề (karaoke, hộp nền, bật từng chữ, đơn giản, tắt) · intro thương hiệu · dải “TIN NÓNG” · logo + tên kênh · watermark @handle · thẻ số liệu đếm số · tiếng “vút” chuyển cảnh · nhạc nền · outro “+ Theo dõi” · ảnh bìa PNG · lịch sử video · luật phát âm.
 
+**Giọng của tôi:**
+- *Tự thu từng cảnh* – máy nhắc chữ hiện lời từng cảnh, phím cách để thu/dừng, tự cắt khoảng lặng, phụ đề khớp chính xác.
+- *Nhập file giọng có sẵn* – tạo giọng (vd giọng nhân bản trên Vbee Studio) từ nút “Copy toàn bộ lời đọc”, tải MP3 về thả vào, app tự khớp phụ đề.
+- *Phòng thu mẫu giọng* – đọc 6 đoạn mẫu, chấm chất lượng (thời lượng, độ ồn, rè, quá nhỏ), xuất gói WAV 44,1 kHz để nhân bản ở Vbee/ElevenLabs.
+- *Nhân bản ElevenLabs* (Instant Voice Clone, cần gói từ Starter) ngay trong app · *Lấy giọng cá nhân từ Vbee* qua API (cần App ID + Token + điểm API).
+
 Mọi thứ chạy trong trình duyệt (Canvas + WebCodecs + [Mediabunny](https://mediabunny.dev)), không có server.
 
 ## Cách dùng

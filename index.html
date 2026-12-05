@@ -127,6 +127,16 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
 .hist li:hover{background:var(--panel2)}
 .hist ul{list-style:none;margin:0;padding:0}
 .sec{font-weight:700;font-size:13px;margin:16px 0 4px;color:#ddd}
+.srcvoice{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#121216}
+.take{display:grid;grid-template-columns:1fr auto;gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-top:8px;background:var(--panel2)}
+.take p{margin:0 0 6px;font-size:14px}
+.take .q{font-size:12px}
+.take .q.good{color:var(--ok)} .take .q.warn{color:var(--warn)} .take .q.bad{color:var(--err)}
+.take .ctl{display:flex;gap:6px;align-items:start;flex-wrap:wrap;justify-content:flex-end}
+.recbtn.on{background:#b91c1c;border-color:#b91c1c;color:#fff}
+.vrow .mine{color:#d8b4fe;font-size:12px}
+.scene .recst{font-size:12px}
+.scene .recst.ok{color:var(--ok)}
 </style>
 </head>
 <body>
@@ -238,6 +248,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
           <select id="vProvider" style="width:auto"><option value="all">Mọi nguồn</option><option value="gemini">Gemini (dùng key sẵn có)</option><option value="eleven">ElevenLabs</option><option value="azure">Azure</option><option value="fpt">FPT.AI</option></select>
           <label class="ck" style="margin:0"><input type="checkbox" id="vYoung"> Chỉ giọng trẻ</label>
         </div>
+        <div class="row" style="margin-top:8px"><button id="btnLab" class="sm" style="border-color:#7c3aed;color:#d8b4fe">🎙 Giọng của tôi – thu mẫu &amp; nhân bản giọng</button><span class="hint" id="myVoiceHint"></span></div>
         <div class="voices" id="voiceList"></div>
         <audio id="voiceSample" class="hidden"></audio>
         <div id="geminiStyleBox" class="three" style="margin-top:4px">
@@ -298,6 +309,15 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
           <div class="row" style="margin-top:8px">
             <input id="directorText" class="grow" placeholder="vd: mở đầu gây sốc hơn · rút còn 6 cảnh · thêm 1 câu bài học cho người chạy ads">
             <button id="btnDirector" class="sm">Sửa</button>
+          </div>
+        </div>
+        <div class="srcvoice">
+          <label>Nguồn giọng đọc cho video này</label>
+          <div class="seg" id="segVSrc"><button data-v="ai">Giọng AI / nhân bản</button><button data-v="record">Tôi tự thu từng cảnh</button><button data-v="file">Nhập file giọng có sẵn</button></div>
+          <div id="vsrcRecord" class="hint hidden">Bấm 🎙 ở từng cảnh (hoặc “Thu lần lượt”) – app hiện chữ to như máy nhắc chữ, phụ đề khớp chính xác theo từng cảnh. <button id="btnRecAll" class="sm">🎙 Thu lần lượt tất cả cảnh</button></div>
+          <div id="vsrcFile" class="hidden">
+            <div class="row" style="margin-top:8px"><input type="file" id="voiceFile" accept="audio/*,video/mp4" class="grow"><span class="hint" id="voiceFileInfo">Chưa có file.</span></div>
+            <div class="hint">Vd: tạo giọng “anh thái công” trên Vbee Studio / FPT Voicemaker / CapCut từ đúng lời kịch bản (nút “Copy toàn bộ lời đọc”), tải MP3 về rồi thả vào đây – app tự khớp phụ đề. <button id="btnCopyScript" class="sm ghost">Copy toàn bộ lời đọc</button></div>
           </div>
         </div>
         <div class="row" style="margin-top:14px">
@@ -394,6 +414,14 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
       </div>
     </fieldset>
     <fieldset>
+      <legend>Vbee (dùng giọng nhân bản của bạn trên Vbee)</legend>
+      <div class="two">
+        <div><label>Vbee App ID</label><input id="s_vbeeAppId" autocomplete="off"></div>
+        <div><label>Vbee Token</label><input id="s_vbeeToken" type="password" autocomplete="off"></div>
+      </div>
+      <div class="hint">Vbee Studio → Tích hợp API → Tạo ứng dụng. Cần điểm API (khác điểm Studio).</div>
+    </fieldset>
+    <fieldset>
       <legend>Luật phát âm</legend>
       <textarea id="s_pron" rows="5" placeholder="Mỗi dòng: chữ viết = cách đọc&#10;TP.HCM = Thành phố Hồ Chí Minh&#10;KOL = cây ô eo"></textarea>
       <div class="hint">Chỉ đổi chữ gửi cho giọng đọc, phụ đề vẫn giữ nguyên chữ gốc.</div>
@@ -412,6 +440,57 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   <div class="bd hist"><ul id="histList"></ul></div>
 </dialog>
 
-<script type="module" src="app.js?v=5"></script>
+<dialog id="dlgLab" style="max-width:760px">
+  <div class="hd">🎙 Giọng của tôi <button class="sm ghost" id="btnCloseLab">Đóng</button></div>
+  <div class="bd">
+    <div class="tabs" id="labTabs" style="margin-top:12px">
+      <button data-k="rec" class="on">1. Thu mẫu giọng</button>
+      <button data-k="eleven">2. Nhân bản bằng ElevenLabs</button>
+      <button data-k="vbee">3. Lấy giọng từ Vbee</button>
+      <button data-k="mine">Giọng đã có</button>
+    </div>
+    <div data-lab="rec">
+      <p class="hint" style="font-size:13px">Đọc 6 đoạn dưới đây bằng giọng tự nhiên như khi làm video (tổng ~2 phút). Phòng yên tĩnh, miệng cách mic ~15 cm, không bật quạt/điều hoà sát mic. Mỗi đoạn được chấm chất lượng ngay.</p>
+      <div class="row"><span class="hint">Mức âm:</span><div class="bar grow" style="margin:0"><i id="labMeter" style="transition:none"></i></div></div>
+      <div id="labList"></div>
+      <div class="row" style="margin-top:10px">
+        <label class="sm btn" style="margin:0;color:var(--text);font-size:13px">+ Tải file giọng của bạn<input type="file" id="labUpload" accept="audio/*" multiple class="hidden"></label>
+        <button id="btnLabExport" class="sm">⬇ Tải gói mẫu (.wav) để nhân bản ở Vbee / nơi khác</button>
+        <span class="hint" id="labTotal"></span>
+      </div>
+    </div>
+    <div data-lab="eleven" class="hidden">
+      <p class="hint" style="font-size:13px">Gửi các mẫu ở bước 1 lên ElevenLabs “Instant Voice Clone”, nhận giọng dùng ngay trong app (đọc được cả tiếng Việt lẫn tiếng Anh). Cần ElevenLabs API key ở ⚙ Cài đặt và gói trả phí từ Starter.</p>
+      <div class="two"><div><label>Tên giọng</label><input id="labName" placeholder="Giọng Tuấn"></div>
+        <div><label>Giới tính</label><select id="labGender"><option value="m">Nam</option><option value="f">Nữ</option></select></div></div>
+      <label class="ck"><input type="checkbox" id="labNoise" checked> Lọc tiếng ồn nền khi nhân bản</label>
+      <label class="ck"><input type="checkbox" id="labConsent"> Đây là giọng của tôi (hoặc tôi được chủ giọng đồng ý cho nhân bản)</label>
+      <div class="row" style="margin-top:10px"><button class="primary sm" id="btnCloneEleven">Tạo giọng nhân bản</button><button class="sm ghost" id="btnElevenImport">Lấy giọng nhân bản đã có trong tài khoản ElevenLabs</button></div>
+    </div>
+    <div data-lab="vbee" class="hidden">
+      <p class="hint" style="font-size:13px">Nhân bản giọng trên Vbee Studio (Nhân bản giọng → Tạo giọng, tải gói mẫu ở bước 1 lên). Sau đó bấm nút dưới để kéo các giọng cá nhân về app. Cần Vbee App ID + Token ở ⚙ Cài đặt và còn điểm API.</p>
+      <div class="row"><button class="primary sm" id="btnVbeeImport">Lấy giọng cá nhân từ Vbee</button><a class="btn sm ghost" href="https://studio.vbee.vn/studio/voice-cloning/voices" target="_blank" rel="noopener">Mở trang nhân bản của Vbee</a></div>
+      <div class="two" style="margin-top:8px"><div><label>Hoặc nhập mã giọng Vbee</label><input id="vbeeCode" placeholder="vd: hn_male_..."></div><div><label>Tên hiển thị</label><input id="vbeeName" placeholder="anh thái công"></div></div>
+      <div class="row" style="margin-top:8px"><button class="sm" id="btnVbeeAdd">Thêm mã giọng</button></div>
+    </div>
+    <div data-lab="mine" class="hidden"><div id="labMine"></div></div>
+  </div>
+</dialog>
+
+<dialog id="dlgPrompter" style="max-width:820px">
+  <div class="hd"><span id="prTitle">Thu cảnh</span> <button class="sm ghost" id="btnClosePr">Đóng</button></div>
+  <div class="bd">
+    <div id="prText" style="font-size:30px;line-height:1.45;font-weight:700;padding:20px 6px;min-height:150px"></div>
+    <div class="bar" style="margin:0 0 10px"><i id="prMeter" style="transition:none"></i></div>
+    <div class="row">
+      <button class="primary" id="btnPrRec">● Bắt đầu thu</button>
+      <button id="btnPrPlay" class="hidden">▶ Nghe lại</button>
+      <button id="btnPrNext" class="hidden">Cảnh tiếp →</button>
+      <span class="hint" id="prInfo">Phím cách: bắt đầu / dừng.</span>
+    </div>
+  </div>
+</dialog>
+
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>
