@@ -1,0 +1,52 @@
+// Mẫu giao diện, phông chữ, nguồn tin nóng
+
+export const THEMES = {
+  'toi-than-hong': { name: 'Tối – than hồng', dark: true, bg: '#0f0c0b', accent: '#ff5a1f', hl: '#ffd54a' },
+  'toi-cong-nghe': { name: 'Tối – công nghệ', dark: true, bg: '#070d1a', accent: '#2f7bff', hl: '#7dd3fc' },
+  'toi-tim-dien': { name: 'Tối – tím điện', dark: true, bg: '#0f0820', accent: '#a855f7', hl: '#f0abfc' },
+  'toi-ngoc-luc': { name: 'Tối – ngọc lục', dark: true, bg: '#04120d', accent: '#10b981', hl: '#a7f3d0' },
+  'bds-vang': { name: 'Tối – vàng BĐS', dark: true, bg: '#0d0b07', accent: '#c9a227', hl: '#f6dc8a' },
+  'sang-bao-chi': { name: 'Sáng – báo chí', dark: false, bg: '#f5f1e8', accent: '#c8102e', hl: '#c8102e' },
+  'sang-cong-so': { name: 'Sáng – công sở', dark: false, bg: '#eef2f8', accent: '#1d4ed8', hl: '#1d4ed8' },
+  'sang-hoang-hon': { name: 'Sáng – hoàng hôn', dark: false, bg: '#fff3ea', accent: '#ea580c', hl: '#c2410c' },
+};
+
+// [tên, trọng lượng cần tải] – đều hỗ trợ tiếng Việt
+export const FONTS = [
+  ['Be Vietnam Pro', '400;600;800;900', 'trung tính, dễ đọc'],
+  ['Lexend', '400;600;800;900', 'hiện đại'],
+  ['Montserrat', '400;600;800;900', 'mạnh, quảng cáo'],
+  ['Inter', '400;600;800;900', 'gọn'],
+  ['Oswald', '400;500;600;700', 'tin tức, đanh'],
+  ['Space Grotesk', '400;600;700', 'công nghệ'],
+  ['Nunito', '400;600;800;900', 'thân thiện'],
+  ['Quicksand', '500;600;700', 'mềm, trẻ'],
+  ['Baloo 2', '500;600;800', 'tròn, vui'],
+  ['Chivo', '400;600;800;900', 'báo chí'],
+  ['IBM Plex Sans', '400;600;700', 'chững chạc'],
+  ['Lora', '500;600;700', 'thanh lịch, serif'],
+];
+
+export const SUB_STYLES = {
+  karaoke: 'Karaoke – chữ đang đọc đổi màu',
+  box: 'Hộp nền – dễ đọc trên ảnh sáng',
+  pop: 'Bật từng chữ – kiểu TikTok',
+  clean: 'Đơn giản – một màu',
+  off: 'Không phụ đề',
+};
+
+// via: direct = gọi thẳng (có CORS), jina = qua r.jina.ai trả XML gốc
+export const FEEDS = [
+  { id: 'vne-kd', name: 'VnExpress · Kinh doanh', url: 'https://vnexpress.net/rss/kinh-doanh.rss', via: 'jina' },
+  { id: 'vne-bds', name: 'VnExpress · Bất động sản', url: 'https://vnexpress.net/rss/bat-dong-san.rss', via: 'jina' },
+  { id: 'cafef-bds', name: 'CafeF · Bất động sản', url: 'https://cafef.vn/bat-dong-san.rss', via: 'jina' },
+  { id: 'vne-sohoa', name: 'VnExpress · Số hoá', url: 'https://vnexpress.net/rss/so-hoa.rss', via: 'jina' },
+  { id: 'smt', name: 'Social Media Today (EN)', url: 'https://www.socialmediatoday.com/feeds/news/', via: 'direct' },
+  { id: 'mdive', name: 'Marketing Dive (EN)', url: 'https://www.marketingdive.com/feeds/news/', via: 'direct' },
+];
+
+export const STYLE_PRESETS = {
+  young: { name: 'Trẻ, năng động (tin MKT)', vi: 'young, energetic Vietnamese social-media presenter in their mid-20s, upbeat and natural, fairly fast pace', en: 'young, energetic American social-media creator in their mid-20s, upbeat and natural, fairly fast pace' },
+  news: { name: 'Chững chạc, đọc tin (~30 tuổi)', vi: 'mature, confident presenter in their early 30s, warm voice, natural and fairly brisk news-reading pace with short pauses', en: 'confident American news anchor in their early 30s, warm, clear, brisk pace' },
+  friendly: { name: 'Gần gũi, kể chuyện', vi: 'friendly storyteller talking to a friend, relaxed and warm, natural pace', en: 'friendly storyteller talking to a friend, relaxed and warm, natural pace' },
+};

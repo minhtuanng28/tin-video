@@ -4,18 +4,25 @@ Dán link bài báo → app tự **đọc bài, lấy ảnh, viết kịch bản
 
 Web: https://minhtuanng28.github.io/tin-video/
 
-## Quy trình
+## Tính năng
 
-| Bước | Làm gì | Dùng gì |
+**Nguồn nội dung:** link bài báo · dán chữ · chủ đề (AI viết kiến thức phổ thông) · lời tự viết (AI giữ nguyên chữ, chỉ chia cảnh) · tin nóng hôm nay (VnExpress Kinh doanh/BĐS/Số hoá, CafeF BĐS, Social Media Today, Marketing Dive).
+
+**Kịch bản:** Gemini viết hook → thân → câu kết, chữ lớn từng cảnh, số liệu nổi bật, caption + hashtag; chế độ “Tự kiểm & sửa” fact-check với bài gốc; **Đạo diễn AI** sửa theo câu lệnh; video **tiếng Việt hoặc tiếng Anh (Mỹ)**.
+
+**Ảnh:** ảnh trong bài + ảnh của bạn + tự tìm ảnh miễn phí bản quyền (Openverse, Wikimedia) khi bài ít ảnh.
+
+**Giọng đọc (4 nguồn, lọc nam/nữ/trẻ, nghe thử):**
+| Nguồn | Giọng | Cần |
 |---|---|---|
-| Đọc bài | Lấy tiêu đề, nội dung, ảnh trong bài | r.jina.ai (dự phòng: proxy CORS + đọc HTML) |
-| Ảnh | Lọc logo/icon, tải ảnh qua proxy để vẽ lên canvas | wsrv.nl |
-| Kịch bản | Hook → thân → câu kết, mỗi cảnh có chữ lớn + chọn ảnh | Gemini (mặc định `gemini-3.6-flash`) |
-| Fact-check | So từng câu với bài gốc, sửa sai số liệu/tên/ý | Gemini (chế độ “Tự kiểm & sửa”) |
-| Giọng đọc | Đọc cả bài hoặc từng cảnh. Preset mặc định: nam miền Bắc ~30 tuổi, chững chạc | Gemini TTS (`gemini-3.8-flash-tts`, giọng Charon), FPT.AI (Lê Minh – nam Bắc) hoặc ElevenLabs |
-| Khớp phụ đề | ElevenLabs: thời gian chính xác từng ký tự. Gemini: chia theo nhịp đọc rồi bắt vào khoảng lặng | Web Audio |
-| Nhạc nền | Trộn nhạc của bạn, tự nhỏ dần cuối video | OfflineAudioContext |
-| Dựng MP4 | Ảnh Ken Burns, chuyển cảnh mờ, phụ đề karaoke, badge kênh, outro | Canvas + WebCodecs + [Mediabunny](https://mediabunny.dev) |
+| Gemini | Puck, Leda, Zephyr, Sadachbia, Charon… (đọc cả Việt & Anh, chọn chất Bắc/Nam, kiểu đọc trẻ/chững chạc) | key Gemini |
+| ElevenLabs | top cộng đồng: Nhật Phong, Triệu Dương, Minh Sơn, Mai, Thắm, Giang… · Mark, Adam, Brittney, Hope… | key ElevenLabs |
+| Azure | Nam Minh, Hoài My · Andrew, Ava, Emma, Brian, Jenny | key + vùng Azure Speech |
+| FPT.AI | Lê Minh, Ban Mai, Thu Minh… | key FPT.AI |
+
+**Dựng hình:** khổ 9:16 · 4:5 · 1:1 · 16:9 · 8 mẫu màu · 12 phông tiếng Việt · 5 kiểu phụ đề (karaoke, hộp nền, bật từng chữ, đơn giản, tắt) · intro thương hiệu · dải “TIN NÓNG” · logo + tên kênh · watermark @handle · thẻ số liệu đếm số · tiếng “vút” chuyển cảnh · nhạc nền · outro “+ Theo dõi” · ảnh bìa PNG · lịch sử video · luật phát âm.
+
+Mọi thứ chạy trong trình duyệt (Canvas + WebCodecs + [Mediabunny](https://mediabunny.dev)), không có server.
 
 ## Cách dùng
 

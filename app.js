@@ -1,124 +1,226 @@
-// Tin → Video · bản cá nhân
-// Quy trình: đọc bài → lấy ảnh → Gemini viết kịch bản → (fact-check) → giọng đọc AI → khớp phụ đề → trộn nhạc → dựng MP4 (canvas + Mediabunny)
+// Tin → Video · bản cá nhân của Mintun
+// đọc bài → ảnh → Gemini viết kịch bản → fact-check → giọng AI → khớp phụ đề → nhạc + SFX → dựng MP4 (canvas + Mediabunny)
+import { VOICES, PROVIDERS, voiceKey, findVoice, SAMPLE } from './voices.js?v=5';
+import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=5';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const W = 1080, H = 1920, FPS = 30;
-const OUTRO = 2.6;          // giây
-const VOICE_OFFSET = 0.25;  // giọng bắt đầu sau 0.25s
-const FONT = '"Be Vietnam Pro", system-ui, sans-serif';
+const FPS = 30, OUTRO = 2.6, INTRO = 1.4, VPAD = 0.25;
+let W = 1080, H = 1920;
+const WPS = { vi: 3.4, en: 2.6 };
 
-// ---------------------------------------------------------------- settings
+// ================================================================ settings
 const DEFAULTS = {
-  geminiKey: '', textModel: 'gemini-3.6-flash',
-  ttsProvider: 'gemini', ttsModel: 'gemini-3.8-flash-tts', voice: 'Charon', accent: 'Northern (Hanoi)',
-  ttsMode: 'whole', ttsStyle: 'mature, confident Hanoi man in his early 30s, warm low voice, natural and fairly brisk news-reading pace with short pauses',
-  elevenKey: '', elevenVoice: '', elevenModel: 'eleven_v3',
-  fptKey: '', fptVoice: 'leminh', fptSpeed: 0,
-  channel: 'Mintun', color: '#ff5a1f', hl: '#ffd54a', outro: 'Theo dõi để xem tin nóng mỗi ngày', layout: 'box',
-  bgmVol: 0.12, jinaKey: '', brief: '', len: 60, mode: 'check',
+  geminiKey: '', textModel: 'gemini-3.6-flash', ttsModel: 'gemini-3.8-flash-tts',
+  elevenKey: '', elevenModel: 'eleven_v3', azureKey: '', azureRegion: 'southeastasia', fptKey: '', fptSpeed: 0, jinaKey: '',
+  channel: 'Mintun', handle: '@mintun', introTag: 'TIN MARKETING', bandText: 'TIN NÓNG', outro: 'Theo dõi để xem tin nóng mỗi ngày',
+  wmPos: 'br', wmOpacity: 0.7, pron: 'TP.HCM = Thành phố Hồ Chí Minh\nBĐS = bất động sản',
+  lang: 'vi', aspect: '9:16', voiceVi: 'gemini:Puck', voiceEn: 'gemini:Puck', vGender: 'all', vProvider: 'all', vYoung: true,
+  stylePreset: 'young', accent: 'Northern (Hanoi)', ttsMode: 'whole',
+  theme: 'toi-than-hong', font: 'Be Vietnam Pro', sub: 'karaoke', subPos: 'low', color: '#ff5a1f', hl: '#ffd54a', layout: 'box',
+  intro: true, band: true, badge: true, wm: true, outroOn: true, stats: true, sfx: true, progress: true,
+  bgmVol: 0.12, quality: 'high', webImages: true, brief: '', len: 60, mode: 'check',
 };
-const S = Object.assign({}, DEFAULTS, safeJSON(localStorage.getItem('tv_settings')) || {});
-const PRESET_NAM_BAC = { voice: 'Charon', accent: 'Northern (Hanoi)', ttsStyle: DEFAULTS.ttsStyle, fptVoice: 'leminh' };
-if (!S.v2) { Object.assign(S, PRESET_NAM_BAC, { v2: 1 }); try { localStorage.setItem('tv_settings', JSON.stringify(S)); } catch {} }
+const saved = safeJSON(localStorage.getItem('tv_settings')) || {};
+const S = Object.assign({}, DEFAULTS, saved);
+if (!saved.v3) {
+  // nâng cấp từ bản cũ: giữ key + thương hiệu, áp mặc định mới cho phần giọng/phong cách
+  Object.assign(S, { voiceVi: DEFAULTS.voiceVi, voiceEn: DEFAULTS.voiceEn, stylePreset: 'young', accent: 'Northern (Hanoi)', v3: 1 });
+  saveS();
+}
 function saveS() { try { localStorage.setItem('tv_settings', JSON.stringify(S)); } catch {} }
 function safeJSON(t) { try { return JSON.parse(t); } catch { return null; } }
 
-// ---------------------------------------------------------------- state
+// ================================================================ state
 const state = {
-  article: null,   // {url, title, text, site}
-  images: [],      // {src, alt, thumb, on, el?:HTMLImageElement, blur?:canvas}
-  script: null,    // {title, scenes:[{text, headline, image}], caption, hashtags}
-  voice: null,     // {buffer: AudioBuffer, words:[...], scenes:[{start,end}], key}
-  bgm: null,       // ArrayBuffer
-  busy: false,
+  article: null,  // {kind: article|topic|own, url, title, text, site}
+  images: [],     // {src, alt, on, web?, credit?, el?, blur?, bad?}
+  script: null,   // {title, scenes:[{text, headline, image, stat}], caption, hashtags, keywords, notes}
+  voice: null,    // {buffer, raw:{marks, wordTimes}, key}
+  bgm: null, logo: null, busy: false, projectId: null, src: 'link',
 };
 
-// ---------------------------------------------------------------- UI helpers
+// ================================================================ UI helpers
 const logEl = $('#log');
 function log(msg, cls = '') {
-  const d = document.createElement('div');
-  if (cls) d.className = cls;
+  const d = document.createElement('div'); if (cls) d.className = cls;
   d.textContent = new Date().toLocaleTimeString('vi-VN') + '  ' + msg;
   logEl.appendChild(d); logEl.scrollTop = logEl.scrollHeight;
 }
-function status(msg, p = null) {
-  $('#status').textContent = msg;
-  if (p != null) $('#bar').style.width = Math.round(p * 100) + '%';
-}
-function pipe(k, st) {
-  const el = $(`#pipe [data-k="${k}"]`); if (!el) return;
-  el.classList.remove('run', 'done'); if (st) el.classList.add(st);
-}
+function status(msg, p = null) { $('#status').textContent = msg; if (p != null) $('#bar').style.width = Math.round(p * 100) + '%'; }
+function pipe(k, st) { const el = $(`#pipe [data-k="${k}"]`); if (!el) return; el.classList.remove('run', 'done'); if (st) el.classList.add(st); }
 function resetPipe(keys) { keys.forEach(k => pipe(k, '')); }
 function busy(on) {
   state.busy = on;
-  ['#btnRead', '#btnScript', '#btnRender', '#btnRerender', '#btnRescript', '#btnUsePaste'].forEach(s => { const b = $(s); if (b) b.disabled = on; });
+  ['#btnRead', '#btnScript', '#btnRender', '#btnRerender', '#btnRescript', '#btnUsePaste', '#btnUseTopic', '#btnUseOwn', '#btnDirector'].forEach(s => { const b = $(s); if (b) b.disabled = on; });
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } }
+async function fetchT(url, ms = 15000, opt = {}) { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); try { return await fetch(url, { ...opt, signal: c.signal }); } finally { clearTimeout(t); } }
+function countWords(t) { return (t.trim().match(/\S+/g) || []).length; }
+const wps = () => WPS[S.lang] || 3.4;
+const today = () => new Date().toLocaleDateString(S.lang === 'en' ? 'en-US' : 'vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-// ---------------------------------------------------------------- settings dialog
-const dlg = $('#dlg');
-const FIELDS = ['geminiKey', 'textModel', 'ttsProvider', 'ttsModel', 'voice', 'accent', 'ttsMode', 'ttsStyle', 'elevenKey', 'elevenVoice', 'elevenModel', 'fptKey', 'fptVoice', 'fptSpeed', 'channel', 'color', 'outro', 'hl', 'layout', 'bgmVol', 'jinaKey'];
-function fillSettings() {
-  FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k]; });
-  $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%';
-  toggleTtsBoxes();
-}
-function readSettings() {
-  FIELDS.forEach(k => { const el = $('#s_' + k); if (el) S[k] = (el.type === 'range' || el.type === 'number') ? (parseFloat(el.value) || 0) : el.value.trim(); });
-  saveS(); checkKey();
-}
-function toggleTtsBoxes() {
-  const p = $('#s_ttsProvider').value;
-  $('#geminiTtsBox').classList.toggle('hidden', p !== 'gemini');
-  $('#elevenBox').classList.toggle('hidden', p !== 'eleven');
-  $('#fptBox').classList.toggle('hidden', p !== 'fpt');
-}
-$('#btnPresetNamBac').onclick = () => {
-  $('#s_voice').value = PRESET_NAM_BAC.voice; $('#s_accent').value = PRESET_NAM_BAC.accent;
-  $('#s_ttsStyle').value = PRESET_NAM_BAC.ttsStyle; $('#s_fptVoice').value = 'leminh';
-  readSettings(); log('Đã chọn giọng nam miền Bắc ~30 tuổi, chững chạc.', 'o');
-};
-$('#btnTestVoice').onclick = async () => {
-  readSettings();
-  const b = $('#btnTestVoice'); b.disabled = true; b.textContent = 'Đang tạo…';
-  try {
-    const text = `Chào các bạn, mình là ${S.channel || 'Mintun'}. Hôm nay có một tin đáng chú ý về thị trường bất động sản Hà Nội: giá căn hộ tăng mười hai phần trăm chỉ trong ba tháng.`;
-    const buf = S.ttsProvider === 'eleven' ? (await elevenTTS(text)).buffer : await ttsOne(text);
-    const a = $('#voiceSample'); a.src = URL.createObjectURL(encodeWav(buf)); a.classList.remove('hidden'); a.play().catch(() => {});
-    log(`Nghe thử: ${S.ttsProvider === 'gemini' ? S.voice + ' · ' + S.ttsModel : S.ttsProvider === 'fpt' ? 'FPT ' + S.fptVoice : 'ElevenLabs'} (${buf.duration.toFixed(1)}s).`, 'o');
-  } catch (e) { log(e.message, 'e'); alert(e.message); }
-  finally { b.disabled = false; b.textContent = '▶ Nghe thử giọng'; }
-};
-function checkKey() { $('#needKey').classList.toggle('hidden', !!S.geminiKey); }
-$('#btnSettings').onclick = () => { fillSettings(); dlg.showModal(); };
-$('#btnCloseDlg').onclick = () => { readSettings(); dlg.close(); };
-$('#btnSaveSettings').onclick = () => { readSettings(); dlg.close(); log('Đã lưu cài đặt.', 'o'); };
-$('#s_ttsProvider').onchange = toggleTtsBoxes;
-$('#s_bgmVol').oninput = e => { $('#bgmVolV').textContent = Math.round(e.target.value * 100) + '%'; };
-$('#s_bgm').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  state.bgm = await f.arrayBuffer();
-  await idbSet('bgm', { name: f.name, data: state.bgm });
-  $('#bgmName').textContent = 'Nhạc nền: ' + f.name;
-};
-$('#btnClearBgm').onclick = async () => { state.bgm = null; await idbSet('bgm', null); $('#bgmName').textContent = 'Chưa có nhạc nền.'; $('#s_bgm').value = ''; };
-
-// tiny IndexedDB for bgm
+// ================================================================ IndexedDB
 function idb() { return new Promise((res, rej) => { const r = indexedDB.open('tinvideo', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function idbSet(k, v) { try { const db = await idb(); await new Promise(r => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = r; tx.onerror = r; }); } catch {} }
 async function idbGet(k) { try { const db = await idb(); return await new Promise(r => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(null); }); } catch { return null; } }
 
-// ---------------------------------------------------------------- step 1: read article
-$('#btnPasteMode').onclick = () => $('#pasteBox').classList.toggle('hidden');
-$('#btnUsePaste').onclick = () => {
-  const text = $('#pasteText').value.trim();
-  if (text.length < 100) return alert('Nội dung bài hơi ngắn, dán thêm nhé.');
-  setArticle({ url: $('#url').value.trim(), title: $('#pasteTitle').value.trim() || text.slice(0, 80), text, images: [] });
+// ================================================================ settings dialog
+const dlg = $('#dlg');
+const FIELDS = ['geminiKey', 'textModel', 'ttsModel', 'elevenKey', 'elevenModel', 'azureKey', 'azureRegion', 'fptKey', 'fptSpeed', 'jinaKey', 'channel', 'handle', 'introTag', 'bandText', 'outro', 'wmPos', 'wmOpacity', 'pron'];
+function fillSettings() { FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k] ?? ''; }); }
+function readSettings() {
+  FIELDS.forEach(k => { const el = $('#s_' + k); if (!el) return; S[k] = (el.type === 'range' || el.type === 'number') ? (parseFloat(el.value) || 0) : (el.tagName === 'TEXTAREA' ? el.value : el.value.trim()); });
+  saveS(); checkKey(); renderVoices(); refreshPreview();
+}
+function checkKey() { $('#needKey').classList.toggle('hidden', !!S.geminiKey); }
+$('#btnSettings').onclick = () => { fillSettings(); dlg.showModal(); };
+$('#btnCloseDlg').onclick = () => { readSettings(); dlg.close(); };
+$('#btnSaveSettings').onclick = () => { readSettings(); dlg.close(); log('Đã lưu cài đặt.', 'o'); };
+$('#s_logo').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const data = await f.arrayBuffer(); await idbSet('logo', { name: f.name, type: f.type, data });
+  await loadLogo(); log('Đã lưu logo.', 'o');
 };
-$('#btnRead').onclick = readArticle;
+$('#btnClearLogo').onclick = async () => { await idbSet('logo', null); state.logo = null; $('#logoPrev').style.backgroundImage = ''; $('#s_logo').value = ''; refreshPreview(); };
+async function loadLogo() {
+  const L = await idbGet('logo'); if (!L?.data) return;
+  const url = URL.createObjectURL(new Blob([L.data], { type: L.type || 'image/png' }));
+  try { state.logo = await loadImg(url); $('#logoPrev').style.backgroundImage = `url(${url})`; refreshPreview(); } catch {}
+}
+
+// ================================================================ style card
+function segInit(sel, key, cast = v => v, after) {
+  $$(sel + ' button').forEach(b => {
+    b.classList.toggle('on', String(S[key]) === b.dataset.v);
+    b.onclick = () => { $$(sel + ' button').forEach(x => x.classList.remove('on')); b.classList.add('on'); S[key] = cast(b.dataset.v); saveS(); after && after(); };
+  });
+}
+function bindOpt(id, key, after) {
+  const el = $('#o_' + id); if (!el) return;
+  if (el.type === 'checkbox') el.checked = !!S[key]; else if (el.type !== 'file') el.value = S[key];
+  el.addEventListener(el.type === 'range' || el.type === 'color' ? 'input' : 'change', () => {
+    S[key] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? parseFloat(el.value) : el.value;
+    saveS(); after && after();
+  });
+}
+function initStyle() {
+  $('#o_font').innerHTML = FONTS.map(([n, , d]) => `<option value="${n}">${n} · ${d}</option>`).join('');
+  $('#o_sub').innerHTML = Object.entries(SUB_STYLES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  $('#o_stylePreset').innerHTML = Object.entries(STYLE_PRESETS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
+  segInit('#segLang', 'lang', v => v, () => { state.voice = null; renderVoices(); updateFactNote(); refreshPreview(); });
+  segInit('#segAspect', 'aspect', v => v, refreshPreview);
+  segInit('#segGender', 'vGender', v => v, renderVoices);
+  segInit('#segLen', 'len', v => parseInt(v));
+  segInit('#segMode', 'mode');
+  $('#vProvider').value = S.vProvider; $('#vProvider').onchange = e => { S.vProvider = e.target.value; saveS(); renderVoices(); };
+  $('#vYoung').checked = !!S.vYoung; $('#vYoung').onchange = e => { S.vYoung = e.target.checked; saveS(); renderVoices(); };
+  ['stylePreset', 'accent', 'ttsMode'].forEach(k => bindOpt(k, k));
+  bindOpt('font', 'font', () => ensureFont().then(refreshPreview));
+  ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
+  bindOpt('bgmVol', 'bgmVol', () => $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%');
+  $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%';
+  $('#o_bgm').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    state.bgm = await f.arrayBuffer(); await idbSet('bgm', { name: f.name, data: state.bgm }); $('#bgmName').textContent = 'Nhạc nền: ' + f.name;
+  };
+  $('#btnClearBgm').onclick = async () => { state.bgm = null; await idbSet('bgm', null); $('#bgmName').textContent = 'Chưa có nhạc nền.'; $('#o_bgm').value = ''; };
+  renderThemes(); renderVoices();
+}
+function renderThemes() {
+  const box = $('#themeList'); box.innerHTML = '';
+  Object.entries(THEMES).forEach(([k, t]) => {
+    const d = document.createElement('div'); d.className = 'theme' + (S.theme === k ? ' on' : '');
+    d.innerHTML = `<div class="sw" style="background:${t.bg};border:1px solid #333"><i style="background:${t.accent}"></i></div>${t.name}`;
+    d.onclick = () => {
+      S.theme = k; S.color = t.accent; S.hl = t.hl; saveS();
+      $('#o_color').value = S.color; $('#o_hl').value = S.hl; renderThemes(); refreshPreview();
+    };
+    box.appendChild(d);
+  });
+}
+const FONT_LOADED = new Set(['Be Vietnam Pro']);
+async function ensureFont(name = S.font) {
+  const f = FONTS.find(x => x[0] === name);
+  if (f && !FONT_LOADED.has(name)) {
+    const l = document.createElement('link'); l.rel = 'stylesheet';
+    l.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(name).replace(/%20/g, '+')}:wght@${f[1]}&display=swap`;
+    document.head.appendChild(l); FONT_LOADED.add(name);
+    await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); });
+  }
+  await Promise.all([document.fonts.load(`800 60px "${name}"`), document.fonts.load(`600 40px "${name}"`)]).catch(() => {});
+}
+const FF = () => `"${S.font}", "Be Vietnam Pro", system-ui, sans-serif`;
+function updateFactNote() {
+  const k = state.article?.kind;
+  $('#factNote').textContent = k === 'topic' ? 'Chủ đề: AI viết từ kiến thức phổ thông, không bịa số liệu cụ thể.' : k === 'own' ? 'Giữ nguyên lời bạn viết, AI chỉ chia cảnh.' : (S.lang === 'en' ? 'AI dịch & kể bằng tiếng Anh, chỉ dùng thông tin trong bài.' : 'AI chỉ dùng thông tin trong bài, không tự thêm số liệu.');
+}
+
+// ---------------------------------------------------------------- voices
+const hasKey = p => !!({ gemini: S.geminiKey, eleven: S.elevenKey, azure: S.azureKey && S.azureRegion, fpt: S.fptKey })[p];
+const curVoiceKey = () => S.lang === 'en' ? S.voiceEn : S.voiceVi;
+const currentVoice = () => findVoice(curVoiceKey()) || findVoice('gemini:Puck');
+function renderVoices() {
+  const box = $('#voiceList'); box.innerHTML = '';
+  const sel = curVoiceKey();
+  const list = VOICES.filter(v => (v.lang === '*' || v.lang === S.lang)
+    && (S.vGender === 'all' || v.g === S.vGender) && (S.vProvider === 'all' || v.p === S.vProvider)
+    && (!S.vYoung || v.age === 'young' || voiceKey(v) === sel))
+    .sort((a, b) => (voiceKey(b) === sel) - (voiceKey(a) === sel) || (hasKey(b.p) - hasKey(a.p)) || ((a.star ? 0 : a.rank || 300) - (b.star ? 0 : b.rank || 300)));
+  if (!list.length) box.innerHTML = '<div class="muted" style="padding:12px">Không có giọng hợp bộ lọc.</div>';
+  list.forEach(v => {
+    const k = voiceKey(v), d = document.createElement('div');
+    d.className = 'vrow' + (k === sel ? ' on' : '') + (hasKey(v.p) ? '' : ' nokey');
+    const pl = document.createElement('button'); pl.className = 'pl'; pl.textContent = '▶'; pl.title = 'Nghe thử';
+    pl.onclick = e => { e.stopPropagation(); previewVoice(v, pl); };
+    const mid = document.createElement('div');
+    const tags = [v.g === 'm' ? 'Nam' : 'Nữ', v.accent && (S.lang === 'vi' ? 'giọng ' + v.accent : ''), v.age === 'young' ? 'trẻ' : 'trưởng thành', v.desc].filter(Boolean).join(' · ');
+    mid.innerHTML = `<b></b> ${v.star ? '<span class="star">★ nên dùng</span>' : v.rank ? `<span class="star">★ #${v.rank} cộng đồng</span>` : ''}<div class="tg"></div>`;
+    mid.querySelector('b').textContent = v.name; mid.querySelector('.tg').textContent = tags;
+    const pv = document.createElement('span'); pv.className = 'pv'; pv.textContent = PROVIDERS[v.p].name + (hasKey(v.p) ? '' : ' · cần key');
+    pv.title = PROVIDERS[v.p].note;
+    d.append(pl, mid, pv);
+    d.onclick = () => { S[S.lang === 'en' ? 'voiceEn' : 'voiceVi'] = k; saveS(); state.voice = null; renderVoices(); log(`Chọn giọng ${v.name} (${PROVIDERS[v.p].name}).`); };
+    box.appendChild(d);
+  });
+  $('#geminiStyleBox').classList.toggle('hidden', currentVoice().p !== 'gemini');
+}
+const sampleCache = new Map();
+async function previewVoice(v, btn) {
+  if (!hasKey(v.p)) { alert(`Giọng ${v.name} cần key ${PROVIDERS[v.p].name}. Vào ⚙ Cài đặt để dán key.`); return; }
+  const ck = [voiceKey(v), S.lang, S.stylePreset, S.accent].join('|');
+  const a = $('#voiceSample');
+  try {
+    btn.textContent = '…'; btn.disabled = true;
+    let url = sampleCache.get(ck);
+    if (!url) {
+      const r = await synth(SAMPLE[S.lang](S.channel || 'Mintun'), v);
+      url = URL.createObjectURL(encodeWav(r.buffer)); sampleCache.set(ck, url);
+    }
+    a.src = url; await a.play();
+  } catch (e) { log(e.message, 'e'); alert(e.message); }
+  finally { btn.textContent = '▶'; btn.disabled = false; }
+}
+
+// ================================================================ step 1: sources
+$$('#srcTabs button').forEach(b => b.onclick = () => {
+  $$('#srcTabs button').forEach(x => x.classList.toggle('on', x === b)); state.src = b.dataset.k;
+  $$('[data-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.pane !== b.dataset.k));
+});
+$('#btnUsePaste').onclick = () => {
+  const text = $('#pasteText').value.trim(); if (text.length < 100) return alert('Nội dung bài hơi ngắn, dán thêm nhé.');
+  setArticle({ kind: 'article', url: $('#url').value.trim(), title: $('#pasteTitle').value.trim() || text.slice(0, 80), text, images: [] });
+};
+$('#btnUseTopic').onclick = () => {
+  const text = $('#topicText').value.trim(); if (text.length < 8) return alert('Nhập chủ đề cụ thể hơn nhé.');
+  setArticle({ kind: 'topic', url: '', title: text.slice(0, 100), text, images: [] });
+};
+$('#btnUseOwn').onclick = () => {
+  const text = $('#ownText').value.trim(); if (countWords(text) < 15) return alert('Lời đọc hơi ngắn.');
+  setArticle({ kind: 'own', url: '', title: $('#ownTitle').value.trim() || text.slice(0, 80), text, images: [] });
+};
+$('#btnRead').onclick = () => readArticle();
 $('#url').addEventListener('keydown', e => { if (e.key === 'Enter') readArticle(); });
 
 async function readArticle() {
@@ -127,62 +229,41 @@ async function readArticle() {
   busy(true); resetPipe(['read', 'images', 'script', 'check', 'tts', 'sync', 'mix', 'render']);
   pipe('read', 'run'); status('Đang đọc bài…', 0.05);
   try {
-    let art = null, errs = [];
+    let art = null; const errs = [];
     try { art = await viaJina(url); } catch (e) { errs.push('Jina: ' + e.message); }
     if (!art || art.text.length < 300) {
-      try { const b = await viaProxy(url); if (!art || b.text.length > art.text.length) art = { ...b, images: mergeImgs(b.images, art?.images || []) }; else art.images = mergeImgs(art.images, b.images); }
+      try { const b = await viaProxy(url); if (!art || b.text.length > art.text.length) art = { ...b, images: filterImgs([...b.images, ...(art?.images || [])]) }; else art.images = filterImgs([...art.images, ...b.images]); }
       catch (e) { errs.push('Proxy: ' + e.message); }
     }
-    if (!art || art.text.length < 150) throw new Error('Không đọc được bài. ' + errs.join(' · ') + ' → Thử “dán chữ bài báo”.');
+    if (!art || art.text.length < 150) throw new Error('Không đọc được bài. ' + errs.join(' · ') + ' → Thử tab “Dán chữ bài”.');
     log(`Đọc được ${art.text.length.toLocaleString('vi-VN')} ký tự, ${art.images.length} ảnh.`, 'o');
-    setArticle({ url, ...art });
-  } catch (e) {
-    pipe('read', ''); status('Lỗi đọc bài.', 0); log(e.message, 'e'); alert(e.message);
-  } finally { busy(false); }
+    setArticle({ kind: 'article', url, ...art });
+  } catch (e) { pipe('read', ''); status('Lỗi đọc bài.', 0); log(e.message, 'e'); alert(e.message); }
+  finally { busy(false); }
 }
-
 async function viaJina(url) {
-  const headers = { 'X-With-Images-Summary': 'true', 'X-Retain-Images': 'all' };
-  if (S.jinaKey) headers.Authorization = 'Bearer ' + S.jinaKey;
-  const r = await fetch('https://r.jina.ai/' + url, { headers });
+  const headers = { 'X-With-Images-Summary': 'true' }; if (S.jinaKey) headers.Authorization = 'Bearer ' + S.jinaKey;
+  const r = await fetchT('https://r.jina.ai/' + url, 25000, { headers });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const t = await r.text();
   const title = (t.match(/^Title:\s*(.+)$/m) || [])[1] || '';
   const body = t.split(/Markdown Content:\s*/)[1] || t;
-  const images = [...t.matchAll(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)/g)].map(m => ({ alt: m[1].replace(/^Image \d+:?\s*/i, ''), src: m[2] }));
+  const images = [...t.matchAll(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)/g)].map(m => ({ alt: m[1].replace(/^Image [\d,]+:?\s*/i, ''), src: m[2] }));
   return { title: title.trim(), text: cleanMarkdown(body), images: filterImgs(images) };
 }
-
 function cleanMarkdown(md) {
-  let s = md
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/^#{1,6}\s*/gm, '')
-    .replace(/[*_`>|]+/g, ' ')
-    .replace(/^\s*[-=]{3,}\s*$/gm, '');
-  const lines = s.split(/\n+/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  const keep = lines.filter(l => l.split(' ').length >= 8 && !/^(Images?:|Chia sẻ|Bình luận|Đăng nhập|Theo dõi|Quảng cáo|Xem thêm|Tags?:)/i.test(l));
-  return keep.join('\n\n').slice(0, 16000);
+  const s = md.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^#{1,6}\s*/gm, '').replace(/[*_`>|]+/g, ' ').replace(/^\s*[-=]{3,}\s*$/gm, '');
+  return s.split(/\n+/).map(l => l.replace(/\s+/g, ' ').trim()).filter(l => l.split(' ').length >= 8 && !/^(Images?:|Chia sẻ|Bình luận|Đăng nhập|Theo dõi|Quảng cáo|Xem thêm|Tags?:)/i.test(l)).join('\n\n').slice(0, 16000);
 }
-
-const PROXIES = [
-  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
-  u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
-  u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
-];
 async function viaProxy(url) {
-  let html = null, last;
-  for (const p of PROXIES) {
-    try { const r = await fetch(p(url)); if (r.ok) { html = await r.text(); if (html.length > 2000) break; } } catch (e) { last = e; }
-  }
-  if (!html) throw new Error(last?.message || 'proxy lỗi');
+  const r = await fetchT('https://api.allorigins.win/raw?url=' + encodeURIComponent(url), 20000);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const html = await r.text();
   const doc = new DOMParser().parseFromString(html, 'text/html');
   const meta = n => doc.querySelector(`meta[property="${n}"],meta[name="${n}"]`)?.content || '';
-  const title = meta('og:title') || doc.title || '';
   const root = doc.querySelector('article, .fck_detail, .detail-content, .maincontent, .content-detail, main') || doc.body;
   const ps = [...root.querySelectorAll('p, h2')].map(p => p.textContent.replace(/\s+/g, ' ').trim()).filter(t => t.split(' ').length >= 8);
-  const imgs = [];
-  const og = meta('og:image'); if (og) imgs.push({ src: og, alt: 'Ảnh đại diện' });
+  const imgs = []; const og = meta('og:image'); if (og) imgs.push({ src: og, alt: 'Ảnh đại diện' });
   root.querySelectorAll('img').forEach(im => {
     let src = im.getAttribute('data-src') || im.getAttribute('data-original') || im.getAttribute('src') || '';
     const ss = im.getAttribute('data-srcset') || im.getAttribute('srcset');
@@ -191,9 +272,8 @@ async function viaProxy(url) {
     try { src = new URL(src, url).href; } catch { return; }
     imgs.push({ src, alt: im.alt || im.closest('figure')?.querySelector('figcaption')?.textContent?.trim() || '' });
   });
-  return { title: title.trim(), text: ps.join('\n\n').slice(0, 16000), images: filterImgs(imgs) };
+  return { title: (meta('og:title') || doc.title || '').trim(), text: ps.join('\n\n').slice(0, 16000), images: filterImgs(imgs) };
 }
-
 function filterImgs(list) {
   const seen = new Set(), out = [];
   for (const im of list) {
@@ -201,143 +281,185 @@ function filterImgs(list) {
     if (/\.(svg|gif|ico|html?|php|aspx?)(\?|$)/i.test(src)) continue;
     if (/logo|icon|avatar|sprite|banner|pixel|1x1|blank|placeholder|emoji|qrcode|button|\/graphics\/|restruct\/i\/|avplayer|doubleclick|googlesyndication|adsystem|\/ads?\//i.test(src)) continue;
     if (/^(e\.)?vnexpress\.net$|^(download|tải)/i.test((im.alt || '').trim())) continue;
-    const k = src.split('?')[0];
-    if (seen.has(k)) continue; seen.add(k);
-    out.push({ src, alt: (im.alt || '').slice(0, 160) });
+    const k = src.split('?')[0]; if (seen.has(k)) continue; seen.add(k);
+    out.push({ ...im, src, alt: (im.alt || '').slice(0, 160) });
     if (out.length >= 24) break;
   }
   return out;
 }
-function mergeImgs(a, b) { return filterImgs([...(a || []), ...(b || [])]); }
+const proxied = (src, w = 1440) => (src.startsWith('blob:') || src.startsWith('data:')) ? src : 'https://wsrv.nl/?url=' + encodeURIComponent(src) + `&w=${w}&output=jpg&q=85`;
 
-function proxied(src, w = 1440) {
-  if (src.startsWith('blob:') || src.startsWith('data:')) return src;
-  return 'https://wsrv.nl/?url=' + encodeURIComponent(src) + `&w=${w}&output=jpg&q=85`;
-}
-
-function setArticle(a) {
-  state.article = { url: a.url, title: a.title, text: a.text, site: hostOf(a.url) || 'nguồn tự nhập' };
-  state.images = (a.images || []).map(im => ({ ...im, on: true }));
-  state.script = null; state.voice = null;
+function setArticle(a, keepScript = false) {
+  state.article = { kind: a.kind || 'article', url: a.url || '', title: a.title, text: a.text, site: a.kind === 'article' ? (hostOf(a.url) || 'nguồn tự nhập') : '' };
+  state.images = (a.images || []).map(im => ({ on: true, ...im }));
+  if (!keepScript) { state.script = null; state.projectId = null; }
+  state.voice = null;
   pipe('read', 'done');
-  $('#artTitle').textContent = a.title;
+  $('#artTitle').textContent = (a.kind === 'topic' ? 'Chủ đề: ' : a.kind === 'own' ? 'Lời của bạn: ' : '') + a.title;
   $('#artText').textContent = a.text.slice(0, 2500) + (a.text.length > 2500 ? '…' : '');
-  renderImgs();
-  $('#step2').classList.remove('hidden'); $('#step3').classList.add('hidden'); $('#step4').classList.add('hidden');
-  status('Đã đọc bài. Kiểm tra ảnh rồi bấm “Viết kịch bản”.', 0.15);
-  $('#step2').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  renderImgs(); updateFactNote();
+  $('#step2').classList.remove('hidden');
+  if (!keepScript) { $('#step3').classList.add('hidden'); $('#step4').classList.add('hidden'); }
+  status('Đã có nội dung. Kiểm tra ảnh rồi bấm “Viết kịch bản”.', 0.15);
+  if (!keepScript) $('#step2').scrollIntoView({ behavior: 'smooth', block: 'start' });
   preloadImages();
 }
 
+// ---------------------------------------------------------------- hot news
+$('#feedSel').innerHTML = FEEDS.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+$('#btnFeed').onclick = loadFeed;
+$('#feedSel').onchange = loadFeed;
+async function loadFeed() {
+  const f = FEEDS.find(x => x.id === $('#feedSel').value); const ul = $('#feedList');
+  ul.innerHTML = '<li class="muted">Đang tải…</li>';
+  try {
+    let xml = null;
+    const tryJina = async () => { const r = await fetchT('https://r.jina.ai/' + f.url, 20000, { headers: { 'X-Return-Format': 'html' } }); return r.ok ? r.text() : null; };
+    if (f.via === 'direct') { try { const r = await fetchT(f.url, 12000); if (r.ok) xml = await r.text(); } catch {} }
+    if (!xml || !/<item|<entry/.test(xml)) xml = await tryJina();
+    const d = new DOMParser().parseFromString(xml || '', 'text/xml');
+    const items = [...d.querySelectorAll('item, entry')].slice(0, 15).map(it => ({
+      title: it.querySelector('title')?.textContent?.trim() || '',
+      link: (it.querySelector('link')?.textContent || it.querySelector('link')?.getAttribute('href') || '').trim(),
+      date: new Date(it.querySelector('pubDate, updated, published')?.textContent || 0),
+    })).filter(x => x.title && /^https?:/.test(x.link));
+    if (!items.length) throw new Error('Không lấy được tin.');
+    ul.innerHTML = '';
+    items.forEach(it => {
+      const li = document.createElement('li'); const t = document.createElement('div'); t.textContent = it.title;
+      const sp = document.createElement('span'); sp.textContent = ago(it.date); li.append(t, sp);
+      li.onclick = () => { $('#url').value = it.link; readArticle(); };
+      ul.appendChild(li);
+    });
+  } catch (e) { ul.innerHTML = ''; const li = document.createElement('li'); li.className = 'muted'; li.textContent = 'Lỗi: ' + e.message; ul.appendChild(li); }
+}
+function ago(d) { const m = (Date.now() - d) / 60000; if (!isFinite(m) || m < 0) return ''; if (m < 60) return Math.round(m) + ' phút'; if (m < 1440) return Math.round(m / 60) + ' giờ'; return Math.round(m / 1440) + ' ngày'; }
+
+// ---------------------------------------------------------------- images
 function renderImgs() {
   const box = $('#imgs'); box.innerHTML = '';
   state.images.forEach((im, i) => {
-    const d = document.createElement('div');
-    d.className = 'im ' + (im.on ? 'on' : 'off');
-    const img = document.createElement('img'); img.loading = 'lazy'; img.src = proxied(im.src, 320); img.alt = im.alt;
-    img.onerror = () => { d.title = 'Ảnh không tải được'; d.classList.add('off'); im.on = false; im.bad = true; };
-    const ix = document.createElement('span'); ix.className = 'ix'; ix.textContent = '#' + (i + 1);
-    d.append(img, ix);
+    const d = document.createElement('div'); d.className = 'im ' + (im.on && !im.bad ? 'on' : 'off');
+    const img = document.createElement('img'); img.loading = 'lazy'; img.src = proxied(im.src, 320); img.alt = im.alt; img.title = (im.alt || '') + (im.credit ? ' · ' + im.credit : '');
+    img.onerror = () => { d.classList.add('off'); im.on = false; im.bad = true; };
+    const ix = document.createElement('span'); ix.className = 'ix'; ix.textContent = '#' + (i + 1); d.append(img, ix);
+    if (im.web) { const w = document.createElement('span'); w.className = 'wb'; w.textContent = 'web'; d.appendChild(w); }
     d.onclick = () => { if (im.bad) return; im.on = !im.on; d.className = 'im ' + (im.on ? 'on' : 'off'); };
     box.appendChild(d);
   });
-  const add = document.createElement('div'); add.className = 'im add'; add.textContent = '+ Thêm ảnh';
-  add.onclick = () => $('#fileImgs').click();
-  box.appendChild(add);
+  const add = document.createElement('div'); add.className = 'im add'; add.textContent = '+ Ảnh của bạn'; add.onclick = () => $('#fileImgs').click(); box.appendChild(add);
 }
-$('#fileImgs').onchange = e => {
-  [...e.target.files].forEach(f => state.images.push({ src: URL.createObjectURL(f), alt: f.name, on: true, own: true }));
-  e.target.value = ''; renderImgs(); preloadImages();
+$('#fileImgs').onchange = e => { [...e.target.files].forEach(f => state.images.push({ src: URL.createObjectURL(f), alt: f.name, on: true, own: true })); e.target.value = ''; renderImgs(); preloadImages(); };
+$('#btnWebSearch').onclick = async () => {
+  const q = $('#webQuery').value.trim(); if (!q) return;
+  const b = $('#btnWebSearch'); b.disabled = true; b.textContent = 'Đang tìm…';
+  try { const res = await searchWebImages(q, 6); res.forEach(im => { if (!state.images.some(x => x.src === im.src)) state.images.push(im); }); renderImgs(); preloadImages(); log(`Tìm được ${res.length} ảnh cho “${q}”.`, res.length ? 'o' : 'w'); }
+  finally { b.disabled = false; b.textContent = 'Tìm ảnh'; }
 };
-
-// ---------------------------------------------------------------- images for canvas
-function loadImg(src) {
-  return new Promise((res, rej) => {
-    const i = new Image(); i.crossOrigin = 'anonymous'; i.decoding = 'async';
-    i.onload = () => res(i); i.onerror = () => rej(new Error('img')); i.src = src;
-  });
+async function searchWebImages(q, n = 4) {
+  const out = [];
+  try {
+    const r = await fetchT(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=${n * 3}&license_type=commercial&mature=false`, 10000);
+    const j = await r.json();
+    for (const x of j.results || []) { if ((x.width || 0) < 800) continue; out.push({ src: x.url, alt: x.title || q, on: true, web: true, credit: [x.creator, x.license && ('CC ' + x.license.toUpperCase())].filter(Boolean).join(' · ') }); if (out.length >= n) break; }
+  } catch {}
+  if (out.length < n) {
+    try {
+      const r = await fetchT(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrnamespace=6&gsrlimit=${n * 3}&prop=imageinfo&iiprop=url|size&iiurlwidth=1440&format=json&origin=*`, 10000);
+      const j = await r.json();
+      for (const p of Object.values(j.query?.pages || {})) {
+        const ii = p.imageinfo?.[0]; if (!ii || !/\.(jpe?g|png|webp)$/i.test(ii.url) || (ii.width || 0) < 800) continue;
+        out.push({ src: ii.thumburl || ii.url, alt: p.title.replace(/^File:/, '').replace(/\.\w+$/, ''), on: true, web: true, credit: 'Wikimedia Commons' });
+        if (out.length >= n) break;
+      }
+    } catch {}
+  }
+  return out;
 }
+function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.decoding = 'async'; i.onload = () => res(i); i.onerror = () => rej(new Error('img')); i.src = src; }); }
 async function ensureImage(im) {
   if (im.el || im.bad) return im.el;
-  try { im.el = await loadImg(proxied(im.src)); }
-  catch { try { im.el = await loadImg(im.src); } catch { im.bad = true; return null; } }
-  im.blur = makeBlur(im.el);
-  return im.el;
+  try { im.el = await loadImg(proxied(im.src)); } catch { try { im.el = await loadImg(im.src); } catch { im.bad = true; return null; } }
+  im.blur = makeBlur(im.el); return im.el;
 }
 function preloadImages() { state.images.forEach(im => ensureImage(im).catch(() => {})); }
 function makeBlur(img) {
-  // nền mờ: thu nhỏ rồi phóng to (chạy được trên mọi trình duyệt)
   const s = document.createElement('canvas'); s.width = 36; s.height = 64;
-  const c = s.getContext('2d'); coverDraw(c, img, 0, 0, 36, 64, 1, 0.5, 0.5);
+  coverDraw(s.getContext('2d'), img, 0, 0, 36, 64, 1, 0.5, 0.5);
   const b = document.createElement('canvas'); b.width = 270; b.height = 480;
-  const bc = b.getContext('2d'); bc.imageSmoothingQuality = 'high'; bc.drawImage(s, 0, 0, 270, 480);
-  return b;
+  const bc = b.getContext('2d'); bc.imageSmoothingQuality = 'high'; bc.drawImage(s, 0, 0, 270, 480); return b;
 }
 
-// ---------------------------------------------------------------- Gemini
+// ================================================================ Gemini
 async function gemini(model, body, tries = 3) {
-  if (!S.geminiKey) { dlg.showModal(); fillSettings(); throw new Error('Cần Gemini API key (⚙ Cài đặt).'); }
+  if (!S.geminiKey) { fillSettings(); dlg.showModal(); throw new Error('Cần Gemini API key (⚙ Cài đặt).'); }
   for (let a = 1; ; a++) {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.geminiKey }, body: JSON.stringify(body),
-    });
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.geminiKey }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (r.ok) return j;
     const msg = j.error?.message || ('HTTP ' + r.status);
-    if ((r.status === 429 || r.status >= 500) && a < tries) {
-      const sec = parseFloat((msg.match(/retry in ([\d.]+)s/i) || [])[1]) || 8 * a;
-      log(`Gemini báo bận (${r.status}), thử lại sau ${Math.ceil(sec)}s…`, 'w');
-      await sleep(Math.min(sec, 60) * 1000 + 500); continue;
-    }
+    if ((r.status === 429 || r.status >= 500) && a < tries) { const sec = parseFloat((msg.match(/retry in ([\d.]+)s/i) || [])[1]) || 8 * a; log(`Gemini bận (${r.status}), thử lại sau ${Math.ceil(sec)}s…`, 'w'); await sleep(Math.min(sec, 60) * 1000 + 500); continue; }
     if (r.status === 404) throw new Error(`Model “${model}” không tồn tại hoặc key chưa có quyền. Đổi model trong ⚙ Cài đặt.`);
     throw new Error('Gemini: ' + msg);
   }
 }
-function textOf(j) { return (j.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join(''); }
+const textOf = j => (j.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
 function parseJSONLoose(t) {
   t = t.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
   try { return JSON.parse(t); } catch {}
-  const a = t.indexOf('{'), b = t.lastIndexOf('}');
-  if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1));
+  const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1));
   throw new Error('AI trả về không đúng định dạng JSON.');
 }
+const SCENE_SCHEMA = { type: 'OBJECT', properties: { text: { type: 'STRING' }, headline: { type: 'STRING' }, image: { type: 'INTEGER' }, stat: { type: 'STRING' } }, required: ['text', 'headline', 'image'] };
+const SCRIPT_SCHEMA = { type: 'OBJECT', properties: {
+  title: { type: 'STRING' }, scenes: { type: 'ARRAY', items: SCENE_SCHEMA }, caption: { type: 'STRING' },
+  hashtags: { type: 'ARRAY', items: { type: 'STRING' } }, keywords: { type: 'ARRAY', items: { type: 'STRING' } },
+}, required: ['title', 'scenes', 'caption', 'hashtags'] };
+const SCHEMA_NOTES = { ...SCRIPT_SCHEMA, properties: { ...SCRIPT_SCHEMA.properties, notes: { type: 'ARRAY', items: { type: 'STRING' } } } };
 
-const SCRIPT_SCHEMA = {
-  type: 'OBJECT',
-  properties: {
-    title: { type: 'STRING' },
-    scenes: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
-      text: { type: 'STRING' }, headline: { type: 'STRING' }, image: { type: 'INTEGER' },
-    }, required: ['text', 'headline', 'image'] } },
-    caption: { type: 'STRING' },
-    hashtags: { type: 'ARRAY', items: { type: 'STRING' } },
-  },
-  required: ['title', 'scenes', 'caption', 'hashtags'],
-};
-
-function scriptPrompt(len, brief) {
-  const words = Math.round((len - OUTRO) * 3.4);
+function langRule() {
+  return S.lang === 'en'
+    ? '- NGÔN NGỮ: viết TOÀN BỘ lời đọc, headline, caption, hashtag bằng tiếng Anh Mỹ tự nhiên cho khán giả mạng xã hội Mỹ. Nguồn có thể là tiếng Việt: dịch trung thành, giữ đúng số liệu (đổi đơn vị tiền sang cách nói tiếng Anh, vd "28 billion dong").'
+    : '- NGÔN NGỮ: tiếng Việt. Viết để ĐỌC THÀNH TIẾNG: câu ngắn, đời thường, không viết tắt (TP.HCM → Thành phố Hồ Chí Minh, BĐS → bất động sản, % → phần trăm), số tiền ghi rõ đơn vị.';
+}
+function scriptPrompt() {
+  const len = S.len, words = Math.round((len - (S.outroOn ? OUTRO : 0.5) - (S.intro ? INTRO : 0)) * wps());
   const nScenes = len <= 30 ? '5–6' : len <= 60 ? '8–10' : '11–14';
-  return `Bạn là biên tập viên video tin tức ngắn (TikTok/Reels/Shorts) tiếng Việt.
-Nhiệm vụ: chuyển bài báo thành kịch bản lời đọc cho video dọc dài khoảng ${len} giây.
+  const kind = state.article.kind, brief = S.brief.trim();
+  const src = kind === 'article'
+    ? `- Chỉ dùng thông tin có trong bài. Không bịa, không thêm số liệu, tên người, trích dẫn ngoài bài.\n- Nhắc nguồn đúng 1 lần ở cảnh 2 hoặc 3 (vd “theo ${state.article.site}”).`
+    : kind === 'topic'
+      ? '- KHÔNG có bài nguồn: viết video chia sẻ kiến thức/nhận định về chủ đề dựa trên hiểu biết phổ thông, chắc chắn. Không bịa số liệu cụ thể, tên người, trích dẫn. Không nhắc nguồn.'
+      : '- Người dùng đã TỰ VIẾT lời đọc: GIỮ NGUYÊN TỪNG CHỮ (chỉ sửa lỗi chính tả rõ ràng' + (S.lang === 'en' ? ', hoặc dịch sát nghĩa sang tiếng Anh nếu lời gốc là tiếng Việt' : '') + '). Chỉ chia thành cảnh theo ý, đặt headline, chọn ảnh. Bỏ qua yêu cầu về số chữ.';
+  return `Bạn là biên tập viên video ngắn (TikTok/Reels/Shorts) cho kênh "${S.channel}".
+Nhiệm vụ: chuyển nội dung thành kịch bản lời đọc cho video dài khoảng ${len} giây.
 
-QUY TẮC BẮT BUỘC
-- Chỉ dùng thông tin có trong bài. Không bịa, không thêm số liệu, tên người, trích dẫn ngoài bài.
+QUY TẮC
+${src}
+${langRule()}
 - Tổng lời đọc khoảng ${words} chữ (±10%), chia ${nScenes} cảnh. Mỗi cảnh 1–2 câu ngắn, đọc dưới 9 giây.
 - Cảnh 1 là HOOK: một câu gây tò mò, nêu điều bất ngờ hoặc quan trọng nhất, không chào hỏi.
-- Viết để ĐỌC THÀNH TIẾNG: câu ngắn, đời thường, không viết tắt (TP.HCM → Thành phố Hồ Chí Minh, BĐS → bất động sản, % → phần trăm), số tiền ghi rõ đơn vị.
-- Nhắc nguồn đúng 1 lần ở cảnh 2 hoặc 3 (ví dụ “theo ${state.article.site}”).
 - Cảnh cuối: chốt ý + câu kết (mặc định: một câu hỏi gợi người xem bình luận).
-- "headline": chữ lớn trên màn hình, 2–7 chữ, khác lời đọc, giống tít báo, không dấu chấm cuối.
-- "image": số thứ tự ảnh hợp nội dung cảnh nhất trong danh sách ảnh bên dưới; -1 nếu không có ảnh. Rải đều các ảnh, hạn chế lặp 2 cảnh liền nhau.
-- "caption": 1–2 câu để đăng kèm video. "hashtags": 4–6 hashtag tiếng Việt không dấu hoặc tiếng Anh, có dấu #.
-${brief ? `\nLỜI DẶN CỦA NGƯỜI DÙNG (chỉ đổi cách kể, không đổi dữ kiện):\n${brief}\n` : ''}`;
+- "headline": chữ lớn trên màn hình, 2–7 chữ, khác lời đọc, như tít báo, không dấu chấm cuối, không viết hoa toàn bộ.
+- "stat": nếu cảnh có MỘT con số đắt giá nhất (tiền, phần trăm, số lượng) thì ghi ngắn gọn như hiển thị (vd "28 tỷ", "12%", "$1B"); không có thì để "". Tối đa 3 cảnh có stat.
+- "image": số thứ tự ảnh hợp nhất trong danh sách ảnh; -1 nếu không có. Rải đều ảnh, hạn chế lặp 2 cảnh liền nhau.
+- "keywords": 4 cụm từ tiếng Anh ngắn để tìm ảnh minh hoạ trên mạng cho video (đồ vật/bối cảnh chung, không tên riêng).
+- "caption": 1–2 câu đăng kèm video. "hashtags": 4–6 hashtag có dấu #.
+${brief ? `\nLỜI DẶN CỦA NGƯỜI DÙNG (chỉ đổi cách kể${kind === 'article' ? ', không đổi dữ kiện' : ''}):\n${brief}\n` : ''}`;
 }
-
 function articleBlock() {
+  const a = state.article;
   const imgs = state.images.map((im, i) => ({ im, i })).filter(x => x.im.on && !x.im.bad);
   const list = imgs.length ? imgs.map(x => `#${x.i}: ${x.im.alt || '(không chú thích)'}`).join('\n') : '(không có ảnh)';
-  return `TIÊU ĐỀ: ${state.article.title}\nNGUỒN: ${state.article.site}\n\nNỘI DUNG BÀI:\n${state.article.text}\n\nDANH SÁCH ẢNH (dùng số sau dấu #):\n${list}`;
+  const head = a.kind === 'article' ? `TIÊU ĐỀ: ${a.title}\nNGUỒN: ${a.site}\n\nNỘI DUNG BÀI:\n${a.text}` : a.kind === 'topic' ? `CHỦ ĐỀ: ${a.text}` : `TIÊU ĐỀ: ${a.title}\n\nLỜI ĐỌC CỦA NGƯỜI DÙNG (giữ nguyên):\n${a.text}`;
+  return `${head}\n\nDANH SÁCH ẢNH (dùng số sau dấu #):\n${list}`;
+}
+function normalizeScript(sc) {
+  const nImg = state.images.length;
+  sc.scenes = (sc.scenes || []).filter(s => s.text && s.text.trim()).map(s => ({
+    text: s.text.trim(), headline: (s.headline || '').trim(), image: Number.isInteger(s.image) && s.image >= 0 && s.image < nImg ? s.image : -1, stat: (s.stat || '').trim(),
+  }));
+  return sc;
 }
 
 $('#btnScript').onclick = writeScript;
@@ -345,62 +467,93 @@ $('#btnRescript').onclick = writeScript;
 $('#brief').value = S.brief;
 $('#brief').oninput = e => { S.brief = e.target.value; saveS(); };
 $$('#briefChips .chip').forEach(c => c.onclick = () => { const b = $('#brief'); b.value = (b.value.trim() + ' ' + c.dataset.t).trim(); S.brief = b.value; saveS(); });
-segInit('#segLen', 'len', v => parseInt(v));
-segInit('#segMode', 'mode', v => v);
-function segInit(sel, key, cast) {
-  $$(sel + ' button').forEach(b => {
-    b.classList.toggle('on', String(S[key]) === b.dataset.v);
-    b.onclick = () => { $$(sel + ' button').forEach(x => x.classList.remove('on')); b.classList.add('on'); S[key] = cast(b.dataset.v); saveS(); };
-  });
-}
 
 async function writeScript() {
   if (!state.article) return;
   busy(true); resetPipe(['script', 'check', 'tts', 'sync', 'mix', 'render']);
   try {
-    pipe('images', 'done');
-    pipe('script', 'run'); status('Gemini đang viết kịch bản…', 0.25);
+    pipe('images', 'done'); pipe('script', 'run'); status('Gemini đang viết kịch bản…', 0.25);
     const j = await gemini(S.textModel, {
-      systemInstruction: { parts: [{ text: scriptPrompt(S.len, S.brief.trim()) }] },
+      systemInstruction: { parts: [{ text: scriptPrompt() }] },
       contents: [{ role: 'user', parts: [{ text: articleBlock() }] }],
       generationConfig: { temperature: 0.7, responseMimeType: 'application/json', responseSchema: SCRIPT_SCHEMA },
     });
-    let sc = parseJSONLoose(textOf(j));
-    sc.notes = [];
+    let sc = parseJSONLoose(textOf(j)); sc.notes = [];
     pipe('script', 'done'); log(`Kịch bản: ${sc.scenes.length} cảnh.`, 'o');
-
-    if (S.mode === 'check') {
+    if (S.mode === 'check' && state.article.kind === 'article') {
       pipe('check', 'run'); status('Đang tự kiểm tra và sửa kịch bản…', 0.35);
-      const cj = await gemini(S.textModel, {
-        systemInstruction: { parts: [{ text: `Bạn là biên tập viên kiểm chứng (fact-check) video tin tức.
-So từng câu trong kịch bản với bài gốc. Sửa mọi chỗ: sai số liệu, sai tên, sai ý, suy diễn quá bài, câu khó đọc thành tiếng, viết tắt.
-Giữ nguyên số cảnh, giữ giọng kể, giữ trường image trừ khi ảnh rõ ràng không hợp. Headline 2–7 chữ.
-Trả về JSON cùng cấu trúc, thêm "notes": danh sách ngắn các chỗ đã sửa (rỗng nếu không sửa gì).` }] },
-        contents: [{ role: 'user', parts: [{ text: articleBlock() + '\n\nKỊCH BẢN CẦN KIỂM:\n' + JSON.stringify(sc) }] }],
-        generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: {
-          ...SCRIPT_SCHEMA, properties: { ...SCRIPT_SCHEMA.properties, notes: { type: 'ARRAY', items: { type: 'STRING' } } },
-        } },
-      });
       try {
+        const cj = await gemini(S.textModel, {
+          systemInstruction: { parts: [{ text: `Bạn là biên tập viên kiểm chứng (fact-check) video tin tức.
+So từng câu trong kịch bản với bài gốc. Sửa mọi chỗ: sai số liệu, sai tên, sai ý, suy diễn quá bài, câu khó đọc thành tiếng, viết tắt. Kiểm cả trường "stat" phải đúng với bài.
+Giữ nguyên ngôn ngữ của kịch bản, số cảnh, giọng kể, trường image và keywords. Trả về JSON cùng cấu trúc, thêm "notes": các chỗ đã sửa (rỗng nếu không sửa).` }] },
+          contents: [{ role: 'user', parts: [{ text: articleBlock() + '\n\nKỊCH BẢN CẦN KIỂM:\n' + JSON.stringify(sc) }] }],
+          generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: SCHEMA_NOTES },
+        });
         const fixed = parseJSONLoose(textOf(cj));
-        if (fixed.scenes?.length) { sc = { ...sc, ...fixed }; sc.notes = fixed.notes || []; }
+        if (fixed.scenes?.length) { sc = { ...sc, ...fixed, keywords: fixed.keywords?.length ? fixed.keywords : sc.keywords }; sc.notes = fixed.notes || []; }
         log(`Fact-check: ${sc.notes.length} chỗ sửa.`, 'o');
-      } catch (e) { log('Fact-check trả về lỗi định dạng, giữ bản gốc.', 'w'); }
+      } catch (e) { log('Fact-check lỗi, giữ bản gốc: ' + e.message, 'w'); }
       pipe('check', 'done');
     }
-    const nImg = state.images.length;
-    sc.scenes = sc.scenes.filter(s => s.text && s.text.trim()).map(s => ({
-      text: s.text.trim(), headline: (s.headline || '').trim(), image: Number.isInteger(s.image) && s.image >= 0 && s.image < nImg ? s.image : -1,
-    }));
-    state.script = sc; state.voice = null;
-    renderScenes();
-    $('#step3').classList.remove('hidden');
-    $('#step3').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    state.script = normalizeScript(sc); state.voice = null;
+    await fillWebImages(state.script);
+    showScript();
     status('Kịch bản xong. Chỉnh nếu cần rồi bấm “Tạo giọng đọc & dựng video”.', 0.4);
-    drawFrame(0.6, buildTimelineEstimate());
-  } catch (e) {
-    status('Lỗi khi viết kịch bản.', 0); log(e.message, 'e'); alert(e.message); resetPipe(['script', 'check']);
-  } finally { busy(false); }
+    saveProject();
+  } catch (e) { status('Lỗi khi viết kịch bản.', 0); log(e.message, 'e'); alert(e.message); resetPipe(['script', 'check']); }
+  finally { busy(false); }
+}
+async function fillWebImages(sc) {
+  const usable = state.images.filter(i => i.on && !i.bad).length;
+  if (!S.webImages || usable >= 4 || !(sc.keywords || []).length) return;
+  pipe('images', 'run'); status('Bài ít ảnh – tìm thêm ảnh miễn phí trên mạng…', 0.38);
+  for (const q of sc.keywords.slice(0, 4)) {
+    const res = await searchWebImages(q, 2);
+    res.forEach(im => { if (!state.images.some(x => x.src === im.src)) state.images.push(im); });
+    if (state.images.filter(i => i.on && !i.bad).length >= 8) break;
+  }
+  await Promise.all(state.images.map(im => ensureImage(im).catch(() => null)));
+  const pool = state.images.map((im, i) => ({ im, i })).filter(x => x.im.on && !x.im.bad && x.im.el);
+  const used = new Set(); let k = 0;
+  sc.scenes.forEach((s, i) => {
+    const bad = s.image < 0 || !state.images[s.image]?.el || (i > 0 && s.image === sc.scenes[i - 1].image);
+    if (!bad) { used.add(s.image); return; }
+    const c = pool.find(x => x.im.web && !used.has(x.i)) || pool[k++ % Math.max(1, pool.length)];
+    if (c) { s.image = c.i; used.add(c.i); }
+  });
+  renderImgs(); pipe('images', 'done');
+  log(`Thêm ảnh từ mạng: hiện có ${pool.length} ảnh dùng được.`, 'o');
+}
+function showScript() {
+  renderScenes(); $('#step3').classList.remove('hidden');
+  $('#step3').scrollIntoView({ behavior: 'smooth', block: 'start' }); refreshPreview();
+}
+
+// ---------------------------------------------------------------- AI director
+$('#btnDirector').onclick = director;
+$('#directorText').addEventListener('keydown', e => { if (e.key === 'Enter') director(); });
+async function director() {
+  const ins = $('#directorText').value.trim(); if (!ins || !state.script) return;
+  busy(true); status('Đạo diễn AI đang sửa…', 0.4);
+  try {
+    const j = await gemini(S.textModel, {
+      systemInstruction: { parts: [{ text: `Bạn là đạo diễn video ngắn. Sửa kịch bản theo yêu cầu của người dùng.
+${state.article.kind === 'article' ? '- Vẫn chỉ dùng thông tin trong bài, không bịa.' : ''}
+${langRule()}
+- Giữ trường image là số hợp lệ trong danh sách ảnh (-1 nếu không ảnh), headline 2–7 chữ, stat ngắn hoặc "".
+Trả JSON đủ cấu trúc, thêm "notes": các thay đổi đã làm.` }] },
+      contents: [{ role: 'user', parts: [{ text: articleBlock() + '\n\nKỊCH BẢN HIỆN TẠI:\n' + JSON.stringify(state.script) + '\n\nYÊU CẦU SỬA:\n' + ins }] }],
+      generationConfig: { temperature: 0.6, responseMimeType: 'application/json', responseSchema: SCHEMA_NOTES },
+    });
+    const sc = parseJSONLoose(textOf(j));
+    if (!sc.scenes?.length) throw new Error('Đạo diễn AI không trả kịch bản.');
+    state.script = normalizeScript({ ...state.script, ...sc }); state.script.notes = sc.notes || [];
+    state.voice = null; $('#directorText').value = '';
+    renderScenes(); refreshPreview(); saveProject();
+    log('Đạo diễn AI: ' + (state.script.notes.join('; ') || 'đã sửa.'), 'o'); status('Đã sửa kịch bản theo yêu cầu.', 0.4);
+  } catch (e) { log(e.message, 'e'); alert(e.message); }
+  finally { busy(false); }
 }
 
 // ---------------------------------------------------------------- scene editor
@@ -408,381 +561,331 @@ function renderScenes() {
   const sc = state.script, box = $('#scenes'); box.innerHTML = '';
   const notes = $('#notes'); notes.innerHTML = '';
   if (sc.notes?.length) {
-    const d = document.createElement('div'); d.className = 'notes';
-    d.innerHTML = '<b>Đã tự sửa:</b>'; const ul = document.createElement('ul');
-    sc.notes.forEach(n => { const li = document.createElement('li'); li.textContent = n; ul.appendChild(li); });
+    const d = document.createElement('div'); d.className = 'notes'; d.innerHTML = '<b>Đã tự sửa:</b>';
+    const ul = document.createElement('ul'); sc.notes.forEach(n => { const li = document.createElement('li'); li.textContent = n; ul.appendChild(li); });
     d.appendChild(ul); notes.appendChild(d);
   }
   sc.scenes.forEach((s, i) => {
     const row = document.createElement('div'); row.className = 'scene';
     const th = document.createElement('div'); th.className = 'th'; th.title = 'Bấm để đổi ảnh';
     const setThumb = () => {
-      th.innerHTML = '';
-      const im = state.images[s.image];
+      th.innerHTML = ''; const im = state.images[s.image];
       if (im) { const img = document.createElement('img'); img.src = proxied(im.src, 240); th.appendChild(img); }
       const sp = document.createElement('span'); sp.textContent = (i === 0 ? 'HOOK · ' : `Cảnh ${i + 1} · `) + (im ? 'ảnh #' + (s.image + 1) : 'không ảnh'); th.appendChild(sp);
     };
     th.onclick = () => {
-      const ok = state.images.map((im, k) => (!im.bad ? k : null)).filter(k => k != null);
-      if (!ok.length) return;
+      const ok = state.images.map((im, k) => (!im.bad ? k : null)).filter(k => k != null); if (!ok.length) return;
       const pos = ok.indexOf(s.image); s.image = pos === ok.length - 1 ? -1 : ok[(pos + 1) % ok.length];
-      if (s.image >= 0) ensureImage(state.images[s.image]);
-      setThumb(); state.voice && (state.voice.dirtyImages = true);
+      if (s.image >= 0) ensureImage(state.images[s.image]).then(refreshPreview); setThumb();
     };
     setThumb();
     const mid = document.createElement('div');
-    const hl = document.createElement('input'); hl.value = s.headline; hl.placeholder = 'Chữ lớn trên màn hình';
-    hl.oninput = () => { s.headline = hl.value; };
+    const hl = document.createElement('input'); hl.className = 'hl'; hl.value = s.headline; hl.placeholder = 'Chữ lớn trên màn hình'; hl.oninput = () => { s.headline = hl.value; };
     const ta = document.createElement('textarea'); ta.value = s.text;
-    ta.oninput = () => { s.text = ta.value; state.voice = null; updateCount(); };
     const meta = document.createElement('div'); meta.className = 'meta';
-    meta.textContent = `${countWords(s.text)} chữ · ~${(countWords(s.text) / 3.4).toFixed(1)}s`;
-    ta.addEventListener('input', () => meta.textContent = `${countWords(ta.value)} chữ · ~${(countWords(ta.value) / 3.4).toFixed(1)}s`);
-    mid.append(hl, ta, meta);
+    const info = document.createElement('span');
+    const st = document.createElement('input'); st.placeholder = 'Số nổi bật (vd 28 tỷ)'; st.value = s.stat || ''; st.oninput = () => { s.stat = st.value.trim(); };
+    const upd = () => info.textContent = `${countWords(ta.value)} chữ · ~${(countWords(ta.value) / wps()).toFixed(1)}s`;
+    ta.oninput = () => { s.text = ta.value; state.voice = null; upd(); updateCount(); }; upd();
+    meta.append(info, st); mid.append(hl, ta, meta);
     const act = document.createElement('div'); act.className = 'act';
-    const up = btn('↑', () => { if (i > 0) { [sc.scenes[i - 1], sc.scenes[i]] = [sc.scenes[i], sc.scenes[i - 1]]; state.voice = null; renderScenes(); } });
-    const del = btn('✕', () => { sc.scenes.splice(i, 1); state.voice = null; renderScenes(); });
-    act.append(up, del);
+    act.append(btn('↑', () => { if (i > 0) { [sc.scenes[i - 1], sc.scenes[i]] = [sc.scenes[i], sc.scenes[i - 1]]; state.voice = null; renderScenes(); } }), btn('✕', () => { sc.scenes.splice(i, 1); state.voice = null; renderScenes(); }));
     row.append(th, mid, act); box.appendChild(row);
   });
-  updateCount();
-  $('#btnRerender').classList.toggle('hidden', !state.voice);
+  updateCount(); $('#btnRerender').classList.toggle('hidden', !state.voice);
 }
 function btn(t, fn) { const b = document.createElement('button'); b.className = 'sm ghost'; b.textContent = t; b.onclick = fn; return b; }
-function countWords(t) { return (t.trim().match(/\S+/g) || []).length; }
 function updateCount() {
   const n = state.script.scenes.reduce((a, s) => a + countWords(s.text), 0);
-  $('#wordCount').textContent = `${state.script.scenes.length} cảnh · ${n} chữ · ước tính ${Math.round(n / 3.4 + OUTRO)} giây`;
+  $('#wordCount').textContent = `${state.script.scenes.length} cảnh · ${n} chữ · ước tính ${Math.round(n / wps() + (S.outroOn ? OUTRO : 0) + (S.intro ? INTRO : 0))} giây`;
 }
-$('#btnAddScene').onclick = () => { state.script.scenes.push({ text: '', headline: '', image: -1 }); state.voice = null; renderScenes(); };
+$('#btnAddScene').onclick = () => { state.script.scenes.push({ text: '', headline: '', image: -1, stat: '' }); state.voice = null; renderScenes(); };
 
-// ---------------------------------------------------------------- TTS
+// ================================================================ TTS
 let AC = null;
-function audioCtx() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); return AC; }
+const audioCtx = () => (AC = AC || new (window.AudioContext || window.webkitAudioContext)());
 function b64ToBytes(b64) { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
-
 async function decodeAny(bytes, mime = '') {
   const head = String.fromCharCode(...bytes.slice(0, 4));
-  if (/wav|mpeg|mp3|ogg|opus|webm|aac/i.test(mime) || head === 'RIFF' || head.startsWith('ID3') || head === 'OggS') {
+  if (/wav|mpeg|mp3|ogg|opus|webm|aac/i.test(mime) || head === 'RIFF' || head.startsWith('ID3') || head === 'OggS' || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)) {
     return await audioCtx().decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
   }
-  // PCM 16-bit little endian (audio/L16;rate=24000)
-  const rate = parseInt((mime.match(/rate=(\d+)/) || [])[1]) || 24000;
-  const n = Math.floor(bytes.byteLength / 2);
-  const buf = audioCtx().createBuffer(1, n, rate);
-  const ch = buf.getChannelData(0), dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const rate = parseInt((mime.match(/rate=(\d+)/) || [])[1]) || 24000, n = Math.floor(bytes.byteLength / 2);
+  const buf = audioCtx().createBuffer(1, n, rate), ch = buf.getChannelData(0), dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   for (let i = 0; i < n; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
   return buf;
 }
-
-async function geminiTTS(text) {
-  const style = S.ttsStyle.trim();
-  const prompt = style ? `Read aloud in Vietnamese with a ${S.accent} accent, as a ${style}:\n\n${text}` : text;
-  const j = await gemini(S.ttsModel, {
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: S.voice } } } },
-  }, 4);
+function applyPron(text) {
+  let t = text;
+  (S.pron || '').split('\n').forEach(line => {
+    const m = line.split(/\s*=>?\s*/); if (m.length < 2 || !m[0].trim()) return;
+    const from = m[0].trim(), to = m.slice(1).join('=').trim();
+    const esc = from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    try { t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, 'gu'), to); } catch {}
+  });
+  return t;
+}
+async function synth(text, v) {
+  if (v.p === 'gemini') return { buffer: await geminiTTS(text, v.id) };
+  if (v.p === 'eleven') return await elevenTTS(text, v.id);
+  if (v.p === 'azure') return { buffer: await azureTTS(text, v.id) };
+  if (v.p === 'fpt') return { buffer: await fptTTS(text, v.id) };
+  throw new Error('Giọng không hợp lệ');
+}
+async function geminiTTS(text, voiceName) {
+  const style = (STYLE_PRESETS[S.stylePreset] || STYLE_PRESETS.young)[S.lang];
+  const prompt = S.lang === 'en' ? `Read aloud in American English, as a ${style}:\n\n${text}` : `Read aloud in Vietnamese with a ${S.accent} accent, as a ${style}:\n\n${text}`;
+  const j = await gemini(S.ttsModel, { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } } }, 4);
   const part = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData?.data);
-  if (!part) throw new Error('Gemini TTS không trả về âm thanh. ' + (j.candidates?.[0]?.finishReason || ''));
+  if (!part) throw new Error('Gemini TTS không trả âm thanh. ' + (j.candidates?.[0]?.finishReason || ''));
   return await decodeAny(b64ToBytes(part.inlineData.data), part.inlineData.mimeType || '');
 }
-
-async function elevenTTS(text) {
-  if (!S.elevenKey || !S.elevenVoice) throw new Error('Cần ElevenLabs API key và Voice ID (⚙ Cài đặt).');
+async function elevenTTS(text, voiceId) {
+  if (!S.elevenKey) throw new Error('Cần ElevenLabs API key (⚙ Cài đặt → Các nguồn giọng khác).');
   const body = { text, model_id: S.elevenModel };
-  if (/flash_v2_5|turbo_v2_5/.test(S.elevenModel)) body.language_code = 'vi';
-  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(S.elevenVoice)}/with-timestamps?output_format=mp3_44100_128`, {
-    method: 'POST', headers: { 'xi-api-key': S.elevenKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-  });
+  if (/flash_v2_5|turbo_v2_5/.test(S.elevenModel)) body.language_code = S.lang;
+  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps?output_format=mp3_44100_128`, { method: 'POST', headers: { 'xi-api-key': S.elevenKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error('ElevenLabs: ' + (j.detail?.message || j.detail || r.status));
-  const buffer = await decodeAny(b64ToBytes(j.audio_base64), 'audio/mpeg');
-  return { buffer, alignment: j.alignment || j.normalized_alignment };
+  if (!r.ok) throw new Error('ElevenLabs: ' + (j.detail?.message || (typeof j.detail === 'string' ? j.detail : '') || r.status));
+  return { buffer: await decodeAny(b64ToBytes(j.audio_base64), 'audio/mpeg'), alignment: j.alignment || j.normalized_alignment };
 }
-
-async function fptTTS(text) {
-  if (!S.fptKey) throw new Error('Cần FPT.AI API key (⚙ Cài đặt → Giọng đọc → FPT.AI). Lấy tại console.fpt.ai.');
-  const r = await fetch('https://api.fpt.ai/hmi/tts/v5', {
-    method: 'POST',
-    headers: { api_key: S.fptKey, voice: S.fptVoice || 'leminh', speed: String(S.fptSpeed || 0), format: 'mp3' },
-    body: text,
-  });
+async function azureTTS(text, voiceId) {
+  if (!S.azureKey || !S.azureRegion) throw new Error('Cần Azure Speech key + vùng (⚙ Cài đặt → Các nguồn giọng khác).');
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voiceId.slice(0, 5)}"><voice name="${voiceId}">${esc(text).replace(/\n\n/g, '<break time="350ms"/>')}</voice></speak>`;
+  const r = await fetch(`https://${S.azureRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, { method: 'POST', headers: { 'Ocp-Apim-Subscription-Key': S.azureKey, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3' }, body: ssml });
+  if (!r.ok) throw new Error('Azure: ' + r.status + ' ' + (await r.text()).slice(0, 160));
+  return await decodeAny(new Uint8Array(await r.arrayBuffer()), 'audio/mpeg');
+}
+async function fptTTS(text, voice) {
+  if (!S.fptKey) throw new Error('Cần FPT.AI API key (⚙ Cài đặt). Lấy tại console.fpt.ai.');
+  const r = await fetch('https://api.fpt.ai/hmi/tts/v5', { method: 'POST', headers: { api_key: S.fptKey, voice, speed: String(S.fptSpeed || 0), format: 'mp3' }, body: text });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || j.error) throw new Error('FPT.AI: ' + (j.message || r.status));
-  const link = j.async;
-  // file được tạo bất đồng bộ (5 giây – 2 phút): hỏi lại đến khi có
-  const tryGet = async u => { const x = await fetch(u, { cache: 'no-store' }); if (!x.ok) throw new Error(x.status); const b = new Uint8Array(await x.arrayBuffer()); if (b.length < 1000) throw new Error('chưa xong'); return b; };
   for (let i = 0; i < 40; i++) {
     await sleep(i < 3 ? 2000 : 3000);
-    try { return await decodeAny(await tryGet(link), 'audio/mpeg'); }
-    catch {
-      try { return await decodeAny(await tryGet('https://corsproxy.io/?url=' + encodeURIComponent(link)), 'audio/mpeg'); } catch {}
-    }
+    try { const x = await fetch(j.async, { cache: 'no-store' }); if (x.ok) { const b = new Uint8Array(await x.arrayBuffer()); if (b.length > 1000) return await decodeAny(b, 'audio/mpeg'); } } catch {}
   }
   throw new Error('FPT.AI tạo giọng quá lâu, thử lại sau.');
 }
-
-// gọi giọng đọc cho 1 đoạn chữ theo nhà cung cấp đang chọn (Gemini / FPT)
-function ttsOne(text) { return S.ttsProvider === 'fpt' ? fptTTS(text) : geminiTTS(text); }
-
 function concatBuffers(bufs, gap = 0.22) {
   const rate = bufs[0].sampleRate, g = Math.round(gap * rate);
-  const total = bufs.reduce((a, b) => a + b.length, 0) + g * (bufs.length - 1);
-  const out = audioCtx().createBuffer(1, total, rate), o = out.getChannelData(0);
+  const out = audioCtx().createBuffer(1, bufs.reduce((a, b) => a + b.length, 0) + g * (bufs.length - 1), rate), o = out.getChannelData(0);
   const marks = []; let p = 0;
-  bufs.forEach((b, i) => {
-    const src = b.getChannelData(0); o.set(src, p);
-    marks.push({ start: p / rate, end: (p + b.length) / rate }); p += b.length + (i < bufs.length - 1 ? g : 0);
-  });
+  bufs.forEach((b, i) => { o.set(b.getChannelData(0), p); marks.push({ start: p / rate, end: (p + b.length) / rate }); p += b.length + (i < bufs.length - 1 ? g : 0); });
   return { buffer: out, marks };
 }
 
-// ---------------------------------------------------------------- timing / caption sync
+// ================================================================ timing
 function tokenize(scenes) {
   const words = []; let full = '';
-  scenes.forEach((s, si) => {
-    if (si) full += '\n\n';
-    const re = /\S+/g; let m;
-    while ((m = re.exec(s.text))) words.push({ w: m[0], scene: si, off: full.length + m.index });
-    full += s.text;
-  });
+  scenes.forEach((s, si) => { if (si) full += '\n\n'; const re = /\S+/g; let m; while ((m = re.exec(s.text))) words.push({ w: m[0], scene: si, off: full.length + m.index }); full += s.text; });
   return { words, full };
 }
 function wordWeight(w) {
-  const core = w.replace(/[^\p{L}\p{N}]/gu, '');
-  let x = 1;
-  const digits = (core.match(/\d/g) || []).length;
-  if (digits) x = Math.max(1, digits * 0.9);
-  else if (core.length > 7) x = 1.2;
-  if (/[,;:]$/.test(w)) x += 0.55;
-  if (/[.!?…]$/.test(w)) x += 0.9;
-  return x;
-}
-function rmsFrames(buf, hop = 0.02) {
-  const d = buf.getChannelData(0), n = Math.round(buf.sampleRate * hop), out = [];
-  for (let i = 0; i + n <= d.length; i += n) { let s = 0; for (let k = i; k < i + n; k++) s += d[k] * d[k]; out.push(Math.sqrt(s / n)); }
-  return out;
+  const core = w.replace(/[^\p{L}\p{N}]/gu, ''); let x = 1; const digits = (core.match(/\d/g) || []).length;
+  if (digits) x = Math.max(1, digits * 0.9); else if (core.length > 7) x = S.lang === 'en' ? 1.4 : 1.2;
+  if (/[,;:]$/.test(w)) x += 0.55; if (/[.!?…]$/.test(w)) x += 0.9; return x;
 }
 function silences(buf) {
-  const hop = 0.02, r = rmsFrames(buf, hop);
-  const sorted = [...r].sort((a, b) => a - b), peak = sorted[Math.floor(sorted.length * 0.95)] || 0.1;
-  const thr = Math.max(0.004, peak * 0.07);
-  let first = r.findIndex(v => v > thr), last = r.length - 1; while (last > 0 && r[last] <= thr) last--;
+  const hop = 0.02, d = buf.getChannelData(0), n = Math.round(buf.sampleRate * hop), r = [];
+  for (let i = 0; i + n <= d.length; i += n) { let s = 0; for (let k = i; k < i + n; k++) s += d[k] * d[k]; r.push(Math.sqrt(s / n)); }
+  const sorted = [...r].sort((a, b) => a - b), peak = sorted[Math.floor(sorted.length * 0.95)] || 0.1, thr = Math.max(0.004, peak * 0.07);
+  const first = Math.max(0, r.findIndex(v => v > thr)); let last = r.length - 1; while (last > 0 && r[last] <= thr) last--;
   const runs = []; let st = -1;
-  for (let i = Math.max(0, first); i <= last; i++) {
-    if (r[i] <= thr) { if (st < 0) st = i; } else if (st >= 0) { if (i - st >= 4) runs.push({ a: st * hop, b: i * hop }); st = -1; }
-  }
-  return { start: Math.max(0, first) * hop, end: (last + 1) * hop, runs };
+  for (let i = first; i <= last; i++) { if (r[i] <= thr) { if (st < 0) st = i; } else if (st >= 0) { if (i - st >= 4) runs.push({ a: st * hop, b: i * hop }); st = -1; } }
+  return { start: first * hop, end: (last + 1) * hop, runs };
 }
-
-// Tính thời gian từng chữ + mốc cảnh
-function computeTiming(scenes, buffer, opts = {}) {
-  const { words, full } = tokenize(scenes);
-  const nS = scenes.length;
-  let sceneMarks = opts.marks || null;
-
-  if (opts.alignment) {
-    // ElevenLabs: thời gian chính xác theo ký tự
-    const st = opts.alignment.character_start_times_seconds, en = opts.alignment.character_end_times_seconds;
-    const chars = opts.alignment.characters || [];
-    const ok = chars.join('') === full || chars.length === full.length;
-    if (ok) {
-      words.forEach(w => { w.start = st[w.off] ?? 0; w.end = en[Math.min(w.off + w.w.length - 1, en.length - 1)] ?? w.start + 0.3; });
-      sceneMarks = scenes.map((_, si) => { const ws = words.filter(w => w.scene === si); return { start: ws[0]?.start ?? 0, end: ws.at(-1)?.end ?? 0 }; });
-    }
-  }
-  if (!words.every(w => w.start != null)) {
+function alignToRaw(scenes, spoken, al) {
+  if (!al) return {};
+  const st = al.character_start_times_seconds, en = al.character_end_times_seconds, full = spoken.join('\n\n');
+  if ((al.characters || []).length !== full.length) return {};
+  let off = 0; const marks = spoken.map(t => { const a = off, b = off + t.length - 1; off += t.length + 2; return { start: st[a] ?? 0, end: en[b] ?? 0 }; });
+  let wordTimes = null;
+  if (spoken.every((t, i) => t === scenes[i].text)) wordTimes = tokenize(scenes).words.map(w => ({ start: st[w.off], end: en[w.off + w.w.length - 1] }));
+  return { marks, wordTimes };
+}
+function introDur() { return S.intro ? INTRO : 0; }
+function computeTiming(scenes, buffer, raw = {}) {
+  const { words } = tokenize(scenes), nS = scenes.length;
+  let marks = raw.marks || null;
+  if (raw.wordTimes && raw.wordTimes.length === words.length) words.forEach((w, i) => Object.assign(w, raw.wordTimes[i]));
+  else {
     const sil = silences(buffer);
-    if (!sceneMarks) {
-      // ước lượng theo trọng số rồi bắt vào khoảng lặng gần nhất
+    if (!marks) {
       const sw = scenes.map((_, si) => words.filter(w => w.scene === si).reduce((a, w) => a + wordWeight(w.w), 0) + 1.2);
-      const tot = sw.reduce((a, b) => a + b, 0), span = sil.end - sil.start;
-      const bounds = [sil.start]; let acc = 0;
+      const tot = sw.reduce((a, b) => a + b, 0), span = sil.end - sil.start, bounds = [sil.start]; let acc = 0;
       for (let i = 0; i < nS - 1; i++) {
-        acc += sw[i]; const est = sil.start + span * acc / tot;
-        let best = null, bestScore = -1e9;
-        for (const r of sil.runs) {
-          const mid = (r.a + r.b) / 2, len = r.b - r.a, dt = Math.abs(mid - est);
-          if (dt > 1.6 || mid <= bounds.at(-1) + 0.6) continue;
-          const sc = len * 3 - dt; if (sc > bestScore) { bestScore = sc; best = r; }
-        }
+        acc += sw[i]; const est = sil.start + span * acc / tot; let best = null, bs = -1e9;
+        for (const r of sil.runs) { const mid = (r.a + r.b) / 2, dt = Math.abs(mid - est); if (dt > 1.6 || mid <= bounds.at(-1) + 0.6) continue; const sc = (r.b - r.a) * 3 - dt; if (sc > bs) { bs = sc; best = r; } }
         bounds.push(best ? (best.a + best.b) / 2 : est);
       }
-      bounds.push(sil.end);
-      sceneMarks = scenes.map((_, i) => ({ start: bounds[i], end: bounds[i + 1] }));
+      bounds.push(sil.end); marks = scenes.map((_, i) => ({ start: bounds[i], end: bounds[i + 1] }));
     }
     scenes.forEach((_, si) => {
       const ws = words.filter(w => w.scene === si); if (!ws.length) return;
-      const m = sceneMarks[si];
-      // bỏ khoảng lặng đầu/cuối cảnh
-      let a = m.start, b = m.end;
+      let a = marks[si].start, b = marks[si].end;
       for (const r of sil.runs) { if (r.a <= a + 0.05 && r.b > a && r.b < b) a = r.b; if (r.b >= b - 0.05 && r.a < b && r.a > a) b = r.a; }
       const tw = ws.reduce((x, w) => x + wordWeight(w.w), 0); let t = a;
       ws.forEach(w => { const d = (b - a) * wordWeight(w.w) / tw; w.start = t; w.end = t + d * 0.92; t += d; });
     });
   }
-  // mốc hiển thị cảnh: liền nhau, cảnh đầu từ 0
-  const vis = sceneMarks.map((m, i) => ({ start: i === 0 ? 0 : (sceneMarks[i - 1].end + m.start) / 2 }));
+  if (!marks) marks = scenes.map((_, si) => { const ws = words.filter(w => w.scene === si); return { start: ws[0]?.start ?? 0, end: ws.at(-1)?.end ?? 0 }; });
+  const off = introDur() + VPAD;
+  const vis = marks.map((m, i) => ({ start: i === 0 ? -VPAD : (marks[i - 1].end + m.start) / 2 }));
   vis.forEach((v, i) => v.end = i < nS - 1 ? vis[i + 1].start : buffer.duration + 0.4);
-  const shift = x => x + VOICE_OFFSET;
-  words.forEach(w => { w.start = shift(w.start); w.end = shift(w.end); });
-  vis.forEach((v, i) => { v.start = i === 0 ? 0 : shift(v.start); v.end = shift(v.end); });
-  return { words, scenes: vis, voiceEnd: shift(buffer.duration), duration: shift(buffer.duration) + 0.35 + OUTRO };
+  words.forEach(w => { w.start += off; w.end += off; });
+  vis.forEach(v => { v.start += off; v.end += off; });
+  const voiceEnd = off + buffer.duration;
+  return { words, scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? OUTRO : 0.4) };
 }
-
-function buildTimelineEstimate() {
-  // dùng cho xem trước trước khi có giọng
-  const sc = state.script?.scenes || [];
-  let t = 0; const words = [], scenes = [];
-  sc.forEach((s, si) => {
-    const st = t; (s.text.match(/\S+/g) || []).forEach(w => { const d = wordWeight(w) / 3.4; words.push({ w, scene: si, start: t, end: t + d * 0.92 }); t += d; });
-    scenes.push({ start: st, end: t + 0.2 }); t += 0.2;
+function estimateTiming(scenes) {
+  let t = introDur() + VPAD; const words = [], vis = [];
+  scenes.forEach((s, si) => {
+    const st = t; (s.text.match(/\S+/g) || []).forEach(w => { const d = wordWeight(w) / wps(); words.push({ w, scene: si, start: t, end: t + d * 0.92 }); t += d; });
+    vis.push({ start: si === 0 ? introDur() : st, end: t + 0.2 }); t += 0.2;
   });
-  return { words, scenes, voiceEnd: t, duration: t + OUTRO };
+  return { words, scenes: vis, voiceStart: introDur() + VPAD, voiceEnd: t, intro: introDur(), outroStart: t + 0.35, duration: t + 0.35 + (S.outroOn ? OUTRO : 0.4) };
 }
 
-// ---------------------------------------------------------------- render pipeline
+// ================================================================ produce
 $('#btnRender').onclick = () => produce(false);
 $('#btnRerender').onclick = () => produce(true);
-
 async function produce(keepVoice) {
   const sc = state.script; if (!sc?.scenes?.length) return;
   if (sc.scenes.some(s => !s.text.trim())) return alert('Có cảnh chưa có lời đọc.');
+  const v = currentVoice();
+  if (!hasKey(v.p)) return alert(`Giọng ${v.name} cần key ${PROVIDERS[v.p].name}. Vào ⚙ Cài đặt, hoặc chọn giọng Gemini.`);
   busy(true); resetPipe(['tts', 'sync', 'mix', 'render']);
-  $('#dl').classList.add('hidden'); $('#dlAudio').classList.add('hidden');
+  ['#dl', '#dlAudio', '#dlCover'].forEach(s => $(s).classList.add('hidden'));
   $('#out').classList.add('hidden'); $('#stage').classList.remove('hidden');
   try {
-    const key = JSON.stringify([sc.scenes.map(s => s.text), S.ttsProvider, S.ttsModel, S.voice, S.accent, S.ttsStyle, S.ttsMode, S.elevenVoice, S.elevenModel, S.fptVoice, S.fptSpeed]);
+    const spoken = sc.scenes.map(s => applyPron(s.text));
+    const key = JSON.stringify([spoken, voiceKey(v), S.lang, S.stylePreset, S.accent, S.ttsMode, S.ttsModel, S.elevenModel, S.fptSpeed]);
     if (!keepVoice || !state.voice || state.voice.key !== key) {
-      pipe('tts', 'run'); status('Đang tạo giọng đọc AI…', 0.45);
-      let buffer, timing;
-      if (S.ttsProvider === 'eleven') {
-        const { full } = tokenize(sc.scenes);
-        const r = await elevenTTS(full); buffer = r.buffer;
-        pipe('tts', 'done'); pipe('sync', 'run');
-        timing = computeTiming(sc.scenes, buffer, { alignment: r.alignment });
-      } else if (S.ttsMode === 'scene') {
+      pipe('tts', 'run'); status(`Đang tạo giọng ${v.name}…`, 0.45);
+      let buffer, raw = {};
+      if (v.p === 'eleven') { const r = await elevenTTS(spoken.join('\n\n'), v.id); buffer = r.buffer; raw = alignToRaw(sc.scenes, spoken, r.alignment); }
+      else if (S.ttsMode === 'scene') {
         const bufs = [];
-        for (let i = 0; i < sc.scenes.length; i++) {
-          status(`Giọng đọc cảnh ${i + 1}/${sc.scenes.length}…`, 0.45 + 0.15 * i / sc.scenes.length);
-          bufs.push(await ttsOne(sc.scenes[i].text));
-        }
-        const c = concatBuffers(bufs); buffer = c.buffer;
-        pipe('tts', 'done'); pipe('sync', 'run');
-        timing = computeTiming(sc.scenes, buffer, { marks: c.marks });
-      } else {
-        const { full } = tokenize(sc.scenes);
-        buffer = await ttsOne(full);
-        pipe('tts', 'done'); pipe('sync', 'run');
-        timing = computeTiming(sc.scenes, buffer);
-      }
-      const expect = sc.scenes.reduce((a, s) => a + countWords(s.text), 0) / 3.4;
-      log(`Giọng đọc: ${buffer.duration.toFixed(1)}s (dự kiến ~${expect.toFixed(0)}s).`, 'o');
-      if (buffer.duration < expect * 0.5) log('Giọng đọc ngắn bất thường – có thể AI đọc thiếu. Thử chế độ “Từng cảnh”.', 'w');
-      state.voice = { buffer, timing, key };
-      pipe('sync', 'done');
-      const wav = encodeWav(buffer); const a = $('#dlAudio'); a.href = URL.createObjectURL(wav); a.classList.remove('hidden');
-    } else { pipe('tts', 'done'); pipe('sync', 'done'); log('Dùng lại giọng đọc cũ.'); }
-
-    pipe('mix', 'run'); status('Trộn giọng đọc và nhạc nền…', 0.62);
-    const tl = state.voice.timing;
-    const mixed = await mixAudio(state.voice.buffer, tl.duration);
-    pipe('mix', 'done');
-
-    pipe('render', 'run'); status('Chuẩn bị ảnh…', 0.64);
-    await Promise.all(sc.scenes.map(s => s.image >= 0 ? ensureImage(state.images[s.image]) : null));
-    await document.fonts.load(`800 72px ${FONT}`); await document.fonts.load(`600 40px ${FONT}`);
+        for (let i = 0; i < spoken.length; i++) { status(`Giọng đọc cảnh ${i + 1}/${spoken.length}…`, 0.45 + 0.15 * i / spoken.length); bufs.push((await synth(spoken[i], v)).buffer); }
+        const c = concatBuffers(bufs); buffer = c.buffer; raw = { marks: c.marks };
+      } else buffer = (await synth(spoken.join('\n\n'), v)).buffer;
+      const expect = sc.scenes.reduce((a, s) => a + countWords(s.text), 0) / wps();
+      log(`Giọng ${v.name}: ${buffer.duration.toFixed(1)}s (dự kiến ~${expect.toFixed(0)}s).`, 'o');
+      if (buffer.duration < expect * 0.5) log('Giọng đọc ngắn bất thường – có thể AI đọc thiếu. Thử “Từng cảnh”.', 'w');
+      state.voice = { buffer, raw, key }; pipe('tts', 'done');
+      const a = $('#dlAudio'); a.href = URL.createObjectURL(encodeWav(buffer)); a.classList.remove('hidden');
+    } else { pipe('tts', 'done'); log('Dùng lại giọng đọc cũ.'); }
+    pipe('sync', 'run');
+    const tl = computeTiming(sc.scenes, state.voice.buffer, state.voice.raw); state.timeline = tl;
+    pipe('sync', 'done');
+    pipe('mix', 'run'); status('Trộn giọng, nhạc nền và hiệu ứng âm thanh…', 0.62);
+    const mixed = await mixAudio(state.voice.buffer, tl); pipe('mix', 'done');
+    pipe('render', 'run'); status('Chuẩn bị ảnh & phông…', 0.64);
+    await Promise.all(sc.scenes.map(s => s.image >= 0 ? ensureImage(state.images[s.image]) : null)); await ensureFont();
     const blob = await renderMp4(tl, mixed, p => status(`Đang dựng video… ${Math.round(p * 100)}%`, 0.65 + 0.35 * p));
     pipe('render', 'done');
-    const url = URL.createObjectURL(blob);
-    const v = $('#out'); v.src = url; v.classList.remove('hidden'); $('#stage').classList.add('hidden');
+    const url = URL.createObjectURL(blob), vEl = $('#out');
+    vEl.src = url; vEl.classList.toggle('wide', W > H); vEl.classList.remove('hidden'); $('#stage').classList.add('hidden');
     const dl = $('#dl'); dl.href = url; dl.download = slug(sc.title || state.article.title) + '.mp4'; dl.classList.remove('hidden');
-    status(`Xong! Video ${tl.duration.toFixed(1)}s · ${(blob.size / 1e6).toFixed(1)} MB`, 1);
-    log('Hoàn tất video.', 'o');
-    showCaption();
-    $('#btnRerender').classList.remove('hidden');
+    status(`Xong! Video ${tl.duration.toFixed(1)}s · ${S.aspect} · ${(blob.size / 1e6).toFixed(1)} MB`, 1);
+    log('Hoàn tất video.', 'o'); showCaption(); $('#btnRerender').classList.remove('hidden'); saveProject();
   } catch (e) {
     console.error(e); status('Lỗi: ' + e.message, 0); log(e.message, 'e'); alert(e.message);
     ['tts', 'sync', 'mix', 'render'].forEach(k => { if ($(`#pipe [data-k="${k}"]`).classList.contains('run')) pipe(k, ''); });
   } finally { busy(false); }
 }
-
 function slug(t) { return (t || 'video').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 60) || 'video'; }
-
 function showCaption() {
-  const sc = state.script;
-  const txt = `${sc.title}\n\n${sc.caption || ''}\n\nNguồn: ${state.article.site}${state.article.url ? ' – ' + state.article.url : ''}\n\n${(sc.hashtags || []).join(' ')}`;
+  const sc = state.script, a = state.article;
+  const src = a.kind === 'article' ? `\n\n${S.lang === 'en' ? 'Source' : 'Nguồn'}: ${a.site}${a.url ? ' – ' + a.url : ''}` : '';
+  const txt = `${sc.title}\n\n${sc.caption || ''}${src}\n\n${(sc.hashtags || []).join(' ')}`;
   $('#postCaption').textContent = txt; $('#step4').classList.remove('hidden');
   $('#btnCopyCap').onclick = () => navigator.clipboard.writeText(txt).then(() => log('Đã copy caption.', 'o'));
 }
-
-async function mixAudio(voice, duration) {
-  const rate = 48000, len = Math.ceil(duration * rate);
-  const oc = new OfflineAudioContext(2, len, rate);
-  const v = oc.createBufferSource(); v.buffer = voice;
-  const vg = oc.createGain(); vg.gain.value = 1.0; v.connect(vg).connect(oc.destination); v.start(VOICE_OFFSET);
+async function mixAudio(voice, tl) {
+  const rate = 48000, duration = tl.duration, oc = new OfflineAudioContext(2, Math.ceil(duration * rate), rate);
+  const v = oc.createBufferSource(); v.buffer = voice; v.connect(oc.destination); v.start(tl.voiceStart);
   if (state.bgm && S.bgmVol > 0) {
     try {
-      const mb = await oc.decodeAudioData(state.bgm.slice(0));
-      const m = oc.createBufferSource(); m.buffer = mb; m.loop = true;
-      const g = oc.createGain(); const vol = S.bgmVol;
-      g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(vol, 0.6);
-      g.gain.setValueAtTime(vol, Math.max(0.7, duration - OUTRO)); g.gain.linearRampToValueAtTime(vol * 2.2, duration - OUTRO + 0.4);
+      const mb = await oc.decodeAudioData(state.bgm.slice(0)); const m = oc.createBufferSource(); m.buffer = mb; m.loop = true;
+      const g = oc.createGain(), vol = S.bgmVol, os = tl.outroStart;
+      g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(tl.intro ? vol * 2 : vol, 0.4);
+      if (tl.intro) { g.gain.setValueAtTime(vol * 2, tl.intro - 0.2); g.gain.linearRampToValueAtTime(vol, tl.intro + 0.2); }
+      g.gain.setValueAtTime(vol, Math.max(0.7, os)); g.gain.linearRampToValueAtTime(vol * 2.2, os + 0.4);
       g.gain.setValueAtTime(vol * 2.2, duration - 1); g.gain.linearRampToValueAtTime(0, duration);
       m.connect(g).connect(oc.destination); m.start(0);
     } catch { log('Không đọc được file nhạc nền, bỏ qua.', 'w'); }
   }
+  if (S.sfx) {
+    const times = [];
+    if (tl.intro) times.push(0.02, tl.intro - 0.18);
+    tl.scenes.forEach((s, i) => { if (i > 0) times.push(s.start - 0.15); });
+    if (S.outroOn) times.push(tl.outroStart - 0.12);
+    times.filter(t => t >= 0 && t < duration - 0.5).forEach(t => whoosh(oc, t, 0.2));
+  }
   return await oc.startRendering();
 }
-
+function whoosh(oc, t, vol) {
+  const dur = 0.45, n = Math.floor(oc.sampleRate * dur), b = oc.createBuffer(1, n, oc.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const s = oc.createBufferSource(); s.buffer = b;
+  const f = oc.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.1;
+  f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(4200, t + dur * 0.7);
+  const g = oc.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(oc.destination); s.start(t); s.stop(t + dur);
+}
 function encodeWav(buf) {
-  const ch = buf.getChannelData(0), n = ch.length, rate = buf.sampleRate;
-  const ab = new ArrayBuffer(44 + n * 2), dv = new DataView(ab);
+  const ch = buf.getChannelData(0), n = ch.length, rate = buf.sampleRate, ab = new ArrayBuffer(44 + n * 2), dv = new DataView(ab);
   const ws = (o, s) => [...s].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
-  ws(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); ws(8, 'WAVE'); ws(12, 'fmt '); dv.setUint32(16, 16, true);
-  dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true);
-  dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); ws(36, 'data'); dv.setUint32(40, n * 2, true);
+  ws(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); ws(8, 'WAVE'); ws(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, rate, true); dv.setUint32(28, rate * 2, true); dv.setUint16(32, 2, true); dv.setUint16(34, 16, true); ws(36, 'data'); dv.setUint32(40, n * 2, true);
   for (let i = 0; i < n; i++) dv.setInt16(44 + i * 2, Math.max(-1, Math.min(1, ch[i])) * 32767, true);
   return new Blob([ab], { type: 'audio/wav' });
 }
-
 let MB = null;
 async function renderMp4(tl, audio, onProgress) {
   MB = MB || await import('./lib/mediabunny.min.mjs');
   if (!('VideoEncoder' in window)) throw new Error('Trình duyệt chưa hỗ trợ WebCodecs. Hãy dùng Chrome/Edge bản mới trên máy tính.');
-  let format;
-  try { format = new MB.Mp4OutputFormat({ fastStart: 'in-memory' }); } catch { format = new MB.Mp4OutputFormat(); }
+  setSize();
+  let format; try { format = new MB.Mp4OutputFormat({ fastStart: 'in-memory' }); } catch { format = new MB.Mp4OutputFormat(); }
   const vSup = format.getSupportedVideoCodecs(), aSup = format.getSupportedAudioCodecs();
   const vcodec = await MB.getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'].filter(c => vSup.includes(c)), { width: W, height: H });
   const acodec = await MB.getFirstEncodableAudioCodec(['aac', 'opus'].filter(c => aSup.includes(c)));
-  if (!vcodec) throw new Error('Máy không mã hoá được video 1080×1920.');
+  if (!vcodec) throw new Error(`Máy không mã hoá được video ${W}×${H}.`);
   if (!acodec) throw new Error('Trình duyệt không mã hoá được âm thanh (AAC/Opus).');
-  log(`Mã hoá: video ${vcodec}, âm thanh ${acodec}.`);
+  log(`Mã hoá: ${W}×${H}, video ${vcodec}, âm thanh ${acodec}.`);
+  const q = S.quality === 'medium' ? MB.QUALITY_MEDIUM : MB.QUALITY_HIGH;
   const output = new MB.Output({ format, target: new MB.BufferTarget() });
-  const canvas = $('#stage');
-  const vs = new MB.CanvasSource(canvas, { codec: vcodec, quality: MB.QUALITY_HIGH, keyFrameInterval: 2 });
-  output.addVideoTrack(vs, { frameRate: FPS });
-  const as = new MB.AudioBufferSource({ codec: acodec, quality: MB.QUALITY_HIGH });
-  output.addAudioTrack(as);
-  await output.start();
-  await as.add(audio);
-  const frames = Math.ceil(tl.duration * FPS);
-  for (let f = 0; f < frames; f++) {
-    drawFrame(f / FPS, tl);
-    await vs.add(f / FPS, 1 / FPS);
-    if (f % 10 === 0) { onProgress(f / frames); await sleep(0); }
-  }
+  const vs = new MB.CanvasSource(canvas, { codec: vcodec, quality: q, keyFrameInterval: 2 }); output.addVideoTrack(vs, { frameRate: FPS });
+  const as = new MB.AudioBufferSource({ codec: acodec, quality: q }); output.addAudioTrack(as);
+  await output.start(); await as.add(audio);
+  const frames = Math.ceil(tl.duration * FPS), P = proj();
+  for (let f = 0; f < frames; f++) { drawFrame(f / FPS, tl, P); await vs.add(f / FPS, 1 / FPS); if (f % 10 === 0) { onProgress(f / frames); await sleep(0); } }
   await output.finalize();
   return new Blob([output.target.buffer], { type: 'video/mp4' });
 }
 
-// ---------------------------------------------------------------- drawing
-const ctx = $('#stage').getContext('2d', { alpha: false });
+// ================================================================ drawing
+const canvas = $('#stage'), ctx = canvas.getContext('2d', { alpha: false });
 const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
-
+const easeBack = x => { x = Math.min(1, Math.max(0, x)); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+function dims(a) { return ({ '9:16': [1080, 1920], '4:5': [1080, 1350], '1:1': [1080, 1080], '16:9': [1920, 1080] })[a] || [1080, 1920]; }
+function setSize() { [W, H] = dims(S.aspect); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; } canvas.classList.toggle('wide', W > H); }
+const T = () => THEMES[S.theme] || THEMES['toi-than-hong'];
+function lay() {
+  const s = Math.min(W, H) / 1080, r = H / W, pad = 48 * s, land = W > H, full = land || S.layout === 'full';
+  let headY, imgTop, imgBot, capY, hs;
+  if (r >= 1.6) { headY = 150 * s; imgTop = 0.177 * H; imgBot = 0.677 * H; capY = full ? 0.74 * H : 0.765 * H; hs = 64 * s; }
+  else if (r >= 1.2) { headY = 142 * s; imgTop = 0.215 * H; imgBot = 0.70 * H; capY = 0.82 * H; hs = 52 * s; }
+  else if (r >= 0.95) { headY = 142 * s; imgTop = 0.275 * H; imgBot = 0.745 * H; capY = 0.87 * H; hs = 50 * s; }
+  else { headY = 146 * s; imgTop = 0; imgBot = H; capY = 0.83 * H; hs = 58 * s; }
+  if (S.subPos === 'mid') capY = H * 0.5;
+  return { s, pad, land, full, headY, imgTop, imgBot, capY, hs, bx: pad * 0.83, bw: W - pad * 1.66 };
+}
 function coverDraw(c, img, x, y, w, h, zoom = 1, fx = 0.5, fy = 0.5) {
-  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-  const s = Math.max(w / iw, h / ih) * zoom, dw = iw * s, dh = ih * s;
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, sc = Math.max(w / iw, h / ih) * zoom, dw = iw * sc, dh = ih * sc;
   c.drawImage(img, x + (w - dw) * fx, y + (h - dh) * fy, dw, dh);
 }
 function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); }
@@ -791,166 +894,312 @@ function wrap(c, text, maxW) {
   for (const w of words) { const t = cur ? cur + ' ' + w : w; if (c.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
   if (cur) lines.push(cur); return lines;
 }
-function sceneImage(si) {
-  const sc = state.script.scenes[si]; let im = state.images[sc?.image];
-  if (!im?.el) {
-    const ok = state.images.filter(x => x.el && x.on !== false); im = ok.length ? ok[si % ok.length] : null;
-  }
+const DEMO = {
+  article: { kind: 'article', site: 'vnexpress.net', title: 'Xem trước' },
+  images: [],
+  script: { title: 'Xem trước phong cách video', scenes: [
+    { text: 'Đây là bản xem trước phong cách video của bạn, phụ đề chạy theo giọng đọc.', headline: 'Xem trước phong cách', image: -1, stat: '28 tỷ' },
+    { text: 'Đổi mẫu, phông chữ, kiểu phụ đề, khổ video để thấy ngay kết quả.', headline: 'Tuỳ chỉnh thoải mái', image: -1, stat: '' },
+  ] },
+};
+const proj = () => state.script ? state : DEMO;
+function sceneImage(P, si) {
+  const sc = P.script.scenes[si]; let im = P.images[sc?.image];
+  if (!im?.el) { const ok = P.images.filter(x => x.el && x.on !== false); im = ok.length ? ok[si % ok.length] : null; }
   return im?.el ? im : null;
 }
-
-function drawSceneVisual(si, t, tl, alpha) {
-  const sv = tl.scenes[si]; const im = sceneImage(si);
-  const p = Math.min(1, Math.max(0, (t - sv.start) / Math.max(0.5, sv.end - sv.start)));
-  const kind = si % 4;
-  const zoom = kind === 0 ? 1 + 0.12 * p : kind === 1 ? 1.12 - 0.1 * p : 1.1;
-  const fx = kind === 2 ? 0.2 + 0.6 * p : kind === 3 ? 0.8 - 0.6 * p : 0.5;
+function drawVisual(P, si, t, tl, alpha, L) {
+  const sv = tl.scenes[si], im = sceneImage(P, si), th = T();
+  const p = Math.min(1, Math.max(0, (t - sv.start) / Math.max(0.5, sv.end - sv.start))), kind = si % 4;
+  const zoom = kind === 0 ? 1 + 0.12 * p : kind === 1 ? 1.12 - 0.1 * p : 1.1, fx = kind === 2 ? 0.2 + 0.6 * p : kind === 3 ? 0.8 - 0.6 * p : 0.5;
   ctx.save(); ctx.globalAlpha = alpha;
   if (!im) {
-    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, S.color); g.addColorStop(1, '#111');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  } else if (S.layout === 'full') {
+    const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, S.color); g.addColorStop(1, th.bg); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = alpha * 0.08; ctx.fillStyle = th.dark ? '#fff' : '#000';
+    for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(W * (0.2 + 0.15 * i) + p * 60 * L.s, H * (0.3 + 0.08 * (i % 3)), (120 + 40 * i) * L.s, 0, 7); ctx.fill(); }
+  } else if (L.full) {
     coverDraw(ctx, im.el, 0, 0, W, H, zoom, fx, 0.5);
   } else {
     ctx.drawImage(im.blur, 0, 0, W, H);
-    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, W, H);
-    const bx = 40, by = 340, bw = W - 80, bh = 960;
-    ctx.save(); rr(ctx, bx, by, bw, bh, 28); ctx.clip();
-    coverDraw(ctx, im.el, bx, by, bw, bh, zoom, fx, 0.5);
-    ctx.restore();
-    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.14)'; rr(ctx, bx, by, bw, bh, 28); ctx.stroke();
+    ctx.fillStyle = th.dark ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.55)'; ctx.fillRect(0, 0, W, H);
+    const bh = L.imgBot - L.imgTop;
+    ctx.save(); rr(ctx, L.bx, L.imgTop, L.bw, bh, 28 * L.s); ctx.clip(); coverDraw(ctx, im.el, L.bx, L.imgTop, L.bw, bh, zoom, fx, 0.5); ctx.restore();
+    ctx.lineWidth = 4 * L.s; ctx.strokeStyle = th.dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)'; rr(ctx, L.bx, L.imgTop, L.bw, bh, 28 * L.s); ctx.stroke();
   }
   ctx.restore();
 }
-
-function drawFrame(t, tl) {
-  if (!state.script || !tl.scenes.length) return;
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  const n = tl.scenes.length;
-  let si = tl.scenes.findIndex(s => t >= s.start && t < s.end); if (si < 0) si = t < tl.scenes[0].start ? 0 : n - 1;
-  const outroStart = tl.voiceEnd + 0.35;
-
-  // nền + ảnh, chuyển cảnh mờ dần
-  const tin = t - tl.scenes[si].start, X = 0.35;
-  if (si > 0 && tin < X) { drawSceneVisual(si - 1, t, tl, 1); drawSceneVisual(si, t, tl, ease(tin / X)); }
-  else drawSceneVisual(si, t, tl, 1);
-
-  // dải tối dưới cho phụ đề
-  const g = ctx.createLinearGradient(0, H * 0.58, 0, H);
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)');
-  ctx.fillStyle = g; ctx.fillRect(0, H * 0.58, W, H * 0.42);
-  const g2 = ctx.createLinearGradient(0, 0, 0, 360); g2.addColorStop(0, 'rgba(0,0,0,0.75)'); g2.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g2; ctx.fillRect(0, 0, W, 360);
-
-  // thanh tiến độ
-  ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(0, 0, W, 8);
-  ctx.fillStyle = S.color; ctx.fillRect(0, 0, W * Math.min(1, t / tl.duration), 8);
-
-  // badge kênh + nguồn
-  ctx.font = `800 34px ${FONT}`; ctx.textBaseline = 'middle';
-  const name = (S.channel || 'Tin nhanh').toUpperCase(); const nw = ctx.measureText(name).width;
-  ctx.fillStyle = S.color; rr(ctx, 48, 52, nw + 48, 62, 14); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.fillText(name, 72, 84);
-  ctx.font = `500 28px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.textAlign = 'right';
-  ctx.fillText('Nguồn: ' + (state.article?.site || ''), W - 48, 84); ctx.textAlign = 'left';
-
-  // headline
-  const sc = state.script.scenes[si];
-  if (sc?.headline && t < outroStart) {
-    const a = ease(tin / 0.4), dy = (1 - a) * 30;
-    const big = si === 0;
-    ctx.font = `900 ${big ? 76 : 64}px ${FONT}`;
-    const lines = wrap(ctx, sc.headline.toUpperCase(), W - 140).slice(0, 2);
-    const lh = big ? 90 : 78; let y = 150 + dy;
-    ctx.globalAlpha = a;
-    lines.forEach((ln, i) => {
-      const lw = ctx.measureText(ln).width;
-      if (big) { ctx.fillStyle = S.color; rr(ctx, 48, y + i * lh - 4, lw + 44, lh - 6, 12); ctx.fill(); }
-      ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = big ? 0 : 14;
-      ctx.fillText(ln, 70, y + i * lh + lh / 2 - 6);
-      ctx.shadowBlur = 0;
-    });
-    ctx.globalAlpha = 1;
+function drawFrame(t, tl, P = proj()) {
+  if (!P.script?.scenes?.length || !tl.scenes.length) return;
+  const L = lay(), th = T(), n = tl.scenes.length;
+  if (tl.intro && t < tl.intro) {
+    drawFrame(tl.intro, tl, P);
+    const a = t > tl.intro - 0.3 ? (tl.intro - t) / 0.3 : 1;
+    drawIntro(t, tl.intro, L, a); return;
   }
-
-  // phụ đề karaoke
-  if (t < outroStart) drawCaptions(t, tl);
-
-  // outro
-  if (t >= outroStart) {
-    const a = ease((t - outroStart) / 0.5);
-    ctx.fillStyle = `rgba(0,0,0,${0.75 * a})`; ctx.fillRect(0, 0, W, H);
-    ctx.globalAlpha = a; ctx.textAlign = 'center';
-    ctx.fillStyle = S.color; rr(ctx, W / 2 - 110, H / 2 - 260, 220, 220, 50); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = `900 120px ${FONT}`; ctx.fillText((S.channel || 'T')[0].toUpperCase(), W / 2, H / 2 - 145);
-    ctx.font = `900 84px ${FONT}`; ctx.fillText(S.channel || '', W / 2, H / 2 + 40);
-    ctx.font = `600 42px ${FONT}`; ctx.fillStyle = 'rgba(255,255,255,0.88)';
-    wrap(ctx, S.outro || '', W - 200).slice(0, 3).forEach((ln, i) => ctx.fillText(ln, W / 2, H / 2 + 130 + i * 58));
-    ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+  ctx.fillStyle = th.dark ? '#000' : th.bg; ctx.fillRect(0, 0, W, H);
+  let si = tl.scenes.findIndex(s => t >= s.start && t < s.end); if (si < 0) si = t < tl.scenes[0].start ? 0 : n - 1;
+  const tin = t - tl.scenes[si].start, X = 0.35;
+  if (si > 0 && tin < X) { drawVisual(P, si - 1, t, tl, 1, L); drawVisual(P, si, t, tl, ease(tin / X), L); } else drawVisual(P, si, t, tl, 1, L);
+  // dải tối/sáng trên & dưới
+  const shade = th.dark ? '0,0,0' : hexRgb(th.bg);
+  const g = ctx.createLinearGradient(0, H * 0.55, 0, H); g.addColorStop(0, `rgba(${shade},0)`); g.addColorStop(1, `rgba(${shade},${th.dark ? 0.85 : 0.9})`);
+  ctx.fillStyle = g; ctx.fillRect(0, H * 0.55, W, H * 0.45);
+  const g2 = ctx.createLinearGradient(0, 0, 0, L.headY + 200 * L.s); g2.addColorStop(0, `rgba(${shade},${th.dark ? 0.78 : 0.88})`); g2.addColorStop(1, `rgba(${shade},0)`);
+  ctx.fillStyle = g2; ctx.fillRect(0, 0, W, L.headY + 200 * L.s);
+  if (S.progress) { ctx.fillStyle = th.dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)'; ctx.fillRect(0, 0, W, 8 * L.s); ctx.fillStyle = S.color; ctx.fillRect(0, 0, W * Math.min(1, t / tl.duration), 8 * L.s); }
+  drawTopBar(P, L, th);
+  const sc = P.script.scenes[si], beforeOutro = !S.outroOn || t < tl.outroStart;
+  if (sc?.headline && beforeOutro) drawHeadline(sc.headline, si === 0, tin, L, th);
+  if (beforeOutro && si === 0 && S.band) drawBand(tin, L);
+  if (beforeOutro && sc?.stat && S.stats) drawStat(sc.stat, tin, L);
+  if (beforeOutro && S.sub !== 'off') drawCaptions(t, tl, L, th);
+  if (S.wm) drawWatermark(L);
+  if (S.outroOn && t >= tl.outroStart) drawOutro(t - tl.outroStart, L, th);
+}
+function hexRgb(h) { const m = h.replace('#', ''); const n = parseInt(m.length === 3 ? m.split('').map(c => c + c).join('') : m, 16); return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`; }
+function drawTopBar(P, L, th) {
+  const s = L.s, y = 52 * s, h = 62 * s; ctx.textBaseline = 'middle';
+  if (S.badge) {
+    ctx.font = `800 ${34 * s}px ${FF()}`; const name = S.channel || ''; const nw = ctx.measureText(name).width;
+    const lw = state.logo ? h * 0.78 * (state.logo.naturalWidth / state.logo.naturalHeight) : 0, gap = state.logo && name ? 12 * s : 0;
+    ctx.fillStyle = S.color; rr(ctx, L.pad, y, nw + lw + gap + 44 * s, h, 14 * s); ctx.fill();
+    if (state.logo) ctx.drawImage(state.logo, L.pad + 22 * s, y + h * 0.11, lw, h * 0.78);
+    ctx.fillStyle = '#fff'; ctx.fillText(name, L.pad + 22 * s + lw + gap, y + h / 2 + 1);
+  }
+  if (P.article?.kind === 'article' && P.article.site) {
+    ctx.font = `500 ${28 * s}px ${FF()}`; ctx.fillStyle = th.dark ? 'rgba(255,255,255,0.85)' : 'rgba(0,0,0,0.7)'; ctx.textAlign = 'right';
+    ctx.fillText((S.lang === 'en' ? 'Source: ' : 'Nguồn: ') + P.article.site, W - L.pad, y + h / 2); ctx.textAlign = 'left';
   }
 }
-
-function drawCaptions(t, tl) {
-  const words = tl.words; if (!words.length) return;
-  let wi = words.findIndex(w => t < w.end); if (wi < 0) wi = words.length - 1;
-  if (t < words[wi].start && wi > 0 && t - words[wi - 1].end < 0.6) wi--; // giữ chữ trước trong khoảng nghỉ ngắn
-  if (t < words[0].start - 0.1) return;
-  // gom cụm: tối đa 6 chữ, cắt ở dấu câu, không vượt cảnh
-  const groups = []; let cur = [];
-  words.forEach((w, i) => {
-    if (cur.length && (cur.length >= 6 || words[cur.at(-1)].scene !== w.scene)) { groups.push(cur); cur = []; }
-    cur.push(i);
-    if (/[,.!?;:…]$/.test(w.w) && cur.length >= 2) { groups.push(cur); cur = []; }
+function drawHeadline(text, hook, tin, L, th) {
+  const a = ease(tin / 0.4), dy = (1 - a) * 30 * L.s, size = hook ? L.hs * 1.18 : L.hs, lh = size * 1.22;
+  ctx.font = `900 ${size}px ${FF()}`; ctx.textBaseline = 'middle';
+  const lines = wrap(ctx, text, W - L.pad * 2 - 44 * L.s).slice(0, 2);
+  ctx.globalAlpha = a;
+  lines.forEach((ln, i) => {
+    const y = L.headY + dy + i * lh, lw = ctx.measureText(ln).width;
+    if (hook) { ctx.fillStyle = S.color; rr(ctx, L.pad, y - 4 * L.s, lw + 44 * L.s, lh - 6 * L.s, 12 * L.s); ctx.fill(); ctx.fillStyle = '#fff'; }
+    else { ctx.fillStyle = th.dark ? '#fff' : '#111'; ctx.shadowColor = th.dark ? 'rgba(0,0,0,0.6)' : 'rgba(255,255,255,0.6)'; ctx.shadowBlur = 14 * L.s; }
+    ctx.fillText(ln, L.pad + 22 * L.s, y + lh / 2 - 6 * L.s); ctx.shadowBlur = 0;
   });
-  if (cur.length) groups.push(cur);
-  const grp = groups.find(gp => gp.includes(wi)); if (!grp) return;
-  const lastEnd = words[grp.at(-1)].end; if (t > lastEnd + 0.8) return;
-
-  ctx.font = `800 70px ${FONT}`; ctx.textBaseline = 'middle';
-  const space = ctx.measureText(' ').width, maxW = W - 140;
+  ctx.globalAlpha = 1;
+}
+function drawBand(tin, L) {
+  const s = L.s, a = ease(tin / 0.45), txt = `${S.bandText || 'TIN NÓNG'}  •  ${today()}`;
+  ctx.font = `800 ${32 * s}px ${FF()}`; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(txt).width + 48 * s, h = 58 * s;
+  const x = (L.full ? L.pad : L.bx + 24 * s) - (1 - a) * (w + 60 * s), y = L.full ? H * 0.3 : L.imgTop + 24 * s;
+  ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#e11d2e'; rr(ctx, x, y, w, h, 10 * s); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(txt, x + 24 * s, y + h / 2 + 1); ctx.restore();
+}
+function drawStat(stat, tin, L) {
+  const s = L.s, p = ease((tin - 0.25) / 0.9); if (tin < 0.2) return;
+  const m = stat.match(/\d+(?:[.,]\d+)*/); let shown = stat;
+  if (m) {
+    const raw = m[0], vi = S.lang !== 'en';
+    const decSep = vi ? ',' : '.', thouSep = vi ? '.' : ',';
+    const dec = raw.includes(decSep) ? raw.split(decSep).pop().length : 0;
+    const val = parseFloat(raw.split(thouSep).join('').replace(decSep, '.'));
+    if (isFinite(val)) shown = stat.replace(raw, (val * p).toLocaleString(vi ? 'vi-VN' : 'en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec, useGrouping: raw.includes(thouSep) }));
+  }
+  const sc = easeBack(Math.min(1, (tin - 0.2) / 0.4));
+  ctx.save(); ctx.font = `900 ${110 * s}px ${FF()}`; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(stat).width + 64 * s, h = 150 * s;
+  const x = L.full ? L.pad : L.bx + 28 * s, y = (L.full ? H * 0.52 : L.imgBot - 28 * s - h);
+  ctx.translate(x, y + h); ctx.scale(sc, sc); ctx.translate(-x, -(y + h));
+  ctx.fillStyle = S.color; ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 24 * s; rr(ctx, x, y, w, h, 22 * s); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.fillStyle = '#fff'; ctx.fillText(shown, x + 32 * s, y + h / 2 + 4 * s); ctx.restore();
+}
+function drawWatermark(L) {
+  const s = L.s, txt = S.handle || S.channel; if (!txt) return;
+  ctx.save(); ctx.globalAlpha = S.wmOpacity; ctx.font = `700 ${30 * s}px ${FF()}`; ctx.textBaseline = 'middle';
+  const lw = state.logo ? 38 * s * state.logo.naturalWidth / state.logo.naturalHeight : 0, gap = state.logo ? 10 * s : 0;
+  const w = ctx.measureText(txt).width + lw + gap, pos = S.wmPos;
+  const x = pos.endsWith('r') ? W - L.pad - w : L.pad, y = pos.startsWith('t') ? (L.full ? H * 0.22 : L.imgTop + 50 * s) : H - (L.land ? 50 : 70) * s;
+  ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 8 * s;
+  if (state.logo) ctx.drawImage(state.logo, x, y - 19 * s, lw, 38 * s);
+  ctx.fillStyle = '#fff'; ctx.fillText(txt, x + lw + gap, y); ctx.restore();
+}
+function drawIntro(t, D, L, alpha) {
+  const s = L.s, th = T(); ctx.save(); ctx.globalAlpha = alpha;
+  const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, S.color); g.addColorStop(1, th.dark ? th.bg : '#111');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = alpha * 0.12; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3 * s;
+  for (let i = 0; i < 4; i++) { const r = (200 + i * 140) * s * (0.8 + 0.4 * ease(t / D)); ctx.beginPath(); ctx.arc(W / 2, H * 0.44, r, 0, 7); ctx.stroke(); }
+  ctx.globalAlpha = alpha; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const k = easeBack(t / 0.45), size = 230 * s, cy = H * 0.42;
+  ctx.save(); ctx.translate(W / 2, cy); ctx.scale(k, k);
+  if (state.logo) { const lw = size * state.logo.naturalWidth / state.logo.naturalHeight; ctx.drawImage(state.logo, -lw / 2, -size / 2, lw, size); }
+  else { ctx.fillStyle = '#fff'; rr(ctx, -size / 2, -size / 2, size, size, 56 * s); ctx.fill(); ctx.fillStyle = S.color; ctx.font = `900 ${140 * s}px ${FF()}`; ctx.fillText((S.channel || 'T')[0].toUpperCase(), 0, 8 * s); }
+  ctx.restore();
+  const a2 = ease((t - 0.25) / 0.4); ctx.globalAlpha = alpha * a2;
+  ctx.fillStyle = '#fff'; ctx.font = `900 ${92 * s}px ${FF()}`; ctx.fillText(S.channel || '', W / 2, cy + size / 2 + 90 * s + (1 - a2) * 30 * s);
+  const tag = `${S.introTag || ''}${S.introTag ? '  ·  ' : ''}${today()}`;
+  ctx.font = `700 ${36 * s}px ${FF()}`; const tw = ctx.measureText(tag).width + 50 * s, ty = cy + size / 2 + 180 * s;
+  ctx.fillStyle = 'rgba(255,255,255,0.95)'; rr(ctx, W / 2 - tw / 2, ty - 32 * s, tw, 64 * s, 32 * s); ctx.fill();
+  ctx.fillStyle = S.color; ctx.fillText(tag, W / 2, ty + 2 * s);
+  ctx.restore(); ctx.textAlign = 'left';
+}
+function drawOutro(dt, L, th) {
+  const s = L.s, a = ease(dt / 0.5);
+  ctx.fillStyle = `rgba(0,0,0,${0.78 * a})`; ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const size = 210 * s, cy = H / 2 - 170 * s, k = easeBack(dt / 0.5);
+  ctx.save(); ctx.translate(W / 2, cy); ctx.scale(k, k);
+  if (state.logo) { const lw = size * state.logo.naturalWidth / state.logo.naturalHeight; ctx.drawImage(state.logo, -lw / 2, -size / 2, lw, size); }
+  else { ctx.fillStyle = S.color; rr(ctx, -size / 2, -size / 2, size, size, 50 * s); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = `900 ${120 * s}px ${FF()}`; ctx.fillText((S.channel || 'T')[0].toUpperCase(), 0, 8 * s); }
+  ctx.restore();
+  ctx.fillStyle = '#fff'; ctx.font = `900 ${84 * s}px ${FF()}`; ctx.fillText(S.channel || '', W / 2, cy + size / 2 + 80 * s);
+  if (S.handle) { ctx.font = `600 ${38 * s}px ${FF()}`; ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillText(S.handle, W / 2, cy + size / 2 + 145 * s); }
+  ctx.font = `600 ${40 * s}px ${FF()}`; ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  const lines = wrap(ctx, S.outro || '', W - 200 * s).slice(0, 2); lines.forEach((ln, i) => ctx.fillText(ln, W / 2, cy + size / 2 + 215 * s + i * 54 * s));
+  const by = cy + size / 2 + 215 * s + lines.length * 54 * s + 50 * s, label = S.lang === 'en' ? '+ Follow' : '+ Theo dõi';
+  ctx.font = `800 ${40 * s}px ${FF()}`; const bw = ctx.measureText(label).width + 80 * s, pulse = 1 + 0.04 * Math.sin(dt * 7);
+  ctx.translate(W / 2, by); ctx.scale(pulse, pulse); ctx.fillStyle = S.color; rr(ctx, -bw / 2, -38 * s, bw, 76 * s, 38 * s); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(label, 0, 2 * s);
+  ctx.restore();
+}
+function captionGroups(words) {
+  const groups = []; let cur = []; const max = S.sub === 'pop' ? 3 : (W > H ? 8 : 6);
+  words.forEach((w, i) => {
+    if (cur.length && (cur.length >= max || words[cur.at(-1)].scene !== w.scene)) { groups.push(cur); cur = []; }
+    cur.push(i); if (/[,.!?;:…]$/.test(w.w) && cur.length >= 2) { groups.push(cur); cur = []; }
+  });
+  if (cur.length) groups.push(cur); return groups;
+}
+function drawCaptions(t, tl, L, th) {
+  const words = tl.words; if (!words.length || t < words[0].start - 0.1) return;
+  let wi = words.findIndex(w => t < w.end); if (wi < 0) wi = words.length - 1;
+  if (t < words[wi].start && wi > 0 && t - words[wi - 1].end < 0.6) wi--;
+  if (!tl._groups || tl._groupsFor !== S.sub + W) { tl._groups = captionGroups(words); tl._groupsFor = S.sub + W; }
+  const grp = tl._groups.find(g => g.includes(wi)); if (!grp || t > words[grp.at(-1)].end + 0.8) return;
+  const s = L.s, style = S.sub, dark = th.dark || L.full || style === 'box';
+  if (style === 'pop') {
+    const w = words[wi], k = easeBack((t - w.start) / 0.18), size = 112 * s;
+    ctx.save(); ctx.font = `900 ${size}px ${FF()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.translate(W / 2, L.capY); ctx.scale(k, k); ctx.lineJoin = 'round'; ctx.lineWidth = 16 * s; ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+    const txt = w.w.replace(/[,.;:]$/, ''); ctx.strokeText(txt, 0, 0); ctx.fillStyle = wi % 2 ? S.hl : '#fff'; ctx.fillText(txt, 0, 0); ctx.restore(); return;
+  }
+  ctx.font = `800 ${70 * s}px ${FF()}`; ctx.textBaseline = 'middle';
+  const space = ctx.measureText(' ').width, maxW = Math.min(W - 140 * s, 1500 * s);
   const items = grp.map(i => ({ i, ww: ctx.measureText(words[i].w).width }));
   const widthOf = arr => arr.reduce((a, x, k) => a + x.ww + (k ? space : 0), 0);
   let lines;
   if (widthOf(items) <= maxW) lines = [items];
   else {
-    // chia 2 dòng cân nhau, tránh lẻ 1 chữ
     let best = null;
-    for (let k = 1; k < items.length; k++) {
-      const a = widthOf(items.slice(0, k)), b = widthOf(items.slice(k));
-      if (a > maxW || b > maxW) continue;
-      const sc = Math.max(a, b); if (!best || sc < best.sc) best = { k, sc };
-    }
+    for (let k = 1; k < items.length; k++) { const a = widthOf(items.slice(0, k)), b = widthOf(items.slice(k)); if (a > maxW || b > maxW) continue; const sc = Math.max(a, b); if (!best || sc < best.sc) best = { k, sc }; }
     if (best) lines = [items.slice(0, best.k), items.slice(best.k)];
     else { lines = []; let cur = []; items.forEach(it => { if (cur.length && widthOf([...cur, it]) > maxW) { lines.push(cur); cur = []; } cur.push(it); }); if (cur.length) lines.push(cur); }
   }
-  lines = lines.map(line => ({ line, lw: widthOf(line) }));
-  const lh = 92, baseY = 1470 - (lines.length - 1) * lh / 2;
-  lines.forEach((L, li) => {
-    let x = (W - L.lw) / 2; const y = baseY + li * lh;
-    L.line.forEach(({ i, ww }) => {
+  const lh = 92 * s, baseY = L.capY - (lines.length - 1) * lh / 2;
+  lines.forEach((line, li) => {
+    const lw = widthOf(line); let x = (W - lw) / 2; const y = baseY + li * lh;
+    if (style === 'box') { ctx.fillStyle = th.dark ? 'rgba(0,0,0,0.72)' : 'rgba(255,255,255,0.92)'; rr(ctx, x - 26 * s, y - lh / 2 + 4 * s, lw + 52 * s, lh - 8 * s, 18 * s); ctx.fill(); }
+    line.forEach(({ i, ww }) => {
       const w = words[i], active = i === wi && t >= w.start - 0.05;
-      ctx.lineJoin = 'round'; ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(0,0,0,0.9)';
-      if (active) {
-        ctx.strokeText(w.w, x, y); ctx.fillStyle = S.hl; ctx.fillText(w.w, x, y);
+      if (style === 'box') {
+        if (active) { ctx.fillStyle = S.color; rr(ctx, x - 8 * s, y - 40 * s, ww + 16 * s, 80 * s, 10 * s); ctx.fill(); ctx.fillStyle = '#fff'; }
+        else ctx.fillStyle = th.dark ? '#fff' : '#111';
+        ctx.fillText(w.w, x, y);
       } else {
-        ctx.strokeText(w.w, x, y); ctx.fillStyle = i < wi ? '#ffffff' : 'rgba(255,255,255,0.78)'; ctx.fillText(w.w, x, y);
+        ctx.lineJoin = 'round'; ctx.lineWidth = 12 * s; ctx.strokeStyle = dark ? 'rgba(0,0,0,0.9)' : 'rgba(255,255,255,0.95)'; ctx.strokeText(w.w, x, y);
+        const base = dark ? '#ffffff' : '#111111';
+        ctx.fillStyle = style === 'clean' ? base : active ? S.hl : i < wi ? base : (dark ? 'rgba(255,255,255,0.78)' : 'rgba(17,17,17,0.7)');
+        ctx.fillText(w.w, x, y);
       }
       x += ww + space;
     });
   });
 }
 
-// ---------------------------------------------------------------- init
+// ---------------------------------------------------------------- cover (ảnh bìa)
+$('#btnCover').onclick = makeCover;
+async function makeCover() {
+  if (!state.script) return; setSize(); await ensureFont();
+  const L = lay(), s = L.s, th = T(), P = proj(); const im = sceneImage(P, 0);
+  ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
+  if (im) coverDraw(ctx, im.el, 0, 0, W, H, 1.05, 0.5, 0.5);
+  const g = ctx.createLinearGradient(0, H * 0.3, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.92)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  drawTopBar(P, L, { ...th, dark: true });
+  const title = state.script.title || state.script.scenes[0].headline;
+  ctx.font = `900 ${96 * s}px ${FF()}`; ctx.textBaseline = 'middle';
+  const lines = wrap(ctx, title, W - L.pad * 2 - 50 * s).slice(0, 4), lh = 118 * s;
+  let y = H - L.pad * 2.4 - lines.length * lh;
+  lines.forEach((ln, i) => {
+    const lw = ctx.measureText(ln).width;
+    ctx.fillStyle = i === 0 ? S.color : 'rgba(0,0,0,0.65)'; rr(ctx, L.pad, y + i * lh, lw + 50 * s, lh - 12 * s, 14 * s); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(ln, L.pad + 25 * s, y + i * lh + lh / 2 - 4 * s);
+  });
+  const stat = state.script.scenes.find(x => x.stat)?.stat;
+  if (stat && S.stats) { ctx.font = `900 ${120 * s}px ${FF()}`; const w = ctx.measureText(stat).width + 60 * s; ctx.fillStyle = '#e11d2e'; rr(ctx, W - L.pad - w, y - 190 * s, w, 160 * s, 24 * s); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(stat, W - L.pad - w + 30 * s, y - 106 * s); }
+  const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+  const a = $('#dlCover'); a.href = URL.createObjectURL(blob); a.download = slug(title) + '-bia.png'; a.classList.remove('hidden');
+  $('#out').classList.add('hidden'); $('#stage').classList.remove('hidden');
+  log('Đã tạo ảnh bìa – bấm “Ảnh bìa” để tải.', 'o');
+}
+
+// ---------------------------------------------------------------- preview
+let previewTimer = null, playing = null;
+function refreshPreview() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(async () => {
+    if (state.busy && $('#pipe [data-k="render"]').classList.contains('run')) return;
+    setSize(); await ensureFont();
+    const P = proj(), tl = state.voice && state.script ? computeTiming(P.script.scenes, state.voice.buffer, state.voice.raw) : estimateTiming(P.script.scenes);
+    const t0 = tl.scenes[0].start + 1.3;
+    $('#out').classList.add('hidden'); $('#stage').classList.remove('hidden');
+    drawFrame(t0, tl, P);
+  }, 80);
+}
+$('#btnPlayPreview').onclick = async () => {
+  const b = $('#btnPlayPreview');
+  if (playing) { cancelAnimationFrame(playing); playing = null; b.textContent = '▶ Xem nhanh chuyển động (không tiếng)'; return; }
+  setSize(); await ensureFont(); const P = proj();
+  await Promise.all((P.images || []).map(im => ensureImage(im).catch(() => null)));
+  const tl = estimateTiming(P.script.scenes); const start = performance.now();
+  $('#out').classList.add('hidden'); $('#stage').classList.remove('hidden'); b.textContent = '■ Dừng';
+  const step = () => { const t = (performance.now() - start) / 1000; if (t > tl.duration) { playing = null; b.textContent = '▶ Xem nhanh chuyển động (không tiếng)'; return; } drawFrame(t, tl, P); playing = requestAnimationFrame(step); };
+  playing = requestAnimationFrame(step);
+};
+
+// ---------------------------------------------------------------- history
+async function saveProject() {
+  if (!state.script || !state.article) return;
+  const list = (await idbGet('projects')) || [];
+  state.projectId = state.projectId || Date.now().toString(36);
+  const item = { id: state.projectId, time: Date.now(), title: state.script.title || state.article.title, article: state.article, images: state.images.filter(i => !i.src.startsWith('blob:')).map(({ src, alt, on, web, credit }) => ({ src, alt, on, web, credit })), script: state.script };
+  const i = list.findIndex(x => x.id === item.id); if (i >= 0) list.splice(i, 1);
+  list.unshift(item); await idbSet('projects', list.slice(0, 40));
+}
+$('#btnHistory').onclick = async () => {
+  const list = (await idbGet('projects')) || [], ul = $('#histList'); ul.innerHTML = '';
+  if (!list.length) ul.innerHTML = '<li class="muted">Chưa có video nào.</li>';
+  list.forEach(p => {
+    const li = document.createElement('li'); const t = document.createElement('div'); t.textContent = p.title;
+    const sp = document.createElement('span'); sp.className = 'muted'; sp.style.fontSize = '12px'; sp.textContent = new Date(p.time).toLocaleString('vi-VN'); li.append(t, sp);
+    li.onclick = () => {
+      $('#dlgHist').close();
+      // ảnh map lại theo src vì ảnh blob (tải lên) không lưu được
+      const oldSrc = p.script.scenes.map(s => p.images[s.image]?.src);
+      setArticle({ ...p.article, images: p.images }, true);
+      state.script = JSON.parse(JSON.stringify(p.script)); state.projectId = p.id;
+      state.script.scenes.forEach((s, i) => { s.image = state.images.findIndex(x => x.src === oldSrc[i]); });
+      showScript(); log('Mở lại: ' + p.title, 'o');
+    };
+    ul.appendChild(li);
+  });
+  $('#dlgHist').showModal();
+};
+$('#btnCloseHist').onclick = () => $('#dlgHist').close();
+
+// ================================================================ init
 (async function init() {
-  checkKey();
+  checkKey(); initStyle();
   const b = await idbGet('bgm'); if (b?.data) { state.bgm = b.data; $('#bgmName').textContent = 'Nhạc nền: ' + b.name; }
-  ctx.fillStyle = '#111'; ctx.fillRect(0, 0, W, H);
-  await document.fonts.load(`800 72px ${FONT}`).catch(() => {});
-  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.font = `700 54px ${FONT}`; ctx.textAlign = 'center';
-  ctx.fillText('Dán link bài báo', W / 2, H / 2 - 30); ctx.font = `500 40px ${FONT}`; ctx.fillText('để bắt đầu', W / 2, H / 2 + 40); ctx.textAlign = 'left';
-  const q = new URLSearchParams(location.search).get('url'); if (q) { $('#url').value = q; }
-  log('Sẵn sàng. Cần Chrome/Edge bản mới trên máy tính để dựng MP4.');
+  await loadLogo(); refreshPreview();
+  const q = new URLSearchParams(location.search).get('url'); if (q) $('#url').value = q;
+  log('Sẵn sàng. Dùng Chrome/Edge bản mới trên máy tính để dựng MP4.');
 })();
 
-// cho kiểm thử tự động
-window.__tv = { state, S, computeTiming, renderMp4, drawFrame, mixAudio, buildTimelineEstimate, ensureImage, renderScenes, decodeAny };
+window.__tv = { state, S, computeTiming, estimateTiming, renderMp4, drawFrame, mixAudio, ensureImage, renderScenes, setSize, refreshPreview, makeCover, applyPron, alignToRaw };

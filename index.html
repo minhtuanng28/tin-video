@@ -4,72 +4,105 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tin → Video · Mintun</title>
-<meta name="description" content="Dán link bài báo, AI tự đọc bài, lấy ảnh, viết kịch bản, lồng tiếng và dựng video 9:16.">
+<meta name="description" content="Dán link bài báo, AI tự đọc bài, lấy ảnh, viết kịch bản, lồng tiếng và dựng video.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
-:root{
-  --bg:#0b0b0d; --panel:#141418; --panel2:#1b1b21; --line:#2a2a33; --text:#f2f2f4; --muted:#9a9aa6;
-  --accent:#ff5a1f; --ok:#2ecc71; --warn:#f5b041; --err:#ff5c5c; --r:14px;
-}
+:root{--bg:#0b0b0d;--panel:#141418;--panel2:#1b1b21;--line:#2a2a33;--text:#f2f2f4;--muted:#9a9aa6;--accent:#ff5a1f;--ok:#2ecc71;--warn:#f5b041;--err:#ff5c5c;--r:14px}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Be Vietnam Pro",system-ui,sans-serif;font-size:15px;line-height:1.5}
 a{color:var(--accent)}
-.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 80px}
+.wrap{max-width:1220px;margin:0 auto;padding:20px 16px 80px}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}
 .brand .dot{width:30px;height:30px;border-radius:9px;background:var(--accent);display:grid;place-items:center;font-size:15px;color:#fff}
 .brand small{font-weight:500;color:var(--muted);font-size:13px;margin-left:4px}
-button,.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 16px;border-radius:10px;cursor:pointer;transition:.15s}
-button:hover{border-color:#444}
+button,.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 16px;border-radius:10px;cursor:pointer;transition:.15s;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{border-color:#444}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 button.primary:hover{filter:brightness(1.08)}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.ghost{background:transparent}
-button.sm{padding:6px 10px;font-size:13px;border-radius:8px}
+button.sm,.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}
 input,textarea,select{font:inherit;color:var(--text);background:#0f0f12;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+input[type=checkbox],input[type=range]{width:auto;accent-color:var(--accent)}
+input[type=range]{width:100%}
+input[type=color]{height:42px;padding:4px}
 textarea{resize:vertical;min-height:70px}
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
 label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
-.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
-@media(max-width:900px){.grid{grid-template-columns:1fr}}
+label.ck{display:flex;gap:8px;align-items:center;color:var(--text);font-size:14px;margin:6px 0}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:18px;align-items:start}
+@media(max-width:920px){.grid{grid-template-columns:1fr}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px}
 .card h2{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:10px}
 .card h2 .n{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;display:grid;place-items:center}
 .card .sub{color:var(--muted);font-size:13px;margin:0 0 10px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.row > .grow{flex:1;min-width:220px}
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{border:0;border-radius:0;background:transparent;padding:8px 14px}
+.row > .grow{flex:1;min-width:200px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;border-radius:0;background:transparent;padding:8px 13px}
 .seg button.on{background:var(--accent);color:#fff}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{padding:7px 12px;font-size:13px;border-radius:99px}
+.tabs button.on{background:#2a1a12;border-color:var(--accent);color:#ffb08f}
 .hidden{display:none!important}
 .muted{color:var(--muted)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .chip{font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:#101014;cursor:pointer;color:var(--muted)}
 .chip:hover{color:var(--text);border-color:#555}
+.news{margin-top:12px;border-top:1px dashed var(--line);padding-top:10px}
+.news ul{list-style:none;margin:8px 0 0;padding:0;max-height:230px;overflow:auto}
+.news li{padding:7px 8px;border-radius:8px;cursor:pointer;font-size:13.5px;display:flex;gap:8px;justify-content:space-between}
+.news li:hover{background:var(--panel2)}
+.news li span{color:var(--muted);font-size:12px;white-space:nowrap}
 .imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px}
 .imgs .im{position:relative;aspect-ratio:16/10;border-radius:10px;overflow:hidden;border:2px solid transparent;cursor:pointer;background:#000}
 .imgs .im img{width:100%;height:100%;object-fit:cover;display:block}
 .imgs .im.off{opacity:.3}
 .imgs .im.on{border-color:var(--accent)}
 .imgs .im .ix{position:absolute;left:5px;top:5px;background:#000a;font-size:11px;padding:1px 6px;border-radius:6px}
+.imgs .im .wb{position:absolute;right:5px;top:5px;background:#1d4ed8cc;font-size:10px;padding:1px 6px;border-radius:6px}
 .imgs .add{display:grid;place-items:center;border:2px dashed var(--line);color:var(--muted);font-size:13px;text-align:center}
-.scene{display:grid;grid-template-columns:120px 1fr auto;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--panel2)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+@media(max-width:600px){.two,.three{grid-template-columns:1fr}}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.theme{border:2px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;font-size:12px}
+.theme.on{border-color:var(--accent)}
+.theme .sw{height:34px;border-radius:6px;margin-bottom:6px;display:flex;align-items:flex-end;padding:4px}
+.theme .sw i{display:block;height:8px;width:50%;border-radius:3px}
+.voices{max-height:330px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:8px}
+.vrow{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid #1f1f26;cursor:pointer}
+.vrow:hover{background:#18181e}
+.vrow.on{background:#2a1a12}
+.vrow .pl{width:30px;height:30px;border-radius:50%;padding:0;font-size:12px}
+.vrow b{font-weight:700}
+.vrow .tg{font-size:12px;color:var(--muted)}
+.vrow .pv{font-size:11px;padding:2px 7px;border-radius:6px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.vrow .star{color:#ffc94a;font-size:12px}
+.vrow.nokey{opacity:.55}
+.scene{display:grid;grid-template-columns:110px 1fr auto;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--panel2)}
 @media(max-width:600px){.scene{grid-template-columns:90px 1fr}.scene .act{grid-column:1/-1;flex-direction:row!important}}
 .scene .th{aspect-ratio:9/12;border-radius:8px;overflow:hidden;background:#000;cursor:pointer;position:relative}
 .scene .th img{width:100%;height:100%;object-fit:cover}
 .scene .th span{position:absolute;bottom:4px;left:4px;right:4px;font-size:10px;background:#000b;border-radius:5px;padding:2px 4px;text-align:center}
-.scene input{font-weight:700;margin-bottom:6px}
-.scene textarea{min-height:64px}
+.scene .hl{font-weight:700;margin-bottom:6px}
+.scene textarea{min-height:60px}
 .scene .act{display:flex;flex-direction:column;gap:6px}
-.scene .meta{font-size:12px;color:var(--muted);margin-top:4px}
+.scene .meta{font-size:12px;color:var(--muted);margin-top:4px;display:flex;gap:8px;align-items:center}
+.scene .meta input{width:150px;padding:4px 8px;font-size:12px}
 .notes{font-size:13px;background:#1d1a10;border:1px solid #4a3d12;color:#f3d88a;border-radius:10px;padding:10px 12px;margin:8px 0}
 .notes ul{margin:4px 0 0;padding-left:18px}
+.director{margin-top:14px;padding:12px;border:1px solid #3a2a55;background:#16121f;border-radius:12px}
+.director b{color:#d8b4fe}
 .side{position:sticky;top:14px}
 .preview{display:flex;justify-content:center;background:#000;border-radius:14px;padding:10px;border:1px solid var(--line)}
-canvas#stage{width:270px;height:480px;border-radius:10px;background:#111;display:block}
-video#out{width:270px;border-radius:10px;display:block;background:#000}
+canvas#stage{width:270px;height:auto;border-radius:10px;background:#111;display:block;max-width:100%}
+canvas#stage.wide{width:320px}
+video#out{width:270px;border-radius:10px;display:block;background:#000;max-width:100%}
+video#out.wide{width:320px}
 .bar{height:8px;background:#222;border-radius:99px;overflow:hidden;margin-top:10px}
 .bar > i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
 .status{font-size:13px;color:var(--muted);margin-top:6px;min-height:20px}
@@ -79,93 +112,180 @@ video#out{width:270px;border-radius:10px;display:block;background:#000}
 .pipeline span{font-size:11.5px;padding:3px 9px;border-radius:99px;background:#16161b;border:1px solid var(--line);color:var(--muted)}
 .pipeline span.run{border-color:var(--warn);color:var(--warn)}
 .pipeline span.done{border-color:var(--ok);color:var(--ok)}
-.art{background:#0f0f12;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;max-height:160px;overflow:auto;color:#c8c8d0;white-space:pre-wrap}
-dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;max-width:620px;width:94vw;padding:0}
+.art{background:#0f0f12;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;max-height:150px;overflow:auto;color:#c8c8d0;white-space:pre-wrap}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;max-width:660px;width:94vw;padding:0}
 dialog::backdrop{background:#000a}
 dialog .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700}
-dialog .bd{padding:4px 18px 18px;max-height:72vh;overflow:auto}
-dialog fieldset{border:1px solid var(--line);border-radius:12px;padding:6px 14px 14px;margin:14px 0 0}
-dialog legend{padding:0 6px;font-weight:700;font-size:13px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media(max-width:560px){.two{grid-template-columns:1fr}}
+dialog .bd{padding:4px 18px 18px;max-height:74vh;overflow:auto}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:6px 14px 14px;margin:14px 0 0}
+legend{padding:0 6px;font-weight:700;font-size:13px}
 .hint{font-size:12px;color:var(--muted);margin-top:4px}
 .copybox{font-size:13px;white-space:pre-wrap;background:#0f0f12;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
 .warnbox{font-size:13px;background:#2a1515;border:1px solid #5a2323;color:#ffb3b3;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.logoprev{width:64px;height:64px;border-radius:12px;background:#222 center/contain no-repeat;border:1px solid var(--line)}
+.hist li{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid var(--line);cursor:pointer}
+.hist li:hover{background:var(--panel2)}
+.hist ul{list-style:none;margin:0;padding:0}
+.sec{font-weight:700;font-size:13px;margin:16px 0 4px;color:#ddd}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div class="brand"><div class="dot">▶</div>Tin → Video <small>bản cá nhân của Mintun</small></div>
-    <button id="btnSettings" class="ghost">⚙ Cài đặt</button>
+    <div class="row">
+      <button id="btnHistory" class="ghost">Lịch sử</button>
+      <button id="btnSettings" class="ghost">⚙ Cài đặt</button>
+    </div>
   </header>
 
   <div id="needKey" class="warnbox hidden">Chưa có Gemini API key. Bấm <b>⚙ Cài đặt</b> để dán key (lấy miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>). Key chỉ lưu trong trình duyệt của bạn.</div>
 
   <div class="grid">
     <main>
-      <!-- STEP 1 -->
+      <!-- 1. Nguồn -->
       <section class="card">
-        <h2><span class="n">1</span>Nguồn tin</h2>
-        <p class="sub">Dán link bài báo. App tự đọc bài và lấy ảnh trong bài.</p>
-        <div class="row">
-          <input id="url" class="grow" type="url" placeholder="https://vnexpress.net/...">
-          <button id="btnRead" class="primary">Đọc bài</button>
+        <h2><span class="n">1</span>Nguồn nội dung</h2>
+        <div class="tabs" id="srcTabs">
+          <button data-k="link" class="on">Link bài báo</button>
+          <button data-k="paste">Dán chữ bài</button>
+          <button data-k="topic">Chủ đề</button>
+          <button data-k="own">Tôi tự viết lời</button>
         </div>
-        <div class="row" style="margin-top:8px">
-          <button id="btnPasteMode" class="sm ghost">Hoặc dán chữ bài báo</button>
+        <div data-pane="link">
+          <div class="row">
+            <input id="url" class="grow" type="url" placeholder="https://vnexpress.net/...">
+            <button id="btnRead" class="primary">Đọc bài</button>
+          </div>
+          <div class="news">
+            <div class="row">
+              <b style="font-size:14px">Tin nóng hôm nay</b>
+              <select id="feedSel" style="width:auto;padding:6px 10px;font-size:13px"></select>
+              <button id="btnFeed" class="sm ghost">Tải</button>
+            </div>
+            <ul id="feedList"><li class="muted" style="cursor:default">Chọn nguồn rồi bấm Tải để xem tin mới.</li></ul>
+          </div>
         </div>
-        <div id="pasteBox" class="hidden">
-          <label>Tiêu đề</label>
-          <input id="pasteTitle" placeholder="Tiêu đề bài">
-          <label>Nội dung bài</label>
-          <textarea id="pasteText" rows="6" placeholder="Dán toàn bộ nội dung bài vào đây"></textarea>
-          <div class="row" style="margin-top:8px"><button id="btnUsePaste" class="sm">Dùng nội dung này</button></div>
+        <div data-pane="paste" class="hidden">
+          <label>Tiêu đề</label><input id="pasteTitle" placeholder="Tiêu đề bài">
+          <label>Nội dung bài</label><textarea id="pasteText" rows="7" placeholder="Dán toàn bộ nội dung bài vào đây"></textarea>
+          <div class="row" style="margin-top:8px"><button id="btnUsePaste" class="primary sm">Dùng nội dung này</button></div>
+        </div>
+        <div data-pane="topic" class="hidden">
+          <label>Chủ đề video</label>
+          <textarea id="topicText" rows="3" placeholder="Ví dụ: 5 lỗi khiến quảng cáo Facebook đốt tiền mà không ra đơn"></textarea>
+          <div class="hint">AI viết từ kiến thức phổ thông, không có bài nguồn → không tự đưa số liệu cụ thể. Hợp video chia sẻ mẹo, kiến thức MKT.</div>
+          <div class="row" style="margin-top:8px"><button id="btnUseTopic" class="primary sm">Dùng chủ đề này</button></div>
+        </div>
+        <div data-pane="own" class="hidden">
+          <label>Tiêu đề</label><input id="ownTitle" placeholder="Tiêu đề video">
+          <label>Lời đọc của bạn</label>
+          <textarea id="ownText" rows="7" placeholder="Dán lời đọc. AI giữ nguyên từng chữ, chỉ chia cảnh, đặt chữ lớn và chọn ảnh."></textarea>
+          <div class="row" style="margin-top:8px"><button id="btnUseOwn" class="primary sm">Dùng lời này</button></div>
         </div>
       </section>
 
-      <!-- STEP 2 -->
+      <!-- 2. Bài & ảnh -->
       <section class="card hidden" id="step2">
-        <h2><span class="n">2</span>Bài báo &amp; ảnh</h2>
+        <h2><span class="n">2</span>Nội dung &amp; ảnh</h2>
         <p class="sub" id="artTitle"></p>
         <div class="art" id="artText"></div>
-        <label>Ảnh dùng cho video <span class="muted">(bấm để bật/tắt, có thể thêm ảnh của bạn)</span></label>
+        <label>Ảnh dùng cho video <span class="muted">(bấm để bật/tắt · ảnh có nhãn “web” là ảnh miễn phí bản quyền tìm trên mạng)</span></label>
         <div class="imgs" id="imgs"></div>
         <input type="file" id="fileImgs" accept="image/*" multiple class="hidden">
-
+        <div class="row" style="margin-top:8px">
+          <input id="webQuery" class="grow" placeholder="Tìm thêm ảnh trên mạng (tiếng Anh cho nhiều kết quả, vd: digital marketing team)">
+          <button id="btnWebSearch" class="sm">Tìm ảnh</button>
+        </div>
+        <label class="ck"><input type="checkbox" id="o_webImages"> Bài ít ảnh thì tự tìm thêm ảnh miễn phí trên mạng (Openverse, Wikimedia)</label>
         <div class="two" style="margin-top:6px">
           <div>
             <label>Độ dài video</label>
-            <div class="seg" id="segLen">
-              <button data-v="30">30s</button><button data-v="60" class="on">60s</button><button data-v="90">90s</button>
-            </div>
+            <div class="seg" id="segLen"><button data-v="30">30s</button><button data-v="60">60s</button><button data-v="90">90s</button></div>
           </div>
           <div>
             <label>Chế độ</label>
-            <div class="seg" id="segMode">
-              <button data-v="fast">Nhanh</button><button data-v="check" class="on">Tự kiểm &amp; sửa</button>
-            </div>
+            <div class="seg" id="segMode"><button data-v="fast">Nhanh</button><button data-v="check">Tự kiểm &amp; sửa</button></div>
           </div>
         </div>
         <label>Dặn AI kể theo ý bạn <span class="muted">(tuỳ chọn · tự lưu cho lần sau)</span></label>
-        <textarea id="brief" rows="3" placeholder="Ví dụ: kể cho dân văn phòng 25–40 tuổi, giọng gần gũi, nhấn vào tác động tới ví tiền, kết bằng một câu hỏi"></textarea>
+        <textarea id="brief" rows="3" placeholder="Ví dụ: kể cho dân làm marketing 22–35 tuổi, giọng trẻ, nhấn vào bài học cho người chạy ads, kết bằng một câu hỏi"></textarea>
         <div class="chips" id="briefChips">
-          <span class="chip" data-t="Người xem: dân văn phòng 25–40 tuổi.">+ Người xem</span>
-          <span class="chip" data-t="Góc kể: nhấn vào tác động tới người bình thường, chỉ nêu 3 ý chính.">+ Góc kể</span>
-          <span class="chip" data-t="Giọng điệu: gần gũi, nhanh, như người thật kể chuyện.">+ Giọng điệu</span>
-          <span class="chip" data-t="Câu kết: một câu hỏi gợi người xem bình luận.">+ Câu kết</span>
+          <span class="chip" data-t="Người xem: dân làm marketing, chủ shop online 22–35 tuổi.">+ Người xem MKT</span>
+          <span class="chip" data-t="Góc kể: rút ra 1 bài học áp dụng được cho người chạy quảng cáo.">+ Bài học MKT</span>
           <span class="chip" data-t="Góc nhìn nhà đầu tư bất động sản: tin này ảnh hưởng gì tới giá, dòng tiền, người mua nhà.">+ Góc BĐS</span>
+          <span class="chip" data-t="Giọng điệu: trẻ, nhanh, gần gũi, như người thật kể chuyện.">+ Giọng trẻ</span>
+          <span class="chip" data-t="Câu kết: một câu hỏi gợi người xem bình luận.">+ Kết bằng câu hỏi</span>
         </div>
         <div class="row" style="margin-top:14px">
           <button id="btnScript" class="primary">Viết kịch bản</button>
-          <span class="muted" style="font-size:13px">AI chỉ dùng thông tin trong bài, không tự thêm số liệu.</span>
+          <span class="muted" style="font-size:13px" id="factNote">AI chỉ dùng thông tin trong bài, không tự thêm số liệu.</span>
         </div>
       </section>
 
-      <!-- STEP 3 -->
+      <!-- Giọng & phong cách -->
+      <section class="card" id="styleCard">
+        <h2><span class="n">★</span>Giọng đọc &amp; phong cách</h2>
+        <p class="sub">Áp dụng cho mọi video, tự lưu. Xem trước ở khung bên phải.</p>
+        <div class="two">
+          <div><label>Ngôn ngữ video</label><div class="seg" id="segLang"><button data-v="vi">Tiếng Việt</button><button data-v="en">English (US)</button></div></div>
+          <div><label>Khổ video</label><div class="seg" id="segAspect"><button data-v="9:16">9:16</button><button data-v="4:5">4:5</button><button data-v="1:1">1:1</button><button data-v="16:9">16:9</button></div></div>
+        </div>
+
+        <div class="sec">Giọng đọc</div>
+        <div class="row">
+          <div class="seg" id="segGender"><button data-v="all">Tất cả</button><button data-v="m">Nam</button><button data-v="f">Nữ</button></div>
+          <select id="vProvider" style="width:auto"><option value="all">Mọi nguồn</option><option value="gemini">Gemini (dùng key sẵn có)</option><option value="eleven">ElevenLabs</option><option value="azure">Azure</option><option value="fpt">FPT.AI</option></select>
+          <label class="ck" style="margin:0"><input type="checkbox" id="vYoung"> Chỉ giọng trẻ</label>
+        </div>
+        <div class="voices" id="voiceList"></div>
+        <audio id="voiceSample" class="hidden"></audio>
+        <div id="geminiStyleBox" class="three" style="margin-top:4px">
+          <div><label>Kiểu đọc (Gemini)</label><select id="o_stylePreset"></select></div>
+          <div><label>Chất giọng tiếng Việt</label><select id="o_accent"><option value="Northern (Hanoi)">Miền Bắc</option><option value="Southern (Saigon)">Miền Nam</option></select></div>
+          <div><label>Tạo giọng</label><select id="o_ttsMode"><option value="whole">Cả bài 1 lần</option><option value="scene">Từng cảnh</option></select></div>
+        </div>
+
+        <div class="sec">Mẫu giao diện</div>
+        <div class="themes" id="themeList"></div>
+        <div class="three">
+          <div><label>Phông chữ</label><select id="o_font"></select></div>
+          <div><label>Kiểu phụ đề</label><select id="o_sub"></select></div>
+          <div><label>Vị trí phụ đề</label><select id="o_subPos"><option value="low">Dưới ảnh</option><option value="mid">Giữa màn hình</option></select></div>
+        </div>
+        <div class="three">
+          <div><label>Màu nhấn</label><input type="color" id="o_color"></div>
+          <div><label>Màu chữ đang đọc</label><input type="color" id="o_hl"></div>
+          <div><label>Kiểu ảnh</label><select id="o_layout"><option value="box">Ảnh giữa + nền mờ</option><option value="full">Ảnh tràn màn hình</option></select></div>
+        </div>
+
+        <div class="sec">Thương hiệu &amp; hiệu ứng</div>
+        <div class="two">
+          <div>
+            <label class="ck"><input type="checkbox" id="o_intro"> Intro thương hiệu 1,4 giây</label>
+            <label class="ck"><input type="checkbox" id="o_band"> Dải tin ở cảnh mở đầu</label>
+            <label class="ck"><input type="checkbox" id="o_badge"> Logo + tên kênh góc trên suốt video</label>
+            <label class="ck"><input type="checkbox" id="o_wm"> Watermark @kênh</label>
+          </div>
+          <div>
+            <label class="ck"><input type="checkbox" id="o_outro"> Outro kêu gọi theo dõi</label>
+            <label class="ck"><input type="checkbox" id="o_stats"> Thẻ số liệu nổi bật (đếm số)</label>
+            <label class="ck"><input type="checkbox" id="o_sfx"> Tiếng “vút” khi chuyển cảnh</label>
+            <label class="ck"><input type="checkbox" id="o_progress"> Thanh tiến độ</label>
+          </div>
+        </div>
+        <div class="two">
+          <div><label>Nhạc nền (mp3)</label><div class="row"><input id="o_bgm" type="file" accept="audio/*" class="grow"><button id="btnClearBgm" class="sm ghost">Bỏ</button></div><div class="hint" id="bgmName">Chưa có nhạc nền.</div></div>
+          <div><label>Âm lượng nhạc: <span id="bgmVolV"></span></label><input id="o_bgmVol" type="range" min="0" max="0.5" step="0.01">
+            <label>Chất lượng file</label><select id="o_quality"><option value="high">Cao (nét, file nặng)</option><option value="medium">Vừa (nhẹ, đăng nhanh)</option></select></div>
+        </div>
+        <div class="row" style="margin-top:12px"><button id="btnPlayPreview" class="sm">▶ Xem nhanh chuyển động (không tiếng)</button><span class="hint">Logo, tên kênh, @handle chỉnh ở ⚙ Cài đặt → Thương hiệu.</span></div>
+      </section>
+
+      <!-- 3. Kịch bản -->
       <section class="card hidden" id="step3">
         <h2><span class="n">3</span>Kịch bản &amp; khung hình</h2>
-        <p class="sub">Sửa lời đọc, chữ lớn trên màn hình, hoặc bấm vào ảnh để đổi ảnh từng cảnh.</p>
+        <p class="sub">Sửa lời đọc, chữ lớn, số liệu nổi bật, hoặc bấm vào ảnh để đổi ảnh từng cảnh.</p>
         <div id="notes"></div>
         <div id="scenes"></div>
         <div class="row">
@@ -173,18 +293,25 @@ dialog legend{padding:0 6px;font-weight:700;font-size:13px}
           <button id="btnRescript" class="sm ghost">Viết lại kịch bản</button>
           <span id="wordCount" class="muted" style="font-size:13px"></span>
         </div>
+        <div class="director">
+          <b>Đạo diễn AI</b> <span class="muted" style="font-size:13px">– nói AI sửa kịch bản theo ý bạn</span>
+          <div class="row" style="margin-top:8px">
+            <input id="directorText" class="grow" placeholder="vd: mở đầu gây sốc hơn · rút còn 6 cảnh · thêm 1 câu bài học cho người chạy ads">
+            <button id="btnDirector" class="sm">Sửa</button>
+          </div>
+        </div>
         <div class="row" style="margin-top:14px">
           <button id="btnRender" class="primary">Tạo giọng đọc &amp; dựng video</button>
           <button id="btnRerender" class="hidden">Dựng lại (giữ giọng cũ)</button>
         </div>
       </section>
 
-      <!-- STEP 4 -->
+      <!-- 4. Đăng -->
       <section class="card hidden" id="step4">
         <h2><span class="n">4</span>Đăng bài</h2>
         <p class="sub">Caption gợi ý cho TikTok / Reels / Shorts.</p>
         <div class="copybox" id="postCaption"></div>
-        <div class="row" style="margin-top:8px"><button id="btnCopyCap" class="sm">Copy caption</button></div>
+        <div class="row" style="margin-top:8px"><button id="btnCopyCap" class="sm">Copy caption</button><button id="btnCover" class="sm">Tạo ảnh bìa</button></div>
       </section>
     </main>
 
@@ -198,11 +325,12 @@ dialog legend{padding:0 6px;font-weight:700;font-size:13px}
         <div class="bar"><i id="bar"></i></div>
         <div class="status" id="status">Sẵn sàng.</div>
         <div class="pipeline" id="pipe">
-          <span data-k="read">Đọc bài</span><span data-k="images">Ảnh</span><span data-k="script">Kịch bản</span><span data-k="check">Fact-check</span><span data-k="tts">Giọng đọc</span><span data-k="sync">Khớp phụ đề</span><span data-k="mix">Nhạc nền</span><span data-k="render">Dựng MP4</span>
+          <span data-k="read">Đọc bài</span><span data-k="images">Ảnh</span><span data-k="script">Kịch bản</span><span data-k="check">Fact-check</span><span data-k="tts">Giọng đọc</span><span data-k="sync">Khớp phụ đề</span><span data-k="mix">Nhạc &amp; SFX</span><span data-k="render">Dựng MP4</span>
         </div>
         <div class="row" style="margin-top:12px">
-          <a id="dl" class="btn hidden" download="video.mp4" style="text-decoration:none">⬇ Tải video MP4</a>
-          <a id="dlAudio" class="btn hidden" download="giong-doc.wav" style="text-decoration:none;font-size:13px">Giọng đọc (.wav)</a>
+          <a id="dl" class="btn hidden" download="video.mp4">⬇ Tải video MP4</a>
+          <a id="dlCover" class="btn sm hidden" download="anh-bia.png">Ảnh bìa</a>
+          <a id="dlAudio" class="btn sm hidden" download="giong-doc.wav">Giọng đọc</a>
         </div>
         <div class="log" id="log"></div>
       </div>
@@ -214,126 +342,76 @@ dialog legend{padding:0 6px;font-weight:700;font-size:13px}
   <div class="hd">Cài đặt <button class="sm ghost" id="btnCloseDlg">Đóng</button></div>
   <div class="bd">
     <fieldset>
-      <legend>Gemini (viết kịch bản)</legend>
+      <legend>Gemini (kịch bản + giọng Gemini)</legend>
       <label>Gemini API key</label>
       <input id="s_geminiKey" type="password" placeholder="Dán key vào đây (AIza… hoặc AQ.…)" autocomplete="off">
-      <div class="hint">Lấy tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Chỉ lưu trong trình duyệt này (localStorage), không gửi đi đâu ngoài Google.</div>
-      <label>Model viết kịch bản</label>
-      <input id="s_textModel" list="textModels">
-      <datalist id="textModels">
-        <option value="gemini-3.6-flash"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-flash-latest"><option value="gemini-3.1-pro-preview">
-      </datalist>
-    </fieldset>
-    <fieldset>
-      <legend>Giọng đọc</legend>
-      <div class="row" style="margin-top:8px">
-        <button class="sm" id="btnPresetNamBac" type="button">★ Nam miền Bắc ~30 tuổi, chững chạc</button>
-        <button class="sm" id="btnTestVoice" type="button">▶ Nghe thử giọng</button>
-      </div>
-      <audio id="voiceSample" controls class="hidden" style="width:100%;margin-top:8px"></audio>
-      <label>Nhà cung cấp</label>
-      <select id="s_ttsProvider">
-        <option value="gemini">Gemini TTS (dùng chung key Gemini)</option>
-        <option value="fpt">FPT.AI (giọng Việt thật: Lê Minh – nam Bắc)</option>
-        <option value="eleven">ElevenLabs (phụ đề khớp chính xác từng chữ)</option>
-      </select>
-      <div id="fptBox" class="hidden">
-        <label>FPT.AI API key</label>
-        <input id="s_fptKey" type="password" autocomplete="off" placeholder="Lấy tại console.fpt.ai">
-        <div class="two">
-          <div><label>Giọng</label>
-            <select id="s_fptVoice">
-              <option value="leminh">Lê Minh · nam miền Bắc</option>
-              <option value="giahuy">Gia Huy · nam miền Trung</option>
-              <option value="banmai">Ban Mai · nữ miền Bắc</option>
-              <option value="thuminh">Thu Minh · nữ miền Bắc</option>
-              <option value="lannhi">Lan Nhi · nữ miền Nam</option>
-              <option value="linhsan">Linh San · nữ miền Nam</option>
-              <option value="myan">Mỹ An · nữ miền Trung</option>
-            </select>
-          </div>
-          <div><label>Tốc độ (-3 → +3)</label><input id="s_fptSpeed" type="number" min="-3" max="3" step="1"></div>
-        </div>
-      </div>
-      <div id="geminiTtsBox">
-        <div class="two">
-          <div><label>Model TTS</label>
-            <input id="s_ttsModel" list="ttsModels">
-            <datalist id="ttsModels"><option value="gemini-3.8-flash-tts"><option value="gemini-3.8-flash-lite-tts"><option value="gemini-3.1-flash-tts-preview"><option value="gemini-2.5-flash-preview-tts"></datalist>
-          </div>
-          <div><label>Giọng</label>
-            <select id="s_voice">
-              <option value="Kore">Kore · nữ, chắc giọng</option>
-              <option value="Sulafat">Sulafat · nữ, ấm</option>
-              <option value="Aoede">Aoede · nữ, nhẹ</option>
-              <option value="Leda">Leda · nữ, trẻ</option>
-              <option value="Zephyr">Zephyr · nữ, sáng</option>
-              <option value="Charon">Charon · nam, kiểu bản tin</option>
-              <option value="Sadaltager">Sadaltager · nam, hiểu biết</option>
-              <option value="Alnilam">Alnilam · nam, dứt khoát</option>
-              <option value="Rasalgethi">Rasalgethi · nam, truyền đạt</option>
-              <option value="Schedar">Schedar · nam, đều giọng</option>
-              <option value="Orus">Orus · nam, chắc</option>
-              <option value="Puck">Puck · nam, vui</option>
-              <option value="Fenrir">Fenrir · nam, hào hứng</option>
-              <option value="Iapetus">Iapetus · nam, rõ</option>
-              <option value="Algieba">Algieba · nam, mượt</option>
-            </select>
-          </div>
-        </div>
-        <div class="two">
-          <div><label>Chất giọng</label>
-            <select id="s_accent"><option value="Southern (Saigon)">Miền Nam</option><option value="Northern (Hanoi)">Miền Bắc</option></select>
-          </div>
-          <div><label>Cách tạo giọng</label>
-            <select id="s_ttsMode"><option value="whole">Cả bài 1 lần (ít lượt gọi)</option><option value="scene">Từng cảnh (khớp cảnh chuẩn hơn)</option></select>
-          </div>
-        </div>
-        <label>Lời dặn giọng đọc</label>
-        <input id="s_ttsStyle" placeholder="clear, brisk, energetic news presenter">
-        <div class="hint">Nếu AI lỡ đọc luôn câu dặn, hãy xoá trống ô này.</div>
-      </div>
-      <div id="elevenBox" class="hidden">
-        <label>ElevenLabs API key</label>
-        <input id="s_elevenKey" type="password" autocomplete="off">
-        <div class="two">
-          <div><label>Voice ID</label><input id="s_elevenVoice" placeholder="vd: 21m00Tcm4TlvDq8ikWAM"></div>
-          <div><label>Model</label>
-            <select id="s_elevenModel"><option>eleven_v3</option><option>eleven_multilingual_v2</option><option>eleven_flash_v2_5</option><option>eleven_turbo_v2_5</option></select>
-          </div>
-        </div>
+      <div class="hint">Lấy tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Chỉ lưu trong trình duyệt này.</div>
+      <div class="two">
+        <div><label>Model viết kịch bản</label><input id="s_textModel" list="textModels">
+          <datalist id="textModels"><option value="gemini-3.6-flash"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-flash-latest"><option value="gemini-3.1-pro-preview"></datalist></div>
+        <div><label>Model giọng</label><input id="s_ttsModel" list="ttsModels">
+          <datalist id="ttsModels"><option value="gemini-3.8-flash-tts"><option value="gemini-3.8-flash-lite-tts"><option value="gemini-3.1-flash-tts-preview"><option value="gemini-2.5-flash-preview-tts"></datalist></div>
       </div>
     </fieldset>
     <fieldset>
-      <legend>Thương hiệu &amp; dựng hình</legend>
+      <legend>Thương hiệu</legend>
+      <div class="row">
+        <div class="logoprev" id="logoPrev"></div>
+        <div class="grow">
+          <label style="margin-top:0">Logo (PNG nền trong suốt)</label>
+          <div class="row"><input type="file" id="s_logo" accept="image/png,image/webp,image/jpeg" class="grow"><button class="sm ghost" id="btnClearLogo">Bỏ logo</button></div>
+        </div>
+      </div>
       <div class="two">
         <div><label>Tên kênh</label><input id="s_channel"></div>
-        <div><label>Màu nhấn</label><input id="s_color" type="color" style="height:44px;padding:4px"></div>
+        <div><label>@handle (watermark)</label><input id="s_handle" placeholder="@mintun"></div>
       </div>
-      <label>Câu outro</label>
-      <input id="s_outro">
       <div class="two">
-        <div><label>Màu chữ đang đọc</label><input id="s_hl" type="color" style="height:44px;padding:4px"></div>
-        <div><label>Kiểu ảnh</label>
-          <select id="s_layout"><option value="box">Ảnh giữa + nền mờ</option><option value="full">Ảnh tràn màn hình</option></select>
-        </div>
+        <div><label>Chữ ở intro</label><input id="s_introTag" placeholder="TIN MARKETING"></div>
+        <div><label>Chữ dải tin mở đầu</label><input id="s_bandText" placeholder="TIN NÓNG"></div>
       </div>
-      <label>Nhạc nền (mp3, tuỳ chọn)</label>
-      <div class="row"><input id="s_bgm" type="file" accept="audio/*" class="grow"><button id="btnClearBgm" class="sm ghost">Bỏ nhạc</button></div>
-      <div class="hint" id="bgmName">Chưa có nhạc nền.</div>
-      <label>Âm lượng nhạc nền: <span id="bgmVolV"></span></label>
-      <input id="s_bgmVol" type="range" min="0" max="0.5" step="0.01">
+      <label>Câu outro</label><input id="s_outro">
+      <div class="two">
+        <div><label>Vị trí watermark</label><select id="s_wmPos"><option value="br">Dưới phải</option><option value="bl">Dưới trái</option><option value="tr">Trên phải</option><option value="tl">Trên trái</option></select></div>
+        <div><label>Độ đậm watermark</label><input id="s_wmOpacity" type="range" min="0.2" max="1" step="0.05"></div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Các nguồn giọng khác (tuỳ chọn)</legend>
+      <div class="two">
+        <div><label>ElevenLabs API key</label><input id="s_elevenKey" type="password" autocomplete="off"></div>
+        <div><label>Model ElevenLabs</label><select id="s_elevenModel"><option>eleven_v3</option><option>eleven_multilingual_v2</option><option>eleven_flash_v2_5</option><option>eleven_turbo_v2_5</option></select></div>
+      </div>
+      <div class="hint">Free 10.000 ký tự/tháng tại elevenlabs.io → Profile → API Keys.</div>
+      <div class="two">
+        <div><label>Azure Speech key</label><input id="s_azureKey" type="password" autocomplete="off"></div>
+        <div><label>Vùng Azure</label><input id="s_azureRegion" placeholder="southeastasia"></div>
+      </div>
+      <div class="hint">Tạo resource “Speech” gói Free F0 trên portal.azure.com (0,5 triệu ký tự/tháng).</div>
+      <div class="two">
+        <div><label>FPT.AI API key</label><input id="s_fptKey" type="password" autocomplete="off"></div>
+        <div><label>Tốc độ FPT (-3 → +3)</label><input id="s_fptSpeed" type="number" min="-3" max="3" step="1"></div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Luật phát âm</legend>
+      <textarea id="s_pron" rows="5" placeholder="Mỗi dòng: chữ viết = cách đọc&#10;TP.HCM = Thành phố Hồ Chí Minh&#10;KOL = cây ô eo"></textarea>
+      <div class="hint">Chỉ đổi chữ gửi cho giọng đọc, phụ đề vẫn giữ nguyên chữ gốc.</div>
     </fieldset>
     <fieldset>
       <legend>Đọc bài báo</legend>
       <label>Jina Reader key (tuỳ chọn)</label>
-      <input id="s_jinaKey" type="password" autocomplete="off" placeholder="Không bắt buộc – để trống vẫn chạy">
-      <div class="hint">App dùng r.jina.ai để đọc bài và wsrv.nl để tải ảnh (vượt chặn CORS của web báo). Có key Jina thì ít bị giới hạn lượt hơn.</div>
+      <input id="s_jinaKey" type="password" autocomplete="off" placeholder="Không bắt buộc">
     </fieldset>
     <div class="row" style="margin-top:16px"><button class="primary" id="btnSaveSettings">Lưu cài đặt</button></div>
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=4"></script>
+<dialog id="dlgHist">
+  <div class="hd">Lịch sử video <button class="sm ghost" id="btnCloseHist">Đóng</button></div>
+  <div class="bd hist"><ul id="histList"></ul></div>
+</dialog>
+
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>
