@@ -8,6 +8,10 @@ Web: https://minhtuanng28.github.io/tin-video/
 
 **Nguồn nội dung:** link bài báo · dán chữ · chủ đề (AI viết kiến thức phổ thông) · lời tự viết (AI giữ nguyên chữ, chỉ chia cảnh) · tin nóng hôm nay (VnExpress Kinh doanh/BĐS/Số hoá, CafeF BĐS, Social Media Today, Marketing Dive).
 
+**Bàn duyệt (Học viện):** bài agent viết có nút 🎬 *Làm video* → app tự đọc báo, viết lời, đọc giọng, dựng (`?auto=full`) → video lên Drive, AI viết caption, thẻ video hiện trong Bàn duyệt → bạn sửa caption, Duyệt → agent đăng Reels lên Page đúng giờ. Bài chữ gốc tự chuyển sang Bỏ.
+
+**Phụ đề:** khớp theo âm tiết (tìm đỉnh âm lượng từng tiếng + khoảng lặng sau dấu câu), thanh *Lệch phụ đề* ±0,6 giây để chỉnh tay.
+
 **Kịch bản:** Gemini viết hook → thân → câu kết, chữ lớn từng cảnh, số liệu nổi bật, caption + hashtag; chế độ “Tự kiểm & sửa” fact-check với bài gốc; **Đạo diễn AI** sửa theo câu lệnh; video **tiếng Việt hoặc tiếng Anh (Mỹ)**.
 
 **Ảnh:** ảnh trong bài + ảnh của bạn + tự tìm ảnh miễn phí bản quyền (Openverse, Wikimedia) khi bài ít ảnh.
