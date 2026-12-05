@@ -835,7 +835,7 @@ async function produce(keepVoice) {
     vEl.src = url; vEl.classList.toggle('wide', W > H); vEl.classList.remove('hidden'); $('#stage').classList.add('hidden');
     const dl = $('#dl'); dl.href = url; dl.download = slug(sc.title || state.article.title) + '.mp4'; dl.classList.remove('hidden');
     status(`Xong! Video ${tl.duration.toFixed(1)}s · ${S.aspect} · ${(blob.size / 1e6).toFixed(1)} MB`, 1);
-    log('Hoàn tất video.', 'o'); showCaption(); $('#btnRerender').classList.remove('hidden'); saveProject();
+    log('Hoàn tất video.', 'o'); showCaption(); $('#btnRerender').classList.remove('hidden'); saveProject(true);
   } catch (e) {
     console.error(e); status('Lỗi: ' + e.message, 0); log(e.message, 'e'); alert(e.message);
     ['tts', 'sync', 'mix', 'render'].forEach(k => { if ($(`#pipe [data-k="${k}"]`).classList.contains('run')) pipe(k, ''); });
@@ -1451,11 +1451,12 @@ dlgPr.addEventListener('keydown', e => { if (e.code === 'Space' && e.target.tagN
 $('#btnRecAll').onclick = () => { if (!state.script) return; const first = state.script.scenes.findIndex((_, k) => !state.recs[k]); openPrompter(first < 0 ? 0 : first, true); };
 
 // ---------------------------------------------------------------- history
-async function saveProject() {
+async function saveProject(rendered = false) {
   if (!state.script || !state.article) return;
   const list = (await idbGet('projects')) || [];
   state.projectId = state.projectId || Date.now().toString(36);
-  const item = { id: state.projectId, time: Date.now(), title: state.script.title || state.article.title, article: state.article, images: state.images.filter(i => !i.src.startsWith('blob:')).map(({ src, alt, on, web, credit }) => ({ src, alt, on, web, credit })), script: state.script };
+  const prev = list.find(x => x.id === state.projectId);
+  const item = { id: state.projectId, time: Date.now(), renderedAt: rendered ? Date.now() : prev?.renderedAt, aspect: S.aspect, title: state.script.title || state.article.title, article: state.article, images: state.images.filter(i => !i.src.startsWith('blob:')).map(({ src, alt, on, web, credit }) => ({ src, alt, on, web, credit })), script: state.script };
   const i = list.findIndex(x => x.id === item.id); if (i >= 0) list.splice(i, 1);
   list.unshift(item); await idbSet('projects', list.slice(0, 40));
 }
@@ -1465,28 +1466,40 @@ $('#btnHistory').onclick = async () => {
   list.forEach(p => {
     const li = document.createElement('li'); const t = document.createElement('div'); t.textContent = p.title;
     const sp = document.createElement('span'); sp.className = 'muted'; sp.style.fontSize = '12px'; sp.textContent = new Date(p.time).toLocaleString('vi-VN'); li.append(t, sp);
-    li.onclick = () => {
-      $('#dlgHist').close();
-      // ảnh map lại theo src vì ảnh blob (tải lên) không lưu được
-      const oldSrc = p.script.scenes.map(s => p.images[s.image]?.src);
-      setArticle({ ...p.article, images: p.images }, true);
-      state.script = JSON.parse(JSON.stringify(p.script)); state.projectId = p.id; state.recs = [];
-      state.script.scenes.forEach((s, i) => { s.image = state.images.findIndex(x => x.src === oldSrc[i]); });
-      showScript(); log('Mở lại: ' + p.title, 'o');
-    };
+    li.onclick = () => { $('#dlgHist').close(); openProject(p); };
     ul.appendChild(li);
   });
   $('#dlgHist').showModal();
 };
 $('#btnCloseHist').onclick = () => $('#dlgHist').close();
+function openProject(p) {
+  // ảnh map lại theo src vì ảnh blob (tải lên) không lưu được
+  const oldSrc = p.script.scenes.map(s => p.images[s.image]?.src);
+  setArticle({ ...p.article, images: p.images }, true);
+  state.script = JSON.parse(JSON.stringify(p.script)); state.projectId = p.id; state.recs = [];
+  state.script.scenes.forEach((s, i) => { s.image = state.images.findIndex(x => x.src === oldSrc[i]); });
+  showScript(); log('Mở lại: ' + p.title, 'o');
+}
 
 // ================================================================ init
 (async function init() {
   checkKey(); initStyle();
   const b = await idbGet('bgm'); if (b?.data) { state.bgm = b.data; $('#bgmName').textContent = 'Nhạc nền: ' + b.name; }
   await loadLogo(); refreshPreview(); updateVSrc(); loadLabTakes();
-  const q = new URLSearchParams(location.search).get('url'); if (q) $('#url').value = q;
+  await handleParams();
   log('Sẵn sàng. Dùng Chrome/Edge bản mới trên máy tính để dựng MP4.');
 })();
+
+async function handleParams() {
+  const P = new URLSearchParams(location.search), inFrame = window.top !== window;
+  const back = $('#btnAcademy');
+  if (back) { back.classList.toggle('hidden', inFrame); }
+  const url = P.get('url'), topic = P.get('topic'), project = P.get('project'), auto = P.get('auto') === '1';
+  const tab = k => $(`#srcTabs [data-k="${k}"]`).click();
+  if (project) { const p = ((await idbGet('projects')) || []).find(x => x.id === project); if (p) openProject(p); else log('Không tìm thấy video trong lịch sử.', 'w'); }
+  else if (url) { tab('link'); $('#url').value = url; if (auto) { await readArticle(); if (state.article && S.geminiKey) writeScript(); } }
+  else if (topic) { tab('topic'); $('#topicText').value = topic; if (auto) { setArticle({ kind: 'topic', url: '', title: topic.slice(0, 100), text: topic, images: [] }); if (S.geminiKey) writeScript(); } }
+  if (url || topic || project) history.replaceState(null, '', location.pathname + (P.get('from') ? '?from=' + P.get('from') : ''));
+}
 
 window.__tv = { analyzeTake, trimSil, mergedSamples, concatBuffers, renderLab, addMyVoice, state, S, computeTiming, estimateTiming, renderMp4, drawFrame, mixAudio, ensureImage, renderScenes, setSize, refreshPreview, makeCover, applyPron, alignToRaw };
