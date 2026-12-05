@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tin → Video · Mintun</title>
+<meta name="description" content="Dán link bài báo, AI tự đọc bài, lấy ảnh, viết kịch bản, lồng tiếng và dựng video 9:16.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0b0d; --panel:#141418; --panel2:#1b1b21; --line:#2a2a33; --text:#f2f2f4; --muted:#9a9aa6;
+  --accent:#ff5a1f; --ok:#2ecc71; --warn:#f5b041; --err:#ff5c5c; --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Be Vietnam Pro",system-ui,sans-serif;font-size:15px;line-height:1.5}
+a{color:var(--accent)}
+.wrap{max-width:1180px;margin:0 auto;padding:20px 16px 80px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}
+.brand .dot{width:30px;height:30px;border-radius:9px;background:var(--accent);display:grid;place-items:center;font-size:15px;color:#fff}
+.brand small{font-weight:500;color:var(--muted);font-size:13px;margin-left:4px}
+button,.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 16px;border-radius:10px;cursor:pointer;transition:.15s}
+button:hover{border-color:#444}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{filter:brightness(1.08)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:transparent}
+button.sm{padding:6px 10px;font-size:13px;border-radius:8px}
+input,textarea,select{font:inherit;color:var(--text);background:#0f0f12;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{resize:vertical;min-height:70px}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent)}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:16px}
+.card h2{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:10px}
+.card h2 .n{width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:13px;display:grid;place-items:center}
+.card .sub{color:var(--muted);font-size:13px;margin:0 0 10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row > .grow{flex:1;min-width:220px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;padding:8px 14px}
+.seg button.on{background:var(--accent);color:#fff}
+.hidden{display:none!important}
+.muted{color:var(--muted)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:#101014;cursor:pointer;color:var(--muted)}
+.chip:hover{color:var(--text);border-color:#555}
+.imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px}
+.imgs .im{position:relative;aspect-ratio:16/10;border-radius:10px;overflow:hidden;border:2px solid transparent;cursor:pointer;background:#000}
+.imgs .im img{width:100%;height:100%;object-fit:cover;display:block}
+.imgs .im.off{opacity:.3}
+.imgs .im.on{border-color:var(--accent)}
+.imgs .im .ix{position:absolute;left:5px;top:5px;background:#000a;font-size:11px;padding:1px 6px;border-radius:6px}
+.imgs .add{display:grid;place-items:center;border:2px dashed var(--line);color:var(--muted);font-size:13px;text-align:center}
+.scene{display:grid;grid-template-columns:120px 1fr auto;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--panel2)}
+@media(max-width:600px){.scene{grid-template-columns:90px 1fr}.scene .act{grid-column:1/-1;flex-direction:row!important}}
+.scene .th{aspect-ratio:9/12;border-radius:8px;overflow:hidden;background:#000;cursor:pointer;position:relative}
+.scene .th img{width:100%;height:100%;object-fit:cover}
+.scene .th span{position:absolute;bottom:4px;left:4px;right:4px;font-size:10px;background:#000b;border-radius:5px;padding:2px 4px;text-align:center}
+.scene input{font-weight:700;margin-bottom:6px}
+.scene textarea{min-height:64px}
+.scene .act{display:flex;flex-direction:column;gap:6px}
+.scene .meta{font-size:12px;color:var(--muted);margin-top:4px}
+.notes{font-size:13px;background:#1d1a10;border:1px solid #4a3d12;color:#f3d88a;border-radius:10px;padding:10px 12px;margin:8px 0}
+.notes ul{margin:4px 0 0;padding-left:18px}
+.side{position:sticky;top:14px}
+.preview{display:flex;justify-content:center;background:#000;border-radius:14px;padding:10px;border:1px solid var(--line)}
+canvas#stage{width:270px;height:480px;border-radius:10px;background:#111;display:block}
+video#out{width:270px;border-radius:10px;display:block;background:#000}
+.bar{height:8px;background:#222;border-radius:99px;overflow:hidden;margin-top:10px}
+.bar > i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.status{font-size:13px;color:var(--muted);margin-top:6px;min-height:20px}
+.log{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:#8b8b96;max-height:170px;overflow:auto;white-space:pre-wrap;background:#0d0d10;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:10px}
+.log .e{color:var(--err)} .log .w{color:var(--warn)} .log .o{color:var(--ok)}
+.pipeline{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pipeline span{font-size:11.5px;padding:3px 9px;border-radius:99px;background:#16161b;border:1px solid var(--line);color:var(--muted)}
+.pipeline span.run{border-color:var(--warn);color:var(--warn)}
+.pipeline span.done{border-color:var(--ok);color:var(--ok)}
+.art{background:#0f0f12;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13px;max-height:160px;overflow:auto;color:#c8c8d0;white-space:pre-wrap}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;max-width:620px;width:94vw;padding:0}
+dialog::backdrop{background:#000a}
+dialog .hd{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700}
+dialog .bd{padding:4px 18px 18px;max-height:72vh;overflow:auto}
+dialog fieldset{border:1px solid var(--line);border-radius:12px;padding:6px 14px 14px;margin:14px 0 0}
+dialog legend{padding:0 6px;font-weight:700;font-size:13px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.two{grid-template-columns:1fr}}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.copybox{font-size:13px;white-space:pre-wrap;background:#0f0f12;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
+.warnbox{font-size:13px;background:#2a1515;border:1px solid #5a2323;color:#ffb3b3;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><div class="dot">▶</div>Tin → Video <small>bản cá nhân của Mintun</small></div>
+    <button id="btnSettings" class="ghost">⚙ Cài đặt</button>
+  </header>
+
+  <div id="needKey" class="warnbox hidden">Chưa có Gemini API key. Bấm <b>⚙ Cài đặt</b> để dán key (lấy miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>). Key chỉ lưu trong trình duyệt của bạn.</div>
+
+  <div class="grid">
+    <main>
+      <!-- STEP 1 -->
+      <section class="card">
+        <h2><span class="n">1</span>Nguồn tin</h2>
+        <p class="sub">Dán link bài báo. App tự đọc bài và lấy ảnh trong bài.</p>
+        <div class="row">
+          <input id="url" class="grow" type="url" placeholder="https://vnexpress.net/...">
+          <button id="btnRead" class="primary">Đọc bài</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="btnPasteMode" class="sm ghost">Hoặc dán chữ bài báo</button>
+        </div>
+        <div id="pasteBox" class="hidden">
+          <label>Tiêu đề</label>
+          <input id="pasteTitle" placeholder="Tiêu đề bài">
+          <label>Nội dung bài</label>
+          <textarea id="pasteText" rows="6" placeholder="Dán toàn bộ nội dung bài vào đây"></textarea>
+          <div class="row" style="margin-top:8px"><button id="btnUsePaste" class="sm">Dùng nội dung này</button></div>
+        </div>
+      </section>
+
+      <!-- STEP 2 -->
+      <section class="card hidden" id="step2">
+        <h2><span class="n">2</span>Bài báo &amp; ảnh</h2>
+        <p class="sub" id="artTitle"></p>
+        <div class="art" id="artText"></div>
+        <label>Ảnh dùng cho video <span class="muted">(bấm để bật/tắt, có thể thêm ảnh của bạn)</span></label>
+        <div class="imgs" id="imgs"></div>
+        <input type="file" id="fileImgs" accept="image/*" multiple class="hidden">
+
+        <div class="two" style="margin-top:6px">
+          <div>
+            <label>Độ dài video</label>
+            <div class="seg" id="segLen">
+              <button data-v="30">30s</button><button data-v="60" class="on">60s</button><button data-v="90">90s</button>
+            </div>
+          </div>
+          <div>
+            <label>Chế độ</label>
+            <div class="seg" id="segMode">
+              <button data-v="fast">Nhanh</button><button data-v="check" class="on">Tự kiểm &amp; sửa</button>
+            </div>
+          </div>
+        </div>
+        <label>Dặn AI kể theo ý bạn <span class="muted">(tuỳ chọn · tự lưu cho lần sau)</span></label>
+        <textarea id="brief" rows="3" placeholder="Ví dụ: kể cho dân văn phòng 25–40 tuổi, giọng gần gũi, nhấn vào tác động tới ví tiền, kết bằng một câu hỏi"></textarea>
+        <div class="chips" id="briefChips">
+          <span class="chip" data-t="Người xem: dân văn phòng 25–40 tuổi.">+ Người xem</span>
+          <span class="chip" data-t="Góc kể: nhấn vào tác động tới người bình thường, chỉ nêu 3 ý chính.">+ Góc kể</span>
+          <span class="chip" data-t="Giọng điệu: gần gũi, nhanh, như người thật kể chuyện.">+ Giọng điệu</span>
+          <span class="chip" data-t="Câu kết: một câu hỏi gợi người xem bình luận.">+ Câu kết</span>
+          <span class="chip" data-t="Góc nhìn nhà đầu tư bất động sản: tin này ảnh hưởng gì tới giá, dòng tiền, người mua nhà.">+ Góc BĐS</span>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button id="btnScript" class="primary">Viết kịch bản</button>
+          <span class="muted" style="font-size:13px">AI chỉ dùng thông tin trong bài, không tự thêm số liệu.</span>
+        </div>
+      </section>
+
+      <!-- STEP 3 -->
+      <section class="card hidden" id="step3">
+        <h2><span class="n">3</span>Kịch bản &amp; khung hình</h2>
+        <p class="sub">Sửa lời đọc, chữ lớn trên màn hình, hoặc bấm vào ảnh để đổi ảnh từng cảnh.</p>
+        <div id="notes"></div>
+        <div id="scenes"></div>
+        <div class="row">
+          <button id="btnAddScene" class="sm">+ Thêm cảnh</button>
+          <button id="btnRescript" class="sm ghost">Viết lại kịch bản</button>
+          <span id="wordCount" class="muted" style="font-size:13px"></span>
+        </div>
+        <div class="row" style="margin-top:14px">
+          <button id="btnRender" class="primary">Tạo giọng đọc &amp; dựng video</button>
+          <button id="btnRerender" class="hidden">Dựng lại (giữ giọng cũ)</button>
+        </div>
+      </section>
+
+      <!-- STEP 4 -->
+      <section class="card hidden" id="step4">
+        <h2><span class="n">4</span>Đăng bài</h2>
+        <p class="sub">Caption gợi ý cho TikTok / Reels / Shorts.</p>
+        <div class="copybox" id="postCaption"></div>
+        <div class="row" style="margin-top:8px"><button id="btnCopyCap" class="sm">Copy caption</button></div>
+      </section>
+    </main>
+
+    <aside class="side">
+      <div class="card">
+        <h2>Xem trước</h2>
+        <div class="preview">
+          <canvas id="stage" width="1080" height="1920"></canvas>
+          <video id="out" class="hidden" controls playsinline></video>
+        </div>
+        <div class="bar"><i id="bar"></i></div>
+        <div class="status" id="status">Sẵn sàng.</div>
+        <div class="pipeline" id="pipe">
+          <span data-k="read">Đọc bài</span><span data-k="images">Ảnh</span><span data-k="script">Kịch bản</span><span data-k="check">Fact-check</span><span data-k="tts">Giọng đọc</span><span data-k="sync">Khớp phụ đề</span><span data-k="mix">Nhạc nền</span><span data-k="render">Dựng MP4</span>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <a id="dl" class="btn hidden" download="video.mp4" style="text-decoration:none">⬇ Tải video MP4</a>
+          <a id="dlAudio" class="btn hidden" download="giong-doc.wav" style="text-decoration:none;font-size:13px">Giọng đọc (.wav)</a>
+        </div>
+        <div class="log" id="log"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <div class="hd">Cài đặt <button class="sm ghost" id="btnCloseDlg">Đóng</button></div>
+  <div class="bd">
+    <fieldset>
+      <legend>Gemini (viết kịch bản)</legend>
+      <label>Gemini API key</label>
+      <input id="s_geminiKey" type="password" placeholder="AIza..." autocomplete="off">
+      <div class="hint">Lấy tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Chỉ lưu trong trình duyệt này (localStorage), không gửi đi đâu ngoài Google.</div>
+      <label>Model viết kịch bản</label>
+      <input id="s_textModel" list="textModels">
+      <datalist id="textModels">
+        <option value="gemini-3.6-flash"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-flash-latest"><option value="gemini-3.1-pro-preview">
+      </datalist>
+    </fieldset>
+    <fieldset>
+      <legend>Giọng đọc</legend>
+      <label>Nhà cung cấp</label>
+      <select id="s_ttsProvider">
+        <option value="gemini">Gemini TTS (dùng chung key Gemini)</option>
+        <option value="eleven">ElevenLabs (phụ đề khớp chính xác từng chữ)</option>
+      </select>
+      <div id="geminiTtsBox">
+        <div class="two">
+          <div><label>Model TTS</label>
+            <input id="s_ttsModel" list="ttsModels">
+            <datalist id="ttsModels"><option value="gemini-3.8-flash-tts"><option value="gemini-3.8-flash-lite-tts"><option value="gemini-3.1-flash-tts-preview"><option value="gemini-2.5-flash-preview-tts"></datalist>
+          </div>
+          <div><label>Giọng</label>
+            <select id="s_voice">
+              <option value="Kore">Kore · nữ, chắc giọng</option>
+              <option value="Sulafat">Sulafat · nữ, ấm</option>
+              <option value="Aoede">Aoede · nữ, nhẹ</option>
+              <option value="Leda">Leda · nữ, trẻ</option>
+              <option value="Zephyr">Zephyr · nữ, sáng</option>
+              <option value="Charon">Charon · nam, kiểu bản tin</option>
+              <option value="Orus">Orus · nam, chắc</option>
+              <option value="Puck">Puck · nam, vui</option>
+              <option value="Fenrir">Fenrir · nam, hào hứng</option>
+              <option value="Iapetus">Iapetus · nam, rõ</option>
+              <option value="Algieba">Algieba · nam, mượt</option>
+            </select>
+          </div>
+        </div>
+        <div class="two">
+          <div><label>Chất giọng</label>
+            <select id="s_accent"><option value="Southern (Saigon)">Miền Nam</option><option value="Northern (Hanoi)">Miền Bắc</option></select>
+          </div>
+          <div><label>Cách tạo giọng</label>
+            <select id="s_ttsMode"><option value="whole">Cả bài 1 lần (ít lượt gọi)</option><option value="scene">Từng cảnh (khớp cảnh chuẩn hơn)</option></select>
+          </div>
+        </div>
+        <label>Lời dặn giọng đọc</label>
+        <input id="s_ttsStyle" placeholder="clear, brisk, energetic news presenter">
+        <div class="hint">Nếu AI lỡ đọc luôn câu dặn, hãy xoá trống ô này.</div>
+      </div>
+      <div id="elevenBox" class="hidden">
+        <label>ElevenLabs API key</label>
+        <input id="s_elevenKey" type="password" autocomplete="off">
+        <div class="two">
+          <div><label>Voice ID</label><input id="s_elevenVoice" placeholder="vd: 21m00Tcm4TlvDq8ikWAM"></div>
+          <div><label>Model</label>
+            <select id="s_elevenModel"><option>eleven_v3</option><option>eleven_multilingual_v2</option><option>eleven_flash_v2_5</option><option>eleven_turbo_v2_5</option></select>
+          </div>
+        </div>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Thương hiệu &amp; dựng hình</legend>
+      <div class="two">
+        <div><label>Tên kênh</label><input id="s_channel"></div>
+        <div><label>Màu nhấn</label><input id="s_color" type="color" style="height:44px;padding:4px"></div>
+      </div>
+      <label>Câu outro</label>
+      <input id="s_outro">
+      <div class="two">
+        <div><label>Màu chữ đang đọc</label><input id="s_hl" type="color" style="height:44px;padding:4px"></div>
+        <div><label>Kiểu ảnh</label>
+          <select id="s_layout"><option value="box">Ảnh giữa + nền mờ</option><option value="full">Ảnh tràn màn hình</option></select>
+        </div>
+      </div>
+      <label>Nhạc nền (mp3, tuỳ chọn)</label>
+      <div class="row"><input id="s_bgm" type="file" accept="audio/*" class="grow"><button id="btnClearBgm" class="sm ghost">Bỏ nhạc</button></div>
+      <div class="hint" id="bgmName">Chưa có nhạc nền.</div>
+      <label>Âm lượng nhạc nền: <span id="bgmVolV"></span></label>
+      <input id="s_bgmVol" type="range" min="0" max="0.5" step="0.01">
+    </fieldset>
+    <fieldset>
+      <legend>Đọc bài báo</legend>
+      <label>Jina Reader key (tuỳ chọn)</label>
+      <input id="s_jinaKey" type="password" autocomplete="off" placeholder="Không bắt buộc – để trống vẫn chạy">
+      <div class="hint">App dùng r.jina.ai để đọc bài và wsrv.nl để tải ảnh (vượt chặn CORS của web báo). Có key Jina thì ít bị giới hạn lượt hơn.</div>
+    </fieldset>
+    <div class="row" style="margin-top:16px"><button class="primary" id="btnSaveSettings">Lưu cài đặt</button></div>
+  </div>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
