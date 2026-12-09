@@ -77,7 +77,7 @@ async function idbGet(k) { try { const db = await idb(); return await new Promis
 
 // ================================================================ settings dialog
 const dlg = $('#dlg');
-const FIELDS = ['pixabayKey', 'pexelsKey', 'geminiKey', 'textModel', 'ttsModel', 'elevenKey', 'elevenModel', 'azureKey', 'azureRegion', 'fptKey', 'fptSpeed', 'jinaKey', 'vbeeAppId', 'vbeeToken', 'channel', 'handle', 'introTag', 'bandText', 'outro', 'cta', 'wmPos', 'wmOpacity', 'pron'];
+const FIELDS = ['fallbackModels', 'pixabayKey', 'pexelsKey', 'geminiKey', 'textModel', 'ttsModel', 'elevenKey', 'elevenModel', 'azureKey', 'azureRegion', 'fptKey', 'fptSpeed', 'jinaKey', 'vbeeAppId', 'vbeeToken', 'channel', 'handle', 'introTag', 'bandText', 'outro', 'cta', 'wmPos', 'wmOpacity', 'pron'];
 const LSget = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const LSset = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
 function fillSettings() { FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k] ?? ''; }); $('#s_bdbUrl').value = LSget('bdb_api_url'); $('#s_bdbKey').value = LSget('bdb_key'); try { renderUsage(); } catch {} }
@@ -530,7 +530,12 @@ function makeBlur(img) {
 }
 
 // ================================================================ Gemini
+const DAY_OUT = safeJSON(localStorage.getItem('tv_dayout')) || {};
+addEventListener('beforeunload', () => { try { localStorage.setItem('tv_dayout', JSON.stringify(DAY_OUT)); } catch {} });
+/** Model chữ dự phòng: dùng model bạn chọn trước, hết lượt thì lần lượt các model Flash khác. */
+const textModels = () => [...new Set([S.textModel, ...(S.fallbackModels || 'gemini-3.7-flash, gemini-3.8-flash, gemini-3.5-flash, gemini-3.5-flash-lite').split(/[\s,]+/).filter(Boolean)])];
 async function gemini(model, body, tries = 3) {
+  if (!body.generationConfig?.responseModalities && model === S.textModel && DAY_OUT[model] === dayKey()) model = textModels().find(m => DAY_OUT[m] !== dayKey()) || model;
   if (!S.geminiKey) { fillSettings(); dlg.showModal(); throw new Error('Cần Gemini API key (⚙ Cài đặt).'); }
   if (S.dayCap > 0 && todayTokens() >= S.dayCap) throw new Error(`Đã chạm giới hạn ${(+S.dayCap).toLocaleString('vi-VN')} token Gemini hôm nay (💰 Kiểm soát chi phí). Tăng giới hạn hoặc để mai làm tiếp.`);
   const isText = !body.generationConfig?.responseModalities;
@@ -548,7 +553,15 @@ async function gemini(model, body, tries = 3) {
     const j = await r.json().catch(() => ({}));
     if (r.ok) { trackUsage(model, j.usageMetadata); return j; }
     const msg = j.error?.message || ('HTTP ' + r.status);
-    if ((r.status === 429 || r.status >= 500) && a < tries) { const sec = parseFloat((msg.match(/retry in ([\d.]+)s/i) || [])[1]) || 8 * a; log(`Gemini bận (${r.status}), thử lại sau ${Math.ceil(sec)}s…`, 'w'); await sleep(Math.min(sec, 60) * 1000 + 500); continue; }
+    const sec = parseFloat((msg.match(/retry in ([\d.]+)s/i) || [])[1]) || 8 * a;
+    // hết lượt trong ngày của model này → chuyển sang model khác (hạn mức tính riêng từng model)
+    if (r.status === 429 && isText && (/per ?day|PerDay/i.test(msg) || sec > 90)) {
+      DAY_OUT[model] = dayKey(); const next = textModels().find(m => m !== model && DAY_OUT[m] !== dayKey());
+      if (next) { log(`${model} hết lượt miễn phí hôm nay → chuyển sang ${next}.`, 'w'); model = next; a = 0; continue; }
+      throw new Error(`Các model Gemini đều hết lượt miễn phí hôm nay (mỗi model ~20 lượt/ngày). Hạn mức mở lại khoảng 15h chiều giờ Việt Nam, hoặc bật thanh toán cho key ở aistudio.google.com.`);
+    }
+    if ((r.status === 429 || r.status >= 500) && a < tries) { log(`Gemini bận (${r.status}), thử lại sau ${Math.ceil(sec)}s…`, 'w'); await sleep(Math.min(sec, 60) * 1000 + 500); continue; }
+    if ((r.status === 404 || r.status === 400 && /model/i.test(msg)) && isText && model !== S.textModel) { DAY_OUT[model] = dayKey(); const next = textModels().find(m => m !== model && DAY_OUT[m] !== dayKey()); if (next) { model = next; a = 0; continue; } }
     if (r.status === 404) throw new Error(`Model “${model}” không tồn tại hoặc key chưa có quyền. Đổi model trong ⚙ Cài đặt.`);
     throw new Error('Gemini: ' + msg);
   }

@@ -431,6 +431,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
       <div class="two">
         <div><label>Model viết kịch bản</label><input id="s_textModel" list="textModels">
           <datalist id="textModels"><option value="gemini-3.6-flash"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-flash-latest"><option value="gemini-3.1-pro-preview"></datalist></div>
+        <div><label>Model dự phòng khi hết lượt <span class="muted">(cách nhau dấu phẩy)</span></label><input id="s_fallbackModels" placeholder="gemini-3.7-flash, gemini-3.8-flash, gemini-3.5-flash, gemini-3.5-flash-lite"></div>
         <div><label>Model giọng</label><input id="s_ttsModel" list="ttsModels">
           <datalist id="ttsModels"><option value="gemini-3.8-flash-tts"><option value="gemini-3.8-flash-lite-tts"><option value="gemini-3.1-flash-tts-preview"><option value="gemini-2.5-flash-preview-tts"></datalist></div>
       </div>
@@ -580,6 +581,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=22"></script>
+<script type="module" src="app.js?v=23"></script>
 </body>
 </html>
