@@ -3,6 +3,7 @@
 import { VOICES, PROVIDERS, voiceKey, findVoice, SAMPLE } from './voices.js?v=5';
 import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=5';
 import { TRACKS, renderTrack } from './music.js?v=9';
+import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox } from './graphics.js?v=1';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -23,6 +24,7 @@ const DEFAULTS = {
   bgmVol: 0.12, quality: 'high', webImages: true, brief: '', len: 60, mode: 'check',
   vbeeAppId: '', vbeeToken: '', myVoices: [], voiceSource: 'ai',
   cta: 'Click follow', bgmTrack: 'news', defaultLogo: true, subOffset: 0,
+  vizAmount: 'auto', vizOn: Object.keys(VIZ_TYPES), trans: 'mix', footer: 'wave', autoDesk: false,
 };
 PROVIDERS.vbee = { name: 'Vbee', note: 'giọng nhân bản trên Vbee, cần App ID + Token + điểm API' };
 const saved = safeJSON(localStorage.getItem('tv_settings')) || {};
@@ -78,7 +80,7 @@ const dlg = $('#dlg');
 const FIELDS = ['geminiKey', 'textModel', 'ttsModel', 'elevenKey', 'elevenModel', 'azureKey', 'azureRegion', 'fptKey', 'fptSpeed', 'jinaKey', 'vbeeAppId', 'vbeeToken', 'channel', 'handle', 'introTag', 'bandText', 'outro', 'cta', 'wmPos', 'wmOpacity', 'pron'];
 const LSget = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const LSset = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
-function fillSettings() { FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k] ?? ''; }); $('#s_bdbUrl').value = LSget('bdb_api_url'); $('#s_bdbKey').value = LSget('bdb_key'); }
+function fillSettings() { FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k] ?? ''; }); $('#s_bdbUrl').value = LSget('bdb_api_url'); $('#s_bdbKey').value = LSget('bdb_key'); try { renderUsage(); } catch {} }
 function readSettings() {
   FIELDS.forEach(k => { const el = $('#s_' + k); if (!el) return; S[k] = (el.type === 'range' || el.type === 'number') ? (parseFloat(el.value) || 0) : (el.tagName === 'TEXTAREA' ? el.value : el.value.trim()); });
   const u = $('#s_bdbUrl').value.trim(), k = $('#s_bdbKey').value.trim();
@@ -144,6 +146,12 @@ function initStyle() {
     state.bgm = await f.arrayBuffer(); await idbSet('bgm', { name: f.name, data: state.bgm }); state.bgmName = f.name; updateBgmUI();
   };
   $('#btnBgmPrev').onclick = previewBgm;
+  $('#o_footer').innerHTML = Object.entries(FOOTERS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  ['trans', 'footer'].forEach(k => bindOpt(k, k, refreshPreview)); bindOpt('autoDesk', 'autoDesk');
+  const tools = $('#vizTools');
+  const drawTools = () => { tools.innerHTML = Object.entries(VIZ_TYPES).map(([k, v]) => `<span class="chip${S.vizOn.includes(k) ? ' on' : ''}" data-k="${k}" title="${v.desc}">${S.vizOn.includes(k) ? '✓ ' : ''}${v.name}</span>`).join(''); tools.classList.toggle('off', S.vizAmount === 'off'); };
+  tools.onclick = e => { const k = e.target.closest('.chip')?.dataset.k; if (!k) return; S.vizOn = S.vizOn.includes(k) ? S.vizOn.filter(x => x !== k) : [...S.vizOn, k]; saveS(); drawTools(); };
+  drawTools(); bindOpt('vizAmount', 'vizAmount', () => { drawTools(); refreshPreview(); });
   renderThemes(); renderVoices();
 }
 function renderThemes() {
@@ -438,12 +446,44 @@ async function gemini(model, body, tries = 3) {
   for (let a = 1; ; a++) {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.geminiKey }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
-    if (r.ok) return j;
+    if (r.ok) { trackUsage(model, j.usageMetadata); return j; }
     const msg = j.error?.message || ('HTTP ' + r.status);
     if ((r.status === 429 || r.status >= 500) && a < tries) { const sec = parseFloat((msg.match(/retry in ([\d.]+)s/i) || [])[1]) || 8 * a; log(`Gemini bận (${r.status}), thử lại sau ${Math.ceil(sec)}s…`, 'w'); await sleep(Math.min(sec, 60) * 1000 + 500); continue; }
     if (r.status === 404) throw new Error(`Model “${model}” không tồn tại hoặc key chưa có quyền. Đổi model trong ⚙ Cài đặt.`);
     throw new Error('Gemini: ' + msg);
   }
+}
+// ---------------------------------------------------------------- đếm token
+// Giá tham khảo USD / 1 triệu token (bảng giá Google, giá giới thiệu tới 31/12/2026 rồi tăng gấp đôi).
+function priceOf(model, day) {
+  const late = day >= '2027-01-01';
+  if (/tts/i.test(model)) return late ? { i: 1, o: 18 } : { i: 0.5, o: 9 };
+  if (/gemini-3\.[678]-flash(?!-lite)/i.test(model)) return late ? { i: 1.5, o: 7.5 } : { i: 0.75, o: 3.75 };
+  return null;
+}
+const dayKey = (d = new Date()) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+function trackUsage(model, um) {
+  if (!um) return;
+  const inp = um.promptTokenCount || 0, out = (um.candidatesTokenCount || 0) + (um.thoughtsTokenCount || 0);
+  state.runUsage = state.runUsage || {}; const ru = state.runUsage[model] = state.runUsage[model] || { i: 0, o: 0 }; ru.i += inp; ru.o += out;
+  try {
+    const all = safeJSON(localStorage.getItem('tv_usage')) || {}, d = dayKey();
+    const m = ((all[d] = all[d] || {})[model] = all[d][model] || { i: 0, o: 0, n: 0 }); m.i += inp; m.o += out; m.n++;
+    Object.keys(all).sort().slice(0, -62).forEach(k => delete all[k]);
+    localStorage.setItem('tv_usage', JSON.stringify(all));
+  } catch {}
+}
+function costOf(byModel, day) { let usd = 0, known = true; for (const [m, u] of Object.entries(byModel)) { const p = priceOf(m, day); if (!p) { known = false; continue; } usd += (u.i * p.i + u.o * p.o) / 1e6; } return { usd, known }; }
+function usageLine(byModel) { const tot = Object.values(byModel).reduce((a, u) => a + u.i + u.o, 0), c = costOf(byModel, dayKey()); return `${tot.toLocaleString('vi-VN')} token${c.usd ? ` ≈ $${c.usd.toFixed(3)}` : ''}`; }
+function renderUsage() {
+  const all = safeJSON(localStorage.getItem('tv_usage')) || {}, days = Object.keys(all).sort(), box = $('#usageBox');
+  if (!days.length) { box.textContent = 'Chưa có dữ liệu. Làm 1 video là có số.'; return; }
+  const sum = keys => { const r = { tok: 0, usd: 0, calls: 0 }; keys.forEach(d => Object.entries(all[d] || {}).forEach(([m, u]) => { r.tok += u.i + u.o; r.calls += u.n; const p = priceOf(m, d); if (p) r.usd += (u.i * p.i + u.o * p.o) / 1e6; })); return r; };
+  const since = n => days.filter(d => d >= dayKey(new Date(Date.now() - (n - 1) * 864e5)));
+  const row = (lb, r) => `<tr><td>${lb}</td><td>${r.tok.toLocaleString('vi-VN')} token · ${r.calls} lượt gọi</td><td><b>$${r.usd.toFixed(2)}</b></td></tr>`;
+  const byM = {}; since(30).forEach(d => Object.entries(all[d]).forEach(([m, u]) => { const x = byM[m] = byM[m] || { i: 0, o: 0 }; x.i += u.i; x.o += u.o; }));
+  box.innerHTML = `<table>${row('Hôm nay', sum(since(1)))}${row('7 ngày', sum(since(7)))}${row('30 ngày', sum(since(30)))}</table>
+    <div class="hint" style="margin-top:6px">30 ngày theo model: ${Object.entries(byM).map(([m, u]) => `${esc(m)} vào ${u.i.toLocaleString('vi-VN')} / ra ${u.o.toLocaleString('vi-VN')}`).join(' · ')}</div>`;
 }
 const textOf = j => (j.candidates?.[0]?.content?.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
 function parseJSONLoose(t) {
@@ -452,7 +492,33 @@ function parseJSONLoose(t) {
   const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1));
   throw new Error('AI trả về không đúng định dạng JSON.');
 }
-const SCENE_SCHEMA = { type: 'OBJECT', properties: { text: { type: 'STRING' }, headline: { type: 'STRING' }, image: { type: 'INTEGER' }, stat: { type: 'STRING' } }, required: ['text', 'headline', 'image'] };
+const VIZ_SCHEMA = { type: 'OBJECT', properties: {
+  type: { type: 'STRING', enum: ['none', ...Object.keys(VIZ_TYPES)] }, title: { type: 'STRING' }, unit: { type: 'STRING' },
+  items: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, value: { type: 'NUMBER' }, display: { type: 'STRING' }, icon: { type: 'STRING', enum: ['', ...ICON_NAMES] } }, required: ['label'] } },
+}, required: ['type'] };
+const SCENE_SCHEMA = { type: 'OBJECT', properties: { text: { type: 'STRING' }, headline: { type: 'STRING' }, image: { type: 'INTEGER' }, stat: { type: 'STRING' }, viz: VIZ_SCHEMA }, required: ['text', 'headline', 'image'] };
+const vizEnabled = () => S.vizAmount === 'off' ? [] : (S.vizOn || []).filter(k => VIZ_TYPES[k]);
+function vizRule() {
+  const on = vizEnabled(); if (!on.length) return '- "viz": luôn {"type":"none"}.';
+  const kind = state.article?.kind, noNum = kind === 'topic';
+  const list = on.filter(k => !(noNum && ['number', 'bars', 'donut', 'line', 'quote'].includes(k)) && !(kind !== 'article' && k === 'quote'));
+  return `- "viz": ĐỒ HOẠ ĐỘNG thay cho ảnh ở cảnh đó. ${S.vizAmount === 'more' ? 'Dùng ở mọi cảnh hợp (tối đa 60% số cảnh)' : 'Dùng ở khoảng 1/3 số cảnh, chỉ khi đồ hoạ giải thích tốt hơn ảnh'}. Cảnh 1 (HOOK) và cảnh cuối không dùng. Không 2 cảnh liền nhau cùng kiểu. Cảnh không dùng: {"type":"none"}.
+  Các kiểu được phép:
+${list.map(k => `  · "${k}": ${VIZ_TYPES[k].desc}`).join('\n')}
+  · "title": tiêu đề đồ hoạ 3–8 chữ. "unit": đơn vị chung nếu có (vd "tỷ đồng", "%").
+  · "items": label ngắn ≤ 7 chữ; "display" là chữ hiện trên màn hình (vd "28 tỷ", "12%", "2023"); "value" là số thuần để vẽ (vd 28, 12). "icon" chọn 1 tên trong danh sách hoặc "".
+  · number: 1–3 items. bars/donut: 2–6 items cùng đơn vị, có value. line: 3–7 mốc theo thời gian (label là mốc), có value. list: 3–6 ý. timeline: 3–6 mốc, display là mốc thời gian, label là sự kiện. flow: 3–5 bước theo thứ tự nhân quả. compare: đúng 2 items (2 phía). quote: 1 item, label là MỘT CÂU CHÉP NGUYÊN VĂN từ bài (≤ 35 chữ) đáng nhấn mạnh.
+  · ${noNum ? 'Không có bài nguồn: KHÔNG dùng con số.' : 'MỌI con số trong đồ hoạ phải có nguyên văn trong bài, không tự tính ra số mới, không làm tròn khác bài.'}
+  · Lời đọc của cảnh có đồ hoạ phải nhắc lần lượt các ý theo đúng thứ tự items để đồ hoạ hiện khớp lời.`;
+}
+/** Rào an toàn: số trong đồ hoạ phải có trong bài, không thì bỏ đồ hoạ. */
+function digitsIn(t) { return (String(t).match(/\d+(?:[.,]\d+)*/g) || []).map(x => x.replace(/[.,]/g, '')); }
+function vizNumbersOk(viz) {
+  const a = state.article; if (!a || a.kind !== 'article') return true;
+  const src = String(a.text + ' ' + a.title).replace(/(\d)[.,](?=\d)/g, '$1');
+  const nums = viz.items.flatMap(it => digitsIn(it.display + ' ' + (viz.type === 'quote' ? '' : '')));
+  return nums.every(n => n.length < 2 || src.includes(n));
+}
 const SCRIPT_SCHEMA = { type: 'OBJECT', properties: {
   title: { type: 'STRING' }, scenes: { type: 'ARRAY', items: SCENE_SCHEMA }, caption: { type: 'STRING' },
   hashtags: { type: 'ARRAY', items: { type: 'STRING' } }, keywords: { type: 'ARRAY', items: { type: 'STRING' } },
@@ -487,6 +553,7 @@ ${langRule()}
 - "image": số thứ tự ảnh hợp nhất trong danh sách ảnh; -1 nếu không có. Rải đều ảnh, hạn chế lặp 2 cảnh liền nhau.
 - "keywords": 4 cụm từ tiếng Anh ngắn để tìm ảnh minh hoạ trên mạng cho video (đồ vật/bối cảnh chung, không tên riêng).
 - "caption": 1–2 câu đăng kèm video. "hashtags": 4–6 hashtag có dấu #.
+${vizRule()}
 ${brief ? `\nLỜI DẶN CỦA NGƯỜI DÙNG (chỉ đổi cách kể${kind === 'article' ? ', không đổi dữ kiện' : ''}):\n${brief}\n` : ''}`;
 }
 function articleBlock() {
@@ -498,9 +565,12 @@ function articleBlock() {
 }
 function normalizeScript(sc) {
   const nImg = state.images.length;
-  sc.scenes = (sc.scenes || []).filter(s => s.text && s.text.trim()).map(s => ({
-    text: s.text.trim(), headline: (s.headline || '').trim(), image: Number.isInteger(s.image) && s.image >= 0 && s.image < nImg ? s.image : -1, stat: (s.stat || '').trim(),
-  }));
+  const on = vizEnabled();
+  sc.scenes = (sc.scenes || []).filter(s => s.text && s.text.trim()).map((s, i) => {
+    let viz = cleanViz(s.viz, on);
+    if (viz && !vizNumbersOk(viz)) { log(`Bỏ đồ hoạ cảnh ${i + 1}: có số không thấy trong bài.`, 'w'); viz = null; }
+    return { text: s.text.trim(), headline: (s.headline || '').trim(), image: Number.isInteger(s.image) && s.image >= 0 && s.image < nImg ? s.image : -1, stat: (s.stat || '').trim(), viz };
+  });
   return sc;
 }
 
@@ -512,7 +582,7 @@ $$('#briefChips .chip').forEach(c => c.onclick = () => { const b = $('#brief'); 
 
 async function writeScript() {
   if (!state.article) return;
-  busy(true); resetPipe(['script', 'check', 'tts', 'sync', 'mix', 'render']);
+  busy(true); resetPipe(['script', 'check', 'tts', 'sync', 'mix', 'render']); state.runUsage = {};
   try {
     pipe('images', 'done'); pipe('script', 'run'); status('Gemini đang viết kịch bản…', 0.25);
     const j = await gemini(S.textModel, {
@@ -527,7 +597,7 @@ async function writeScript() {
       try {
         const cj = await gemini(S.textModel, {
           systemInstruction: { parts: [{ text: `Bạn là biên tập viên kiểm chứng (fact-check) video tin tức.
-So từng câu trong kịch bản với bài gốc. Sửa mọi chỗ: sai số liệu, sai tên, sai ý, suy diễn quá bài, câu khó đọc thành tiếng, viết tắt. Kiểm cả trường "stat" phải đúng với bài.
+So từng câu trong kịch bản với bài gốc. Sửa mọi chỗ: sai số liệu, sai tên, sai ý, suy diễn quá bài, câu khó đọc thành tiếng, viết tắt. Kiểm cả trường "stat" và mọi số, chữ trong "viz" phải đúng với bài (câu trích kiểu quote phải chép nguyên văn); đồ hoạ sai thì sửa cho đúng hoặc đặt type "none".
 Giữ nguyên ngôn ngữ của kịch bản, số cảnh, giọng kể, trường image và keywords. Trả về JSON cùng cấu trúc, thêm "notes": các chỗ đã sửa (rỗng nếu không sửa).` }] },
           contents: [{ role: 'user', parts: [{ text: articleBlock() + '\n\nKỊCH BẢN CẦN KIỂM:\n' + JSON.stringify(sc) }] }],
           generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: SCHEMA_NOTES },
@@ -539,6 +609,7 @@ Giữ nguyên ngôn ngữ của kịch bản, số cảnh, giọng kể, trườ
       pipe('check', 'done');
     }
     state.script = normalizeScript(sc); state.voice = null; state.recs = [];
+    const nv = state.script.scenes.filter(x => x.viz).length; if (nv) log(`Đồ hoạ động: ${nv} cảnh (${[...new Set(state.script.scenes.filter(x => x.viz).map(x => VIZ_TYPES[x.viz.type].name))].join(', ')}).`, 'o');
     await fillWebImages(state.script);
     showScript();
     status('Kịch bản xong. Chỉnh nếu cần rồi bấm “Tạo giọng đọc & dựng video”.', 0.4);
@@ -584,6 +655,7 @@ async function director() {
 ${state.article.kind === 'article' ? '- Vẫn chỉ dùng thông tin trong bài, không bịa.' : ''}
 ${langRule()}
 - Giữ trường image là số hợp lệ trong danh sách ảnh (-1 nếu không ảnh), headline 2–7 chữ, stat ngắn hoặc "".
+${vizRule()}
 Trả JSON đủ cấu trúc, thêm "notes": các thay đổi đã làm.` }] },
       contents: [{ role: 'user', parts: [{ text: articleBlock() + '\n\nKỊCH BẢN HIỆN TẠI:\n' + JSON.stringify(state.script) + '\n\nYÊU CẦU SỬA:\n' + ins }] }],
       generationConfig: { temperature: 0.6, responseMimeType: 'application/json', responseSchema: SCHEMA_NOTES },
@@ -614,6 +686,7 @@ function renderScenes() {
       th.innerHTML = ''; const im = state.images[s.image];
       if (im) { const img = document.createElement('img'); img.src = proxied(im.src, 240); th.appendChild(img); }
       const sp = document.createElement('span'); sp.textContent = (i === 0 ? 'HOOK · ' : `Cảnh ${i + 1} · `) + (im ? 'ảnh #' + (s.image + 1) : 'không ảnh'); th.appendChild(sp);
+      if (s.viz) { const vz = document.createElement('b'); vz.className = 'vz'; vz.textContent = '📊 ' + VIZ_TYPES[s.viz.type].name; th.appendChild(vz); }
     };
     th.onclick = () => {
       const ok = state.images.map((im, k) => (!im.bad ? k : null)).filter(k => k != null); if (!ok.length) return;
@@ -634,19 +707,49 @@ function renderScenes() {
     recSt.textContent = state.recs[i] ? `✓ đã thu ${state.recs[i].duration.toFixed(1)}s` : 'chưa thu';
     const recWrap = document.createElement('span'); recWrap.className = 'recwrap' + (S.voiceSource === 'record' ? '' : ' hidden'); recWrap.style.cssText = 'display:inline-flex;gap:6px;align-items:center';
     recWrap.append(recB, recSt);
-    meta.append(info, st, recWrap); mid.append(hl, ta, meta);
+    meta.append(info, st, recWrap); mid.append(hl, ta, meta, vizEditor(s, setThumb));
     const act = document.createElement('div'); act.className = 'act';
     act.append(btn('↑', () => { if (i > 0) { [sc.scenes[i - 1], sc.scenes[i]] = [sc.scenes[i], sc.scenes[i - 1]]; [state.recs[i - 1], state.recs[i]] = [state.recs[i], state.recs[i - 1]]; state.voice = null; renderScenes(); } }), btn('✕', () => { sc.scenes.splice(i, 1); state.recs.splice(i, 1); state.voice = null; renderScenes(); }));
     row.append(th, mid, act); box.appendChild(row);
   });
   updateCount(); $('#btnRerender').classList.toggle('hidden', !state.voice);
 }
+/** Ô chỉnh đồ hoạ của cảnh: kiểu + tiêu đề + mỗi dòng một ý "nhãn | số hiển thị | biểu tượng". */
+function vizEditor(s, onChange) {
+  const box = document.createElement('div');
+  const top = document.createElement('div'); top.className = 'row'; top.style.cssText = 'gap:6px;margin-top:6px;align-items:center';
+  const sel = document.createElement('select'); sel.style.width = 'auto';
+  sel.innerHTML = '<option value="">📊 Đồ hoạ: không</option>' + Object.entries(VIZ_TYPES).map(([k, v]) => `<option value="${k}">📊 ${v.name}</option>`).join('');
+  sel.value = s.viz?.type || '';
+  const edit = btn('✎ Sửa số liệu', () => det.classList.toggle('hidden')); edit.classList.toggle('hidden', !s.viz);
+  top.append(sel, edit);
+  const det = document.createElement('div'); det.className = 'vized hidden';
+  const title = document.createElement('input'); title.placeholder = 'Tiêu đề đồ hoạ';
+  const unit = document.createElement('input'); unit.placeholder = 'Đơn vị chung (tuỳ chọn)'; unit.style.maxWidth = '200px';
+  const r1 = document.createElement('div'); r1.className = 'row'; r1.append(title, unit);
+  const ta = document.createElement('textarea'); ta.placeholder = 'Mỗi dòng một ý:  nhãn | số hiển thị | biểu tượng\nVí dụ:  Quý 1 | 28 tỷ | banknote';
+  const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'Biểu tượng: ' + ICON_NAMES.join(', ');
+  det.append(r1, ta, hint);
+  const fill = () => { const v = s.viz; title.value = v?.title || ''; unit.value = v?.unit || ''; ta.value = (v?.items || []).map(it => [it.label, it.display || (it.value ?? ''), it.icon].filter((x, k) => k < 2 || x).join(' | ')).join('\n'); };
+  const read = () => {
+    if (!sel.value) { s.viz = null; return; }
+    const items = ta.value.split('\n').map(l => l.split('|').map(x => x.trim())).filter(a => a[0] || a[1]).map(([label = '', display = '', icon = '']) => ({ label, display, value: isFinite(parseNum(display, S.lang)) ? parseNum(display, S.lang) : null, icon }));
+    const v = cleanViz({ type: sel.value, title: title.value, unit: unit.value, items });
+    s.viz = v || { type: sel.value, title: title.value, unit: unit.value, items, draft: true };
+  };
+  sel.onchange = () => {
+    if (sel.value && !s.viz?.items?.length) { s.viz = { type: sel.value, title: s.headline, unit: '', items: [{ label: 'Ý thứ nhất', display: '' }, { label: 'Ý thứ hai', display: '' }, { label: 'Ý thứ ba', display: '' }], draft: true }; fill(); det.classList.remove('hidden'); }
+    read(); edit.classList.toggle('hidden', !sel.value); if (!sel.value) det.classList.add('hidden'); onChange(); refreshPreview();
+  };
+  [title, unit, ta].forEach(el => el.oninput = () => { read(); onChange(); refreshPreview(); });
+  fill(); box.append(top, det); return box;
+}
 function btn(t, fn) { const b = document.createElement('button'); b.className = 'sm ghost'; b.textContent = t; b.onclick = fn; return b; }
 function updateCount() {
   const n = state.script.scenes.reduce((a, s) => a + countWords(s.text), 0);
   $('#wordCount').textContent = `${state.script.scenes.length} cảnh · ${n} chữ · ước tính ${Math.round(n / wps() + (S.outroOn ? OUTRO : 0) + (S.intro ? INTRO : 0))} giây`;
 }
-$('#btnAddScene').onclick = () => { state.script.scenes.push({ text: '', headline: '', image: -1, stat: '' }); state.voice = null; renderScenes(); };
+$('#btnAddScene').onclick = () => { state.script.scenes.push({ text: '', headline: '', image: -1, stat: '', viz: null }); state.voice = null; renderScenes(); };
 
 // ================================================================ TTS
 let AC = null;
@@ -984,8 +1087,9 @@ async function produce(keepVoice) {
     vEl.src = url; vEl.classList.toggle('wide', W > H); vEl.classList.remove('hidden'); $('#stage').classList.add('hidden');
     const dl = $('#dl'); dl.href = url; dl.download = slug(sc.title || state.article.title) + '.mp4'; dl.classList.remove('hidden');
     status(`Xong! Video ${tl.duration.toFixed(1)}s · ${S.aspect} · ${(blob.size / 1e6).toFixed(1)} MB`, 1);
-    log('Hoàn tất video.', 'o'); showCaption(); $('#btnRerender').classList.remove('hidden'); saveProject(true);
+    log('Hoàn tất video.' + (state.runUsage && Object.keys(state.runUsage).length ? ' Gemini dùng ' + usageLine(state.runUsage) + ' cho video này.' : ''), 'o'); showCaption(); $('#btnRerender').classList.remove('hidden'); saveProject(true);
     state.lastVideo = { blob, duration: tl.duration, aspect: S.aspect, sent: false }; deskReady();
+    if (S.autoDesk && !state.autoFull && LSget('bdb_api_url')) loadDeskTuyen().then(() => sendToDesk());
     return blob;
   } catch (e) {
     console.error(e); status('Lỗi: ' + e.message, 0); log(e.message, 'e'); if (!state.autoFull) alert(e.message);
@@ -1025,6 +1129,7 @@ async function mixAudio(voice, tl) {
     tl.scenes.forEach((s, i) => { if (i > 0) times.push(s.start - 0.15); });
     if (S.outroOn) times.push(tl.outroStart - 0.12);
     times.filter(t => t >= 0 && t < duration - 0.5).forEach(t => whoosh(oc, t, 0.2));
+    (state.script?.scenes || []).forEach((sc, si) => { const v = vizOf(sc); if (v && tl.scenes[si]) vizTimes(tl, si, v).forEach((t, k) => { if (k || v.type !== 'quote') tick(oc, t, 0.11, k); }); });
   }
   return await oc.startRendering();
 }
@@ -1036,6 +1141,13 @@ function whoosh(oc, t, vol) {
   f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(4200, t + dur * 0.7);
   const g = oc.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.45); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(f).connect(g).connect(oc.destination); s.start(t); s.stop(t + dur);
+}
+/** Tiếng "tách" nhẹ khi một ý đồ hoạ hiện ra. */
+function tick(oc, t, vol, k = 0) {
+  const o = oc.createOscillator(), g = oc.createGain(), f = 1180 + (k % 3) * 160;
+  o.type = 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.55, t + 0.09);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+  o.connect(g).connect(oc.destination); o.start(t); o.stop(t + 0.14);
 }
 function encodeWav(buf) {
   const ch = buf.getChannelData(0), n = ch.length, rate = buf.sampleRate, ab = new ArrayBuffer(44 + n * 2), dv = new DataView(ab);
@@ -1110,7 +1222,22 @@ function sceneImage(P, si) {
   if (!im?.el) { const ok = P.images.filter(x => x.el && x.on !== false); im = ok.length ? ok[si % ok.length] : null; }
   return im?.el ? im : null;
 }
+const vizOf = sc => (S.vizAmount !== 'off' && sc?.viz && !sc.viz.draft && sc.viz.items?.length) ? sc.viz : null;
+function vizTimes(tl, si, viz) {
+  const key = si + ':' + viz.type + ':' + viz.items.map(i => i.label).join('|');
+  tl._vr = tl._vr || {}; if (tl._vr[key]) return tl._vr[key];
+  return (tl._vr[key] = revealTimes(viz, tl.words.filter(w => w.scene === si), tl.scenes[si]));
+}
+function drawVizScene(P, si, t, tl, alpha, L) {
+  const sc = P.script.scenes[si], viz = vizOf(sc), th = T(), im = sceneImage(P, si);
+  ctx.save(); ctx.globalAlpha = alpha;
+  if (im?.blur) { ctx.drawImage(im.blur, 0, 0, W, H); ctx.fillStyle = th.dark ? 'rgba(0,0,0,0.62)' : `rgba(${hexRgb(th.bg)},0.78)`; ctx.fillRect(0, 0, W, H); }
+  else { const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, th.dark ? th.bg : '#ffffff'); g.addColorStop(1, th.dark ? '#000' : th.bg); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  ctx.restore();
+  drawViz(ctx, { viz, t, sv: tl.scenes[si], times: vizTimes(tl, si, viz), th, color: S.color, ff: FF(), lang: S.lang, site: P.article?.site, artTitle: P.article?.kind === 'article' ? P.article.title : '', dateText: today(), alpha, L, W, H });
+}
 function drawVisual(P, si, t, tl, alpha, L) {
+  if (vizOf(P.script.scenes[si])) return drawVizScene(P, si, t, tl, alpha, L);
   const sv = tl.scenes[si], im = sceneImage(P, si), th = T();
   const p = Math.min(1, Math.max(0, (t - sv.start) / Math.max(0.5, sv.end - sv.start))), kind = si % 4;
   const zoom = kind === 0 ? 1 + 0.12 * p : kind === 1 ? 1.12 - 0.1 * p : 1.1, fx = kind === 2 ? 0.2 + 0.6 * p : kind === 3 ? 0.8 - 0.6 * p : 0.5;
@@ -1140,20 +1267,31 @@ function drawFrame(t, tl, P = proj()) {
   }
   ctx.fillStyle = th.dark ? '#000' : th.bg; ctx.fillRect(0, 0, W, H);
   let si = tl.scenes.findIndex(s => t >= s.start && t < s.end); if (si < 0) si = t < tl.scenes[0].start ? 0 : n - 1;
-  const tin = t - tl.scenes[si].start, X = 0.35;
-  if (si > 0 && tin < X) { drawVisual(P, si - 1, t, tl, 1, L); drawVisual(P, si, t, tl, ease(tin / X), L); } else drawVisual(P, si, t, tl, 1, L);
+  const tin = t - tl.scenes[si].start, X = 0.4;
+  if (si > 0 && tin < X) {
+    const e = ease(tin / X), kind = S.trans === 'fade' ? 'fade' : ['slide', 'zoom', 'wipe', 'fade'][si % 4];
+    drawVisual(P, si - 1, t, tl, 1, L);
+    ctx.save();
+    if (kind === 'slide') { ctx.translate((1 - e) * W * 0.6, 0); drawVisual(P, si, t, tl, Math.min(1, e * 1.6), L); }
+    else if (kind === 'zoom') { const k = 1.12 - 0.12 * e; ctx.translate(W / 2, H / 2); ctx.scale(k, k); ctx.translate(-W / 2, -H / 2); drawVisual(P, si, t, tl, e, L); }
+    else if (kind === 'wipe') { ctx.beginPath(); ctx.arc(W / 2, H * 0.45, Math.hypot(W, H) * 0.6 * e, 0, 7); ctx.clip(); drawVisual(P, si, t, tl, 1, L); }
+    else drawVisual(P, si, t, tl, e, L);
+    ctx.restore();
+  } else drawVisual(P, si, t, tl, 1, L);
   // dải tối/sáng trên & dưới
   const shade = th.dark ? '0,0,0' : hexRgb(th.bg);
-  const g = ctx.createLinearGradient(0, H * 0.55, 0, H); g.addColorStop(0, `rgba(${shade},0)`); g.addColorStop(1, `rgba(${shade},${th.dark ? 0.85 : 0.9})`);
-  ctx.fillStyle = g; ctx.fillRect(0, H * 0.55, W, H * 0.45);
+  const vb = vizOf(P.script.scenes[si]) ? vizBox(L, W, H) : null, gy = vb ? Math.max(H * 0.55, vb.y + vb.h) : H * 0.55;
+  const g = ctx.createLinearGradient(0, gy, 0, H); g.addColorStop(0, `rgba(${shade},0)`); g.addColorStop(1, `rgba(${shade},${th.dark ? 0.85 : 0.9})`);
+  ctx.fillStyle = g; ctx.fillRect(0, gy, W, H - gy);
   const g2 = ctx.createLinearGradient(0, 0, 0, L.headY + 200 * L.s); g2.addColorStop(0, `rgba(${shade},${th.dark ? 0.78 : 0.88})`); g2.addColorStop(1, `rgba(${shade},0)`);
   ctx.fillStyle = g2; ctx.fillRect(0, 0, W, L.headY + 200 * L.s);
   if (S.progress) { ctx.fillStyle = th.dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)'; ctx.fillRect(0, 0, W, 8 * L.s); ctx.fillStyle = S.color; ctx.fillRect(0, 0, W * Math.min(1, t / tl.duration), 8 * L.s); }
   drawTopBar(P, L, th);
   const sc = P.script.scenes[si], beforeOutro = !S.outroOn || t < tl.outroStart;
   if (sc?.headline && beforeOutro) drawHeadline(sc.headline, si === 0, tin, L, th);
-  if (beforeOutro && si === 0 && S.band) drawBand(tin, L);
-  if (beforeOutro && sc?.stat && S.stats) drawStat(sc.stat, tin, L);
+  if (beforeOutro && si === 0 && S.band && !vizOf(sc)) drawBand(tin, L);
+  if (beforeOutro && sc?.stat && S.stats && !vizOf(sc)) drawStat(sc.stat, tin, L);
+  if (S.footer && S.footer !== 'off' && beforeOutro) drawFooter(ctx, S.footer, t, W, H, L.s, S.color, th.dark);
   if (beforeOutro && S.sub !== 'off') drawCaptions(t, tl, L, th);
   if (S.wm) drawWatermark(L);
   if (S.outroOn && t >= tl.outroStart) drawOutro(t - tl.outroStart, L, th);
@@ -1782,4 +1920,4 @@ async function autoFull(kind) {
   finally { state.autoFull = false; }
 }
 
-window.__tv = { legacyTiming, voiceFeatures, sylCount, analyzeTake, trimSil, mergedSamples, concatBuffers, renderLab, addMyVoice, state, S, computeTiming, estimateTiming, renderMp4, drawFrame, mixAudio, ensureImage, renderScenes, setSize, refreshPreview, makeCover, applyPron, alignToRaw };
+window.__tv = { normalizeScript, vizOf, legacyTiming, voiceFeatures, sylCount, analyzeTake, trimSil, mergedSamples, concatBuffers, renderLab, addMyVoice, state, S, computeTiming, estimateTiming, renderMp4, drawFrame, mixAudio, ensureImage, renderScenes, setSize, refreshPreview, makeCover, applyPron, alignToRaw };

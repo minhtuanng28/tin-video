@@ -10,6 +10,12 @@ Web: https://minhtuanng28.github.io/tin-video/
 
 **Bàn duyệt (Học viện):** bài agent viết có nút 🎬 *Làm video* → app tự đọc báo, viết lời, đọc giọng, dựng (`?auto=full`) → video lên Drive, AI viết caption, thẻ video hiện trong Bàn duyệt → bạn sửa caption, Duyệt → agent đăng Reels lên Page đúng giờ. Bài chữ gốc tự chuyển sang Bỏ.
 
+**Đồ hoạ động (kiểu ainius):** AI chọn đồ hoạ cho từng cảnh khi hợp: con số nổi bật (số chạy), biểu đồ cột / tròn / đường, danh sách kèm biểu tượng, dòng thời gian, sơ đồ nhân quả, so sánh hai phía, tô chữ trích nguyên văn trong bài. Từng ý hiện khớp lời đọc, có tiếng "tách". Số liệu phải có trong bài, không thì tự bỏ đồ hoạ. Sửa tay được trên thẻ cảnh. Bật/tắt từng loại ở phần Giọng đọc & phong cách.
+
+**Hiệu ứng:** chuyển cảnh đa dạng (mờ, trượt, phóng, mở tròn), hoạ tiết động ở chân video (sóng, chấm, sọc, cột nhạc).
+
+**Token:** ⚙ Cài đặt hiển thị số token Gemini đã dùng hôm nay / 7 / 30 ngày (đếm thật từ phản hồi), log báo token của từng video.
+
 **Phụ đề:** khớp theo âm tiết (tìm đỉnh âm lượng từng tiếng + khoảng lặng sau dấu câu), thanh *Lệch phụ đề* ±0,6 giây để chỉnh tay.
 
 **Kịch bản:** Gemini viết hook → thân → câu kết, chữ lớn từng cảnh, số liệu nổi bật, caption + hashtag; chế độ “Tự kiểm & sửa” fact-check với bài gốc; **Đạo diễn AI** sửa theo câu lệnh; video **tiếng Việt hoặc tiếng Anh (Mỹ)**.
