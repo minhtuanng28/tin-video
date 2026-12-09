@@ -21,7 +21,7 @@ const DEFAULTS = {
   stylePreset: 'young', accent: 'Northern (Hanoi)', ttsMode: 'whole',
   theme: 'toi-than-hong', font: 'Be Vietnam Pro', sub: 'karaoke', subPos: 'low', color: '#ff5a1f', hl: '#ffd54a', layout: 'box',
   intro: true, band: true, badge: true, wm: true, outroOn: true, stats: true, sfx: true, progress: true,
-  bgmVol: 0.12, quality: 'high', webImages: true, visionMatch: true, brief: '', len: 60, mode: 'check',
+  bgmVol: 0.12, quality: 'high', webImages: true, visionMatch: true, stockClips: true, imgFx: true, autoMusic: true, brief: '', len: 60, mode: 'check',
   vbeeAppId: '', vbeeToken: '', myVoices: [], voiceSource: 'ai',
   cta: 'Click follow', bgmTrack: 'news', defaultLogo: true, subOffset: 0,
   vizAmount: 'auto', vizOn: Object.keys(VIZ_TYPES), trans: 'mix', footer: 'wave', autoDesk: false,
@@ -134,7 +134,7 @@ function initStyle() {
   $('#vYoung').checked = !!S.vYoung; $('#vYoung').onchange = e => { S.vYoung = e.target.checked; saveS(); renderVoices(); };
   ['stylePreset', 'accent', 'ttsMode'].forEach(k => bindOpt(k, k));
   bindOpt('font', 'font', () => ensureFont().then(refreshPreview));
-  ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages', 'visionMatch'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
+  ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages', 'visionMatch', 'stockClips', 'imgFx', 'autoMusic'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
   bindOpt('bgmVol', 'bgmVol', () => $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%');
   const subOffTxt = () => { const v = +S.subOffset || 0; $('#subOffV').textContent = v === 0 ? '0 (tự khớp)' : (v > 0 ? 'chữ trễ ' : 'chữ sớm ') + Math.abs(v).toFixed(2) + 's'; };
   bindOpt('subOffset', 'subOffset', () => { subOffTxt(); refreshPreview(); }); subOffTxt();
@@ -390,22 +390,45 @@ function renderImgs() {
   const box = $('#imgs'); box.innerHTML = '';
   state.images.forEach((im, i) => {
     const d = document.createElement('div'); d.className = 'im ' + (im.on && !im.bad ? 'on' : 'off');
-    const img = document.createElement('img'); img.loading = 'lazy'; img.src = proxied(im.src, 320); img.alt = im.alt; img.title = (im.alt || '') + (im.credit ? ' · ' + im.credit : '');
-    img.onerror = () => { d.classList.add('off'); im.on = false; im.bad = true; };
+    const img = document.createElement('img'); img.loading = 'lazy'; img.src = im.clip ? (im.poster ? (im.poster.startsWith('data:') ? im.poster : proxied(im.poster, 320)) : '') : proxied(im.src, 320); img.alt = im.alt; img.title = (im.alt || '') + (im.credit ? ' · ' + im.credit : '');
+    img.onerror = () => { if (im.clip) return; d.classList.add('off'); im.on = false; im.bad = true; };
     const ix = document.createElement('span'); ix.className = 'ix'; ix.textContent = '#' + (i + 1); d.append(img, ix);
-    if (im.web) { const w = document.createElement('span'); w.className = 'wb'; w.textContent = 'web'; d.appendChild(w); }
+    if (im.web || im.clip) { const w = document.createElement('span'); w.className = 'wb'; w.textContent = im.clip ? '🎬 clip' : 'web'; d.appendChild(w); }
     d.onclick = () => { if (im.bad) return; im.on = !im.on; d.className = 'im ' + (im.on ? 'on' : 'off'); };
     box.appendChild(d);
   });
-  const add = document.createElement('div'); add.className = 'im add'; add.textContent = '+ Ảnh của bạn'; add.onclick = () => $('#fileImgs').click(); box.appendChild(add);
+  const add = document.createElement('div'); add.className = 'im add'; add.textContent = '+ Ảnh / clip của bạn'; add.onclick = () => $('#fileImgs').click(); box.appendChild(add);
 }
-$('#fileImgs').onchange = e => { [...e.target.files].forEach(f => state.images.push({ src: URL.createObjectURL(f), alt: f.name, on: true, own: true })); e.target.value = ''; renderImgs(); preloadImages(); };
+$('#fileImgs').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  for (const f of files) {
+    if (f.type.startsWith('video/')) { const im = { src: URL.createObjectURL(f), blob: f, alt: f.name.replace(/\.\w+$/, ''), on: true, own: true, clip: true }; state.images.push(im); log(`Đang đọc clip ${f.name}…`); await initClip(im); }
+    else state.images.push({ src: URL.createObjectURL(f), alt: f.name, on: true, own: true });
+  }
+  renderImgs(); preloadImages();
+};
 $('#btnWebSearch').onclick = async () => {
   const q = $('#webQuery').value.trim(); if (!q) return;
   const b = $('#btnWebSearch'); b.disabled = true; b.textContent = 'Đang tìm…';
   try { const res = await searchWebImages(q, 6); res.forEach(im => { if (!state.images.some(x => x.src === im.src)) state.images.push(im); }); renderImgs(); preloadImages(); log(`Tìm được ${res.length} ảnh cho “${q}”.`, res.length ? 'o' : 'w'); }
   finally { b.disabled = false; b.textContent = 'Tìm ảnh'; }
 };
+/** Clip kho miễn phí từ Pexels Videos (cần key Pexels). */
+async function searchWebVideos(q, n = 2) {
+  if (!S.pexelsKey) return [];
+  try {
+    const r = await fetchT(`https://api.pexels.com/videos/search?query=${encodeURIComponent(q)}&per_page=${n * 3}&orientation=${S.aspect === '16:9' ? 'landscape' : 'portrait'}&size=medium`, 10000, { headers: { Authorization: S.pexelsKey } });
+    const j = await r.json(), out = [];
+    for (const v of j.videos || []) {
+      if (v.duration < 3 || v.duration > 40) continue;
+      const files = (v.video_files || []).filter(f => /mp4/.test(f.file_type) && f.width && f.height).sort((a, b) => Math.min(a.width, a.height) - Math.min(b.width, b.height));
+      const f = files.find(f => Math.min(f.width, f.height) >= 540) || files.at(-1); if (!f) continue;
+      out.push({ src: f.link, poster: v.image, alt: q, on: true, web: true, clip: true, credit: `${v.user?.name || 'Pexels'} · Pexels` });
+      if (out.length >= n) break;
+    }
+    return out;
+  } catch { return []; }
+}
 async function searchWebImages(q, n = 4) {
   const out = [];
   if (S.pexelsKey) {
@@ -434,8 +457,39 @@ async function searchWebImages(q, n = 4) {
   return out;
 }
 function loadImg(src, ms = 15000) { return new Promise((res, rej) => { const i = new Image(); const t = setTimeout(() => { i.src = ''; rej(new Error('img timeout')); }, ms); i.crossOrigin = 'anonymous'; i.decoding = 'async'; i.onload = () => { clearTimeout(t); res(i); }; i.onerror = () => { clearTimeout(t); rej(new Error('img')); }; i.src = src; }); }
+// ---------------------------------------------------------------- clip động (video tải lên / Pexels Videos)
+// Giải mã bằng Mediabunny ngay trên trình duyệt: mỗi khung hình dựng lấy đúng khung clip tương ứng.
+async function initClip(im) {
+  if (im.sink || im.clipBad) return !!im.sink;
+  try {
+    MB = MB || await import('./lib/mediabunny.min.mjs');
+    if (!im.blob) { const r = await fetchT(im.src, 60000); if (!r.ok) throw new Error('HTTP ' + r.status); im.blob = await r.blob(); }
+    const input = new MB.Input({ formats: MB.ALL_FORMATS, source: new MB.BlobSource(im.blob) });
+    const track = await input.getPrimaryVideoTrack(); if (!track || !(await track.canDecode())) throw new Error('không giải mã được');
+    im.dur = Math.max(0.5, await input.computeDuration());
+    im.sink = new MB.CanvasSink(track, { width: Math.min(1080, track.displayWidth || 1080), poolSize: 2 });
+    let f = null; for (const ts of [Math.min(0.5, im.dur / 2), 0.04, 0]) { try { f = await im.sink.getCanvas(ts); } catch {} if (f) break; }
+    if (!f) { try { for await (const w of im.sink.canvases(0)) { f = w; break; } } catch {} }
+    if (f) { const c = document.createElement('canvas'); c.width = f.canvas.width; c.height = f.canvas.height; c.getContext('2d').drawImage(f.canvas, 0, 0); im.first = c; if (!im.el) { im.el = c; im.blur = makeBlur(c); } if (!im.poster) im.poster = c.toDataURL('image/jpeg', 0.7); }
+    return true;
+  } catch (e) { im.clipBad = true; log(`Clip "${(im.alt || '').slice(0, 40)}" không dùng được (${e.message}), dùng ảnh tĩnh của clip.`, 'w'); return false; }
+}
+/** Trước khi vẽ khung t: lấy khung hình của các clip đang hiện. */
+async function clipFrames(t, tl, P) {
+  const n = tl.scenes.length; let si = tl.scenes.findIndex(s => t >= s.start && t < s.end); if (si < 0) si = t < (tl.scenes[0]?.start || 0) ? 0 : n - 1;
+  for (const k of [si, si - 1]) {
+    if (k < 0) continue; const sc = P.script.scenes[k]; if (!sc || vizOf(sc)) continue;
+    const im = P.images[sc.image]; if (!im?.clip || !im.sink) continue;
+    const local = Math.max(0, t - tl.scenes[k].start) % Math.max(0.5, im.dur - 0.05);
+    try { const f = await im.sink.getCanvas(local); if (f) im.el = f.canvas; } catch {}
+  }
+}
 async function ensureImage(im) {
   if (im.el || im.bad) return im.el;
+  if (im.clip) {
+    if (im.poster) { try { im.el = await loadImg(im.poster.startsWith('data:') ? im.poster : proxied(im.poster)); im.blur = makeBlur(im.el); return im.el; } catch {} }
+    if (await initClip(im)) return im.el; im.bad = true; return null;
+  }
   try { im.el = await loadImg(proxied(im.src)); } catch { try { im.el = await loadImg(im.src); } catch { im.bad = true; return null; } }
   im.blur = makeBlur(im.el); return im.el;
 }
@@ -542,7 +596,8 @@ function vizNumbersOk(viz) {
 const SCRIPT_SCHEMA = { type: 'OBJECT', properties: {
   title: { type: 'STRING' }, scenes: { type: 'ARRAY', items: SCENE_SCHEMA }, caption: { type: 'STRING' },
   hashtags: { type: 'ARRAY', items: { type: 'STRING' } }, keywords: { type: 'ARRAY', items: { type: 'STRING' } },
-}, required: ['title', 'scenes', 'caption', 'hashtags'] };
+  music: { type: 'STRING', enum: Object.keys(TRACKS) },
+}, required: ['title', 'scenes', 'caption', 'hashtags', 'music'] };
 const SCHEMA_NOTES = { ...SCRIPT_SCHEMA, properties: { ...SCRIPT_SCHEMA.properties, notes: { type: 'ARRAY', items: { type: 'STRING' } } } };
 
 function langRule() {
@@ -574,6 +629,7 @@ ${langRule()}
 - "keywords": 4 cụm từ tiếng Anh ngắn để tìm ảnh minh hoạ trên mạng cho video (đồ vật/bối cảnh chung, không tên riêng).
 - "caption": 1–2 câu đăng kèm video. "hashtags": 4–6 hashtag có dấu #.
 ${vizRule()}
+- "music": nhạc nền hợp tông bài, chọn 1: ${Object.entries(TRACKS).map(([k, v]) => `${k} (${v.name})`).join(', ')}.
 ${brief ? `\nLỜI DẶN CỦA NGƯỜI DÙNG (chỉ đổi cách kể${kind === 'article' ? ', không đổi dữ kiện' : ''}):\n${brief}\n` : ''}`;
 }
 function articleBlock() {
@@ -629,6 +685,7 @@ Giữ nguyên ngôn ngữ của kịch bản, số cảnh, giọng kể, trườ
       pipe('check', 'done');
     }
     state.script = normalizeScript(sc); state.voice = null; state.recs = [];
+    if (S.autoMusic && TRACKS[state.script.music] && S.bgmTrack !== 'mine' && S.bgmTrack !== 'none') log(`AI chọn nhạc nền: ${TRACKS[state.script.music].name}.`, 'o');
     const nv = state.script.scenes.filter(x => x.viz).length; if (nv) log(`Đồ hoạ động: ${nv} cảnh (${[...new Set(state.script.scenes.filter(x => x.viz).map(x => VIZ_TYPES[x.viz.type].name))].join(', ')}).`, 'o');
     await fillWebImages(state.script);
     await visionMatch(state.script);
@@ -676,7 +733,7 @@ const VISION_SCHEMA = { type: 'OBJECT', properties: {
 async function visionPass(ids, sceneIdx, sc) {
   const parts = [{ text: `BÀI: ${state.article.title}\n\nCÁC ẢNH ỨNG VIÊN:` }];
   const sent = [];
-  for (const id of ids) { const im = state.images[id], b = thumbB64(im); if (!b) continue; sent.push(id); parts.push({ text: `Ảnh #${id}${im.alt ? ' (chú thích gốc: ' + String(im.alt).slice(0, 120) + ')' : ''}${im.web ? ' [ảnh kho trên mạng]' : ' [ảnh trong bài]'}` }, { inlineData: { mimeType: 'image/jpeg', data: b } }); }
+  for (const id of ids) { const im = state.images[id], b = thumbB64(im); if (!b) continue; sent.push(id); parts.push({ text: `Ảnh #${id}${im.alt ? ' (chú thích gốc: ' + String(im.alt).slice(0, 120) + ')' : ''}${im.clip ? ' [CLIP ĐỘNG, đây là khung đại diện; ưu tiên clip cho cảnh chung, không dùng cho cảnh nói về người/sự kiện cụ thể]' : im.web ? ' [ảnh kho trên mạng]' : ' [ảnh trong bài]'}` }, { inlineData: { mimeType: 'image/jpeg', data: b } }); }
   if (!sent.length) return null;
   parts.push({ text: 'CÁC CẢNH CẦN ẢNH:\n' + sceneIdx.map(i => `Cảnh ${i}: ${sc.scenes[i].headline ? '[' + sc.scenes[i].headline + '] ' : ''}${sc.scenes[i].text}`).join('\n') });
   const j = await gemini(S.textModel, {
@@ -718,7 +775,8 @@ async function visionMatch(sc, force) {
       const fresh = [];
       for (const i of miss.slice(0, 6)) {
         const q = kw[i] || (sc.keywords || [])[0]; if (!q) continue;
-        for (const im of await searchWebImages(q, 3)) { if (state.images.some(x => x.src === im.src)) continue; im.query = q; state.images.push(im); fresh.push(state.images.length - 1); }
+        const found = [...(S.stockClips ? await searchWebVideos(q, 1) : []), ...await searchWebImages(q, 3)];
+        for (const im of found) { if (state.images.some(x => x.src === im.src)) continue; im.query = q; state.images.push(im); fresh.push(state.images.length - 1); }
       }
       await Promise.all(fresh.map(i => ensureImage(state.images[i]).catch(() => null)));
       const ok = fresh.filter(i => state.images[i].el);
@@ -1266,13 +1324,19 @@ function showCaption() {
   $('#postCaption').textContent = txt; $('#step4').classList.remove('hidden');
   $('#btnCopyCap').onclick = () => navigator.clipboard.writeText(txt).then(() => log('Đã copy caption.', 'o'));
 }
+/** Nhạc dùng cho video: AI chọn theo tông bài (nếu bật), trừ khi bạn dùng nhạc riêng hoặc tắt nhạc. */
+function musicTrack() {
+  if (S.bgmTrack === 'mine' || S.bgmTrack === 'none' || !S.autoMusic) return S.bgmTrack;
+  return TRACKS[state.script?.music] ? state.script.music : S.bgmTrack;
+}
 async function mixAudio(voice, tl) {
   const rate = 48000, duration = tl.duration, oc = new OfflineAudioContext(2, Math.ceil(duration * rate), rate);
   const v = oc.createBufferSource(); v.buffer = voice; v.connect(oc.destination); v.start(tl.voiceStart);
   let mb = null;
   try {
-    if (S.bgmTrack === 'mine' && state.bgm) mb = await oc.decodeAudioData(state.bgm.slice(0));
-    else if (TRACKS[S.bgmTrack]) mb = await renderTrack(S.bgmTrack, duration);
+    const track = musicTrack();
+    if (track === 'mine' && state.bgm) mb = await oc.decodeAudioData(state.bgm.slice(0));
+    else if (TRACKS[track]) mb = await renderTrack(track, duration);
   } catch { log('Không đọc được nhạc nền, bỏ qua.', 'w'); }
   if (mb && S.bgmVol > 0) {
     try {
@@ -1338,7 +1402,11 @@ async function renderMp4(tl, audio, onProgress) {
   const as = new MB.AudioBufferSource({ codec: acodec, quality: q }); output.addAudioTrack(as);
   await output.start(); await as.add(audio);
   const frames = Math.ceil(tl.duration * FPS), P = proj();
-  for (let f = 0; f < frames; f++) { drawFrame(f / FPS, tl, P); await vs.add(f / FPS, 1 / FPS); if (f % 10 === 0) { onProgress(f / frames); await sleep(0); } }
+  const usedClips = P.script.scenes.map(s => !vizOf(s) && P.images[s.image]).filter(im => im?.clip);
+  if (usedClips.length) { log(`Chuẩn bị ${usedClips.length} clip động…`); for (const im of usedClips) await initClip(im); }
+  const hasClip = usedClips.some(im => im.sink);
+  for (let f = 0; f < frames; f++) { if (hasClip) await clipFrames(f / FPS, tl, P); drawFrame(f / FPS, tl, P); await vs.add(f / FPS, 1 / FPS); if (f % 10 === 0) { onProgress(f / frames); await sleep(0); } }
+  usedClips.forEach(im => { if (im.first) im.el = im.first; });
   await output.finalize();
   return new Blob([output.target.buffer], { type: 'video/mp4' });
 }
@@ -1402,7 +1470,8 @@ function drawVisual(P, si, t, tl, alpha, L) {
   if (vizOf(P.script.scenes[si])) return drawVizScene(P, si, t, tl, alpha, L);
   const sv = tl.scenes[si], im = sceneImage(P, si), th = T();
   const p = Math.min(1, Math.max(0, (t - sv.start) / Math.max(0.5, sv.end - sv.start))), kind = si % 4;
-  const zoom = kind === 0 ? 1 + 0.12 * p : kind === 1 ? 1.12 - 0.1 * p : 1.1, fx = kind === 2 ? 0.2 + 0.6 * p : kind === 3 ? 0.8 - 0.6 * p : 0.5;
+  let zoom = kind === 0 ? 1 + 0.12 * p : kind === 1 ? 1.12 - 0.1 * p : 1.1, fx = kind === 2 ? 0.2 + 0.6 * p : kind === 3 ? 0.8 - 0.6 * p : 0.5;
+  if (im?.clip) { zoom = 1.02 + 0.03 * p; fx = 0.5; }
   ctx.save(); ctx.globalAlpha = alpha;
   if (!im) {
     const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, S.color); g.addColorStop(1, th.bg); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
@@ -1415,9 +1484,23 @@ function drawVisual(P, si, t, tl, alpha, L) {
     ctx.fillStyle = th.dark ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.55)'; ctx.fillRect(0, 0, W, H);
     const bh = L.imgBot - L.imgTop;
     ctx.save(); rr(ctx, L.bx, L.imgTop, L.bw, bh, 28 * L.s); ctx.clip(); coverDraw(ctx, im.el, L.bx, L.imgTop, L.bw, bh, zoom, fx, 0.5); ctx.restore();
+    if (S.imgFx) { ctx.save(); rr(ctx, L.bx, L.imgTop, L.bw, bh, 28 * L.s); ctx.clip(); imgFx(t - sv.start, L.bx, L.imgTop, L.bw, bh, si); ctx.restore(); }
     ctx.lineWidth = 4 * L.s; ctx.strokeStyle = th.dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)'; rr(ctx, L.bx, L.imgTop, L.bw, bh, 28 * L.s); ctx.stroke();
   }
+  if (im && L.full && S.imgFx) imgFx(t - sv.start, 0, 0, W, H, si);
   ctx.restore();
+}
+/** Hiệu ứng ảnh: viền tối nhẹ + vệt sáng lướt qua đầu cảnh + ánh màu nhấn. */
+function imgFx(tin, x, y, w, h, si) {
+  const v = ctx.createRadialGradient(x + w / 2, y + h / 2, Math.min(w, h) * 0.35, x + w / 2, y + h / 2, Math.hypot(w, h) * 0.62);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.38)'); ctx.fillStyle = v; ctx.fillRect(x, y, w, h);
+  const k = (tin - 0.15) / 0.9;
+  if (k > 0 && k < 1) {
+    const cx = x - w * 0.6 + (w * 2.2) * k, g = ctx.createLinearGradient(cx - w * 0.25, y, cx + w * 0.25, y + h * 0.3);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.22)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = g; ctx.fillRect(x, y, w, h); ctx.restore();
+  }
+  if (si % 3 === 1) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha *= 0.35; ctx.fillStyle = S.color; ctx.fillRect(x, y, w, h); ctx.restore(); }
 }
 function drawFrame(t, tl, P = proj()) {
   if (!P.script?.scenes?.length || !tl.scenes.length) return;
@@ -2040,9 +2123,68 @@ function openProject(p) {
   showScript(); log('Mở lại: ' + p.title, 'o');
 }
 
+// ================================================================ bộ cấu hình có tên
+const SECRET = ['geminiKey', 'elevenKey', 'azureKey', 'azureRegion', 'fptKey', 'jinaKey', 'vbeeAppId', 'vbeeToken', 'pexelsKey'];
+const presets = () => safeJSON(localStorage.getItem('tv_presets')) || {};
+function renderPresets() {
+  const p = presets(), sel = $('#presetSel'), cur = LSget('tv_preset_cur');
+  sel.innerHTML = '<option value="">Bộ cấu hình: đang dùng (chưa lưu tên)</option>' + Object.keys(p).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  if (p[cur]) sel.value = cur;
+}
+$('#presetSel').onchange = () => {
+  const n = $('#presetSel').value, p = presets()[n]; if (!p) return;
+  Object.assign(S, p); saveS(); LSset('tv_preset_cur', n);
+  const u = new URL(location.href); if (state.projectId) u.searchParams.set('project', state.projectId); location.href = u.toString();
+};
+$('#btnPresetSave').onclick = () => {
+  const n = (prompt('Tên bộ cấu hình (vd: Tin MKT, Tin BĐS):', $('#presetSel').value || '') || '').trim(); if (!n) return;
+  const all = presets(), snap = {}; Object.keys(S).forEach(k => { if (!SECRET.includes(k) && k !== 'myVoices') snap[k] = S[k]; });
+  all[n] = snap; localStorage.setItem('tv_presets', JSON.stringify(all)); LSset('tv_preset_cur', n); renderPresets(); log(`Đã lưu bộ cấu hình “${n}”.`, 'o');
+};
+$('#btnPresetDel').onclick = () => { const n = $('#presetSel').value; if (!n || !confirm(`Xoá bộ “${n}”?`)) return; const all = presets(); delete all[n]; localStorage.setItem('tv_presets', JSON.stringify(all)); LSset('tv_preset_cur', ''); renderPresets(); };
+
+// ================================================================ sao lưu & khôi phục
+const b2d = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+async function d2b(d) { return await (await fetch(d)).blob(); }
+async function packVal(v) {
+  if (v instanceof Blob) return { __blob: await b2d(v) };
+  if (v instanceof ArrayBuffer) return { __ab: await b2d(new Blob([v])) };
+  if (Array.isArray(v)) return Promise.all(v.map(packVal));
+  if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = await packVal(x); return o; }
+  return v;
+}
+async function unpackVal(v) {
+  if (v && v.__blob) return await d2b(v.__blob);
+  if (v && v.__ab) return await (await d2b(v.__ab)).arrayBuffer();
+  if (Array.isArray(v)) return Promise.all(v.map(unpackVal));
+  if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) o[k] = await unpackVal(x); return o; }
+  return v;
+}
+$('#btnBackup').onclick = async () => {
+  const st = { ...S }; if (!$('#bkKeys').checked) SECRET.forEach(k => delete st[k]);
+  const data = { app: 'tin-video', ver: 1, at: new Date().toISOString(), settings: st, presets: presets(), usage: safeJSON(localStorage.getItem('tv_usage')) || {}, idb: {} };
+  for (const k of ['projects', 'logo', 'labTakes', 'bgm']) { const v = await idbGet(k); if (v != null) data.idb[k] = await packVal(v); }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+  a.download = `tin-video-sao-luu-${dayKey()}.json`; document.body.appendChild(a); a.click(); a.remove();
+  log('Đã sao lưu ra file' + ($('#bkKeys').checked ? ' (có key, giữ kín).' : ' (không kèm key).'), 'o');
+};
+$('#btnRestore').onclick = () => $('#fileRestore').click();
+$('#fileRestore').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (d.app !== 'tin-video') throw new Error('Không phải file sao lưu của Tin → Video');
+    if (!confirm('Khôi phục sẽ ghi đè cài đặt và lịch sử hiện tại trên trình duyệt này. Tiếp tục?')) return;
+    const keep = {}; SECRET.forEach(k => { if (S[k]) keep[k] = S[k]; });
+    localStorage.setItem('tv_settings', JSON.stringify({ ...keep, ...d.settings }));
+    localStorage.setItem('tv_presets', JSON.stringify(d.presets || {})); if (d.usage) localStorage.setItem('tv_usage', JSON.stringify(d.usage));
+    for (const [k, v] of Object.entries(d.idb || {})) await idbSet(k, await unpackVal(v));
+    alert('Đã khôi phục. Trang sẽ tải lại.'); location.reload();
+  } catch (err) { alert('Khôi phục lỗi: ' + err.message); }
+};
+
 // ================================================================ init
 (async function init() {
-  checkKey(); initStyle();
+  checkKey(); initStyle(); renderPresets();
   const b = await idbGet('bgm'); if (b?.data) { state.bgm = b.data; state.bgmName = b.name; if (!saved.bgmTrack) { S.bgmTrack = 'mine'; saveS(); } } updateBgmUI();
   await loadLogo(); refreshPreview(); updateVSrc(); loadLabTakes();
   await handleParams();

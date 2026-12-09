@@ -221,12 +221,13 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         <div class="art" id="artText"></div>
         <label>Ảnh dùng cho video <span class="muted">(bấm để bật/tắt · ảnh có nhãn “web” là ảnh miễn phí bản quyền tìm trên mạng)</span></label>
         <div class="imgs" id="imgs"></div>
-        <input type="file" id="fileImgs" accept="image/*" multiple class="hidden">
+        <input type="file" id="fileImgs" accept="image/*,video/*" multiple class="hidden">
         <div class="row" style="margin-top:8px">
           <input id="webQuery" class="grow" placeholder="Tìm thêm ảnh trên mạng (tiếng Anh cho nhiều kết quả, vd: digital marketing team)">
           <button id="btnWebSearch" class="sm">Tìm ảnh</button>
         </div>
         <label class="ck"><input type="checkbox" id="o_webImages"> Bài ít ảnh thì tự tìm thêm ảnh miễn phí trên mạng (Openverse, Wikimedia)</label>
+        <label class="ck"><input type="checkbox" id="o_stockClips"> Dùng clip động từ Pexels cho cảnh chung <span class="muted">(cần key Pexels miễn phí)</span></label>
         <label class="ck"><input type="checkbox" id="o_visionMatch"> AI nhìn từng ảnh rồi mới ghép vào cảnh, cảnh thiếu ảnh hợp thì tự tìm ảnh theo đúng cảnh đó <span class="muted">(khớp hơn, thêm ~5 nghìn token)</span></label>
         <div class="two" style="margin-top:6px">
           <div>
@@ -257,6 +258,8 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
       <section class="card" id="styleCard">
         <h2><span class="n">★</span>Giọng đọc &amp; phong cách</h2>
         <p class="sub">Áp dụng cho mọi video, tự lưu. Xem trước ở khung bên phải.</p>
+        <div class="row" style="margin-bottom:10px;gap:6px"><select id="presetSel" class="grow"><option value="">Bộ cấu hình: đang dùng (chưa lưu tên)</option></select>
+          <button id="btnPresetSave" class="sm" title="Lưu giọng, giao diện, nhạc, đồ hoạ… hiện tại thành một bộ có tên">💾 Lưu bộ</button><button id="btnPresetDel" class="sm" title="Xoá bộ đang chọn">🗑</button></div>
         <div class="two">
           <div><label>Ngôn ngữ video</label><div class="seg" id="segLang"><button data-v="vi">Tiếng Việt</button><button data-v="en">English (US)</button></div></div>
           <div><label>Khổ video</label><div class="seg" id="segAspect"><button data-v="9:16">9:16</button><button data-v="4:5">4:5</button><button data-v="1:1">1:1</button><button data-v="16:9">16:9</button></div></div>
@@ -312,6 +315,8 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
             <label class="ck"><input type="checkbox" id="o_stats"> Thẻ số liệu nổi bật (đếm số)</label>
             <label class="ck"><input type="checkbox" id="o_sfx"> Tiếng “vút” khi chuyển cảnh, “tách” khi đồ hoạ hiện</label>
             <label class="ck"><input type="checkbox" id="o_progress"> Thanh tiến độ</label>
+            <label class="ck"><input type="checkbox" id="o_imgFx"> Hiệu ứng ảnh (vệt sáng, viền tối, ánh màu)</label>
+            <label class="ck"><input type="checkbox" id="o_autoMusic"> AI chọn nhạc nền theo tông bài</label>
           </div>
         </div>
         <div class="two">
@@ -491,6 +496,12 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
       <input id="s_pexelsKey" type="password" autocomplete="off" placeholder="Lấy ở pexels.com/api → Your API Key">
       <div class="hint">Có key thì ảnh kho lấy từ Pexels (ảnh thật, đẹp, nhiều chủ đề kinh tế, BĐS), không có thì dùng Openverse/Wikimedia.</div>
     </fieldset>
+    <fieldset>
+      <legend>Sao lưu &amp; khôi phục</legend>
+      <div class="hint" style="margin-top:0">Toàn bộ dữ liệu (cài đặt, bộ cấu hình, lịch sử dự án, logo, giọng của tôi) chỉ nằm trong trình duyệt này. Sao lưu ra file để đổi máy hoặc phòng khi xoá dữ liệu trình duyệt.</div>
+      <label class="ck"><input type="checkbox" id="bkKeys"> Kèm các API key (file chứa key: giữ kín, đừng gửi cho ai)</label>
+      <div class="row" style="margin-top:6px"><button id="btnBackup" class="sm">⬇ Sao lưu ra file</button><button id="btnRestore" class="sm">⬆ Khôi phục từ file</button><input type="file" id="fileRestore" accept=".json,application/json" class="hidden"></div>
+    </fieldset>
     <div class="row" style="margin-top:16px"><button class="primary" id="btnSaveSettings">Lưu cài đặt</button></div>
   </div>
 </dialog>
@@ -555,6 +566,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=19"></script>
+<script type="module" src="app.js?v=20"></script>
 </body>
 </html>

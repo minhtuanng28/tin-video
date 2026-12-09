@@ -20,6 +20,23 @@ Web: https://minhtuanng28.github.io/tin-video/
 
 **Chỉ giọng đọc:** tab "🎙 Chỉ giọng đọc" dán kịch bản có sẵn → xuất WAV (tuỳ chọn kèm nhạc nền) + phụ đề SRT + mốc từng đoạn, để ghép bên CapCut. Ở bước kịch bản cũng có nút "🎙 Chỉ xuất giọng đọc".
 
+**Clip động:** tải video của bạn lên (ô "+ Ảnh / clip của bạn") hoặc để app tự lấy clip kho Pexels cho cảnh chung (cần key Pexels miễn phí). Clip được giải mã bằng Mediabunny ngay trên trình duyệt, chạy theo từng khung khi dựng.
+
+**Hiệu ứng ảnh, nhạc theo tông bài:** vệt sáng lướt, viền tối, ánh màu nhấn; AI chọn 1 trong 6 bản nhạc tự tạo hợp với giọng điệu tin.
+
+**Bộ cấu hình có tên:** lưu giọng, giao diện, nhạc, đồ hoạ… thành bộ "Tin MKT", "Tin BĐS" và đổi qua lại 1 chạm.
+
+**Sao lưu & khôi phục:** ⚙ Cài đặt → xuất toàn bộ dữ liệu (cài đặt, bộ cấu hình, lịch sử dự án, logo, giọng của tôi) ra 1 file JSON, có tuỳ chọn kèm hoặc không kèm API key.
+
+## Tự vận hành, không cần Claude
+
+App là trang tĩnh trên GitHub Pages, chạy hoàn toàn trên trình duyệt với key của bạn (Gemini, Pexels, ElevenLabs…). Không phụ thuộc gói Claude: hết gói vẫn dùng bình thường.
+- Trang không nhận bản mới: bấm Ctrl+Shift+R, hoặc bấm "Tải bản mới" khi thanh cam hiện ở cuối trang.
+- Gemini báo 429: hết lượt miễn phí trong phút/ngày → chờ vài phút, hoặc bật thanh toán cho key ở aistudio.google.com.
+- Gemini báo model không tồn tại: ⚙ Cài đặt → đổi tên model (xem danh sách model ở ai.google.dev).
+- Đổi máy / xoá dữ liệu trình duyệt: dùng Sao lưu & khôi phục.
+- Âm thanh khi đăng Facebook: dựng trên Chrome/Edge của Windows hoặc Mac để có AAC.
+
 **Phụ đề:** khớp theo âm tiết (tìm đỉnh âm lượng từng tiếng + khoảng lặng sau dấu câu), thanh *Lệch phụ đề* ±0,6 giây để chỉnh tay.
 
 **Kịch bản:** Gemini viết hook → thân → câu kết, chữ lớn từng cảnh, số liệu nổi bật, caption + hashtag; chế độ “Tự kiểm & sửa” fact-check với bài gốc; **Đạo diễn AI** sửa theo câu lệnh; video **tiếng Việt hoặc tiếng Anh (Mỹ)**.
