@@ -167,6 +167,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
           <button data-k="paste">Dán chữ bài</button>
           <button data-k="topic">Chủ đề</button>
           <button data-k="own">Tôi tự viết lời</button>
+          <button data-k="vo">🎙 Chỉ giọng đọc</button>
         </div>
         <div data-pane="link">
           <div class="row">
@@ -199,6 +200,18 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
           <textarea id="ownText" rows="7" placeholder="Dán lời đọc. AI giữ nguyên từng chữ, chỉ chia cảnh, đặt chữ lớn và chọn ảnh."></textarea>
           <div class="row" style="margin-top:8px"><button id="btnUseOwn" class="primary sm">Dùng lời này</button></div>
         </div>
+        <div data-pane="vo" class="hidden">
+          <p class="hint" style="margin-top:0">Chỉ tạo voice over từ kịch bản có sẵn, không dựng video. Đọc nguyên văn từng chữ, dùng giọng đang chọn ở phần ★ Giọng đọc &amp; phong cách. Xuất file WAV và phụ đề SRT để ghép bên CapCut.</p>
+          <label>Tên file</label><input id="voTitle" placeholder="vd: kich-ban-monrei-tap-1">
+          <label>Kịch bản <span class="muted">(mỗi đoạn cách nhau 1 dòng trống = một khúc nghỉ)</span></label>
+          <textarea id="voText" rows="8" placeholder="Dán kịch bản cần đọc…"></textarea>
+          <div class="row" style="margin-top:8px;align-items:center"><button id="btnVoiceOnly" class="primary sm">🎙 Tạo giọng đọc</button>
+            <label class="ck" style="margin:0"><input type="checkbox" id="voMusic"> Kèm nhạc nền đang chọn</label><span class="hint" id="voInfo"></span></div>
+          <div id="voOut" class="hidden" style="margin-top:10px">
+            <audio id="voAudio" controls style="width:100%"></audio>
+            <div class="row" style="margin-top:6px"><a id="voWav" class="btn sm" download>⬇ Giọng đọc .wav</a><a id="voSrt" class="btn sm" download>⬇ Phụ đề .srt</a><a id="voTxt" class="btn sm" download>⬇ Mốc từng câu .txt</a></div>
+          </div>
+        </div>
       </section>
 
       <!-- 2. Bài & ảnh -->
@@ -214,6 +227,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
           <button id="btnWebSearch" class="sm">Tìm ảnh</button>
         </div>
         <label class="ck"><input type="checkbox" id="o_webImages"> Bài ít ảnh thì tự tìm thêm ảnh miễn phí trên mạng (Openverse, Wikimedia)</label>
+        <label class="ck"><input type="checkbox" id="o_visionMatch"> AI nhìn từng ảnh rồi mới ghép vào cảnh, cảnh thiếu ảnh hợp thì tự tìm ảnh theo đúng cảnh đó <span class="muted">(khớp hơn, thêm ~5 nghìn token)</span></label>
         <div class="two" style="margin-top:6px">
           <div>
             <label>Độ dài video</label>
@@ -343,6 +357,8 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         <div class="row" style="margin-top:14px">
           <button id="btnRender" class="primary">Tạo giọng đọc &amp; dựng video</button>
           <button id="btnRerender" class="hidden">Dựng lại (giữ giọng cũ)</button>
+          <button id="btnRematch" title="AI xem lại từng ảnh và ghép lại cho khớp lời từng cảnh">🖼 AI ghép lại ảnh</button>
+          <button id="btnVoiceExport" title="Chỉ tạo giọng đọc cho kịch bản này, tải WAV + SRT, không dựng video">🎙 Chỉ xuất giọng đọc</button>
         </div>
       </section>
 
@@ -533,6 +549,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=15"></script>
+<script type="module" src="app.js?v=16"></script>
 </body>
 </html>

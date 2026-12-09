@@ -21,7 +21,7 @@ const DEFAULTS = {
   stylePreset: 'young', accent: 'Northern (Hanoi)', ttsMode: 'whole',
   theme: 'toi-than-hong', font: 'Be Vietnam Pro', sub: 'karaoke', subPos: 'low', color: '#ff5a1f', hl: '#ffd54a', layout: 'box',
   intro: true, band: true, badge: true, wm: true, outroOn: true, stats: true, sfx: true, progress: true,
-  bgmVol: 0.12, quality: 'high', webImages: true, brief: '', len: 60, mode: 'check',
+  bgmVol: 0.12, quality: 'high', webImages: true, visionMatch: true, brief: '', len: 60, mode: 'check',
   vbeeAppId: '', vbeeToken: '', myVoices: [], voiceSource: 'ai',
   cta: 'Click follow', bgmTrack: 'news', defaultLogo: true, subOffset: 0,
   vizAmount: 'auto', vizOn: Object.keys(VIZ_TYPES), trans: 'mix', footer: 'wave', autoDesk: false,
@@ -134,7 +134,7 @@ function initStyle() {
   $('#vYoung').checked = !!S.vYoung; $('#vYoung').onchange = e => { S.vYoung = e.target.checked; saveS(); renderVoices(); };
   ['stylePreset', 'accent', 'ttsMode'].forEach(k => bindOpt(k, k));
   bindOpt('font', 'font', () => ensureFont().then(refreshPreview));
-  ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
+  ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages', 'visionMatch'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
   bindOpt('bgmVol', 'bgmVol', () => $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%');
   const subOffTxt = () => { const v = +S.subOffset || 0; $('#subOffV').textContent = v === 0 ? '0 (tự khớp)' : (v > 0 ? 'chữ trễ ' : 'chữ sớm ') + Math.abs(v).toFixed(2) + 's'; };
   bindOpt('subOffset', 'subOffset', () => { subOffTxt(); refreshPreview(); }); subOffTxt();
@@ -624,6 +624,7 @@ Giữ nguyên ngôn ngữ của kịch bản, số cảnh, giọng kể, trườ
     state.script = normalizeScript(sc); state.voice = null; state.recs = [];
     const nv = state.script.scenes.filter(x => x.viz).length; if (nv) log(`Đồ hoạ động: ${nv} cảnh (${[...new Set(state.script.scenes.filter(x => x.viz).map(x => VIZ_TYPES[x.viz.type].name))].join(', ')}).`, 'o');
     await fillWebImages(state.script);
+    await visionMatch(state.script);
     showScript();
     status('Kịch bản xong. Chỉnh nếu cần rồi bấm “Tạo giọng đọc & dựng video”.', 0.4);
     saveProject(); return true;
@@ -651,6 +652,142 @@ async function fillWebImages(sc) {
   renderImgs(); pipe('images', 'done');
   log(`Thêm ảnh từ mạng: hiện có ${pool.length} ảnh dùng được.`, 'o');
 }
+// ---------------------------------------------------------------- AI nhìn ảnh rồi ghép vào cảnh
+// Cách làm phổ biến trong các repo làm video tự động (MoneyPrinterTurbo, ShortGPT): LLM sinh từ khoá tìm ảnh cho TỪNG cảnh.
+// Thêm một bước: Gemini xem thật từng ảnh (không chỉ đọc chú thích), loại ảnh lạc đề, chấm điểm khớp.
+function thumbB64(im, max = 384) {
+  try {
+    const el = im.el; if (!el) return null; const k = Math.min(1, max / Math.max(el.naturalWidth || el.width, el.naturalHeight || el.height));
+    const c = document.createElement('canvas'); c.width = Math.max(8, Math.round((el.naturalWidth || el.width) * k)); c.height = Math.max(8, Math.round((el.naturalHeight || el.height) * k));
+    c.getContext('2d').drawImage(el, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.72).split(',')[1];
+  } catch { return null; }
+}
+const VISION_SCHEMA = { type: 'OBJECT', properties: {
+  anh: { type: 'ARRAY', items: { type: 'OBJECT', properties: { id: { type: 'INTEGER' }, mo_ta: { type: 'STRING' }, dung: { type: 'BOOLEAN' } }, required: ['id', 'mo_ta', 'dung'] } },
+  canh: { type: 'ARRAY', items: { type: 'OBJECT', properties: { canh: { type: 'INTEGER' }, anh: { type: 'INTEGER' }, diem: { type: 'INTEGER' }, tu_khoa: { type: 'STRING' } }, required: ['canh', 'anh', 'diem', 'tu_khoa'] } },
+}, required: ['anh', 'canh'] };
+async function visionPass(ids, sceneIdx, sc) {
+  const parts = [{ text: `BÀI: ${state.article.title}\n\nCÁC ẢNH ỨNG VIÊN:` }];
+  const sent = [];
+  for (const id of ids) { const im = state.images[id], b = thumbB64(im); if (!b) continue; sent.push(id); parts.push({ text: `Ảnh #${id}${im.alt ? ' (chú thích gốc: ' + String(im.alt).slice(0, 120) + ')' : ''}${im.web ? ' [ảnh kho trên mạng]' : ' [ảnh trong bài]'}` }, { inlineData: { mimeType: 'image/jpeg', data: b } }); }
+  if (!sent.length) return null;
+  parts.push({ text: 'CÁC CẢNH CẦN ẢNH:\n' + sceneIdx.map(i => `Cảnh ${i}: ${sc.scenes[i].headline ? '[' + sc.scenes[i].headline + '] ' : ''}${sc.scenes[i].text}`).join('\n') });
+  const j = await gemini(S.textModel, {
+    systemInstruction: { parts: [{ text: `Bạn là biên tập viên hình ảnh của video tin tức dọc.
+1. "anh": với MỖI ảnh đã gửi, mo_ta ngắn tiếng Việt (ai/cái gì/ở đâu, có chữ gì nổi bật). dung=false nếu là logo, biểu tượng, banner quảng cáo, ảnh trang trí, ảnh chụp giao diện không liên quan, ảnh quá mờ, hoặc KHÔNG liên quan nội dung bài.
+2. "canh": với MỖI cảnh được liệt kê, chọn đúng 1 ảnh thể hiện điều lời đọc của cảnh đó nói (đúng người, đúng sự vật, đúng địa điểm, đúng sự kiện). diem 0–10 là mức khớp. Không có ảnh khớp thì anh = -1, diem = 0.
+   ĐÚNG NGƯỜI: chỉ ghép ảnh có mặt người khi chắc chắn đó là người được nhắc (theo chú thích ảnh trong bài). Không đoán mặt người.
+   Ảnh trong bài đúng chủ đề ưu tiên hơn ảnh kho. Tránh 1 ảnh cho 2 cảnh liền nhau; ảnh tốt được dùng lại ở cảnh cách xa.
+3. "tu_khoa": 2–5 từ TIẾNG ANH mô tả hình cụ thể, chụp được, để tìm ảnh kho cho cảnh đó (vd "container ship port Vietnam", "stock exchange trading screen"), không dùng tên riêng ít người biết, không dùng từ trừu tượng.` }] },
+    contents: [{ role: 'user', parts }],
+    generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: VISION_SCHEMA },
+  });
+  return { r: parseJSONLoose(textOf(j)), sent };
+}
+async function visionMatch(sc, force) {
+  if (!S.visionMatch && !force) return;
+  const need = sc.scenes.map((s, i) => i).filter(i => !vizOf(sc.scenes[i]));
+  if (!need.length) return;
+  pipe('images', 'run'); status('AI đang xem từng ảnh để ghép đúng cảnh…', 0.39);
+  try {
+    await Promise.all(state.images.map(im => ensureImage(im).catch(() => null)));
+    const cand = state.images.map((im, i) => ({ im, i })).filter(x => x.im.on && !x.im.bad && x.im.el).slice(0, 18).map(x => x.i);
+    const score = {}, kw = {};
+    const apply = res => {
+      if (!res) return;
+      const bad = new Set();
+      (res.r.anh || []).forEach(a => { const im = state.images[a.id]; if (!im || !res.sent.includes(a.id)) return; if (a.mo_ta) { im.alt0 = im.alt0 ?? im.alt; im.alt = a.mo_ta; } if (a.dung === false) { im.on = false; bad.add(a.id); } });
+      (res.r.canh || []).forEach(c => {
+        if (!sc.scenes[c.canh]) return; kw[c.canh] = c.tu_khoa;
+        if (c.anh >= 0 && res.sent.includes(c.anh) && !bad.has(c.anh) && (c.diem || 0) >= 5 && (c.diem || 0) > (score[c.canh] ?? -1)) { sc.scenes[c.canh].image = c.anh; score[c.canh] = c.diem; }
+      });
+      if (bad.size) log(`AI loại ${bad.size} ảnh lạc đề (logo, quảng cáo, không liên quan). Bật lại ở bước 2 nếu cần.`, 'w');
+    };
+    if (cand.length) apply(await visionPass(cand, need, sc));
+    // cảnh chưa có ảnh khớp → tìm ảnh theo từ khoá riêng của cảnh đó rồi cho AI xem lần 2
+    let miss = need.filter(i => score[i] == null);
+    if (miss.length && S.webImages) {
+      status(`Tìm ảnh riêng cho ${miss.length} cảnh chưa có ảnh khớp…`, 0.4);
+      const fresh = [];
+      for (const i of miss.slice(0, 6)) {
+        const q = kw[i] || (sc.keywords || [])[0]; if (!q) continue;
+        for (const im of await searchWebImages(q, 3)) { if (state.images.some(x => x.src === im.src)) continue; im.query = q; state.images.push(im); fresh.push(state.images.length - 1); }
+      }
+      await Promise.all(fresh.map(i => ensureImage(state.images[i]).catch(() => null)));
+      const ok = fresh.filter(i => state.images[i].el);
+      if (ok.length) apply(await visionPass(ok, miss, sc));
+      miss = need.filter(i => score[i] == null);
+    }
+    // vẫn thiếu: dùng ảnh hợp lệ khác, tránh trùng cảnh liền kề
+    const pool = state.images.map((im, i) => ({ im, i })).filter(x => x.im.on && !x.im.bad && x.im.el).map(x => x.i);
+    miss.forEach(i => { const prev = sc.scenes[i - 1]?.image, next = sc.scenes[i + 1]?.image; const cur = sc.scenes[i].image; if (cur >= 0 && state.images[cur]?.on && cur !== prev) return; const c = pool.find(p => p !== prev && p !== next) ?? pool[0]; if (c != null) sc.scenes[i].image = c; });
+    const good = need.filter(i => score[i] != null).length;
+    log(`AI ghép ảnh: ${good}/${need.length} cảnh có ảnh khớp nội dung${miss.length ? `, ${miss.length} cảnh dùng ảnh gần đúng (nên thay tay hoặc chọn đồ hoạ)` : ''}.`, good === need.length ? 'o' : 'w');
+    renderImgs();
+  } catch (e) { log('AI ghép ảnh lỗi, giữ cách chọn cũ: ' + e.message, 'w'); }
+  pipe('images', 'done');
+}
+$('#btnRematch')?.addEventListener('click', async () => { if (!state.script || state.busy) return; busy(true); try { await visionMatch(state.script, true); renderScenes(); refreshPreview(); } finally { busy(false); } });
+
+// ---------------------------------------------------------------- chỉ tạo giọng đọc (voice over) từ kịch bản có sẵn
+function srtTime(t) { const ms = Math.max(0, Math.round(t * 1000)); const h = Math.floor(ms / 36e5), m = Math.floor(ms / 6e4) % 60, s2 = Math.floor(ms / 1000) % 60; return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s2).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`; }
+function buildSrt(words, off = 0) {
+  const cues = []; let cur = [];
+  const flush = () => { if (cur.length) cues.push(cur); cur = []; };
+  words.forEach((w, k) => { cur.push(w); const nx = words[k + 1]; if (cur.length >= 8 || /[.!?…:;]$/.test(w.w) || (/,$/.test(w.w) && cur.length >= 4) || !nx || nx.start - w.end > 0.45 || nx.scene !== w.scene) flush(); });
+  return cues.map((c, i) => `${i + 1}\n${srtTime(c[0].start - off)} --> ${srtTime(Math.min(c.at(-1).end + 0.05, cues[i + 1] ? cues[i + 1][0].start - 0.01 : 1e9) - off)}\n${c.map(w => w.w).join(' ')}\n`).join('\n');
+}
+async function voiceOver(scenes, title) {
+  const v = currentVoice();
+  if (!hasKey(v.p)) return alert(`Giọng ${v.name} cần key ${PROVIDERS[v.p].name}. Vào ⚙ Cài đặt, hoặc chọn giọng Gemini.`);
+  const spoken = scenes.map(s => applyPron(s.text));
+  busy(true); state.runUsage = {};
+  try {
+    status(`Đang tạo giọng ${v.name}…`, 0.3); $('#voInfo').textContent = 'Đang tạo giọng…';
+    const { buffer, raw } = await synthScenes(scenes, spoken, v);
+    const tl = computeTiming(scenes, buffer, raw), off = tl.voiceStart || 0;
+    let out = buffer;
+    if ($('#voMusic').checked && S.bgmVol > 0 && S.bgmTrack !== 'none') {
+      const rate = 48000, dur = buffer.duration + 0.8, oc = new OfflineAudioContext(2, Math.ceil(dur * rate), rate);
+      const vs = oc.createBufferSource(); vs.buffer = buffer; vs.connect(oc.destination); vs.start(0.3);
+      let mb = null; try { mb = S.bgmTrack === 'mine' && state.bgm ? await oc.decodeAudioData(state.bgm.slice(0)) : TRACKS[S.bgmTrack] ? await renderTrack(S.bgmTrack, dur) : null; } catch {}
+      if (mb) { const m = oc.createBufferSource(), g = oc.createGain(); m.buffer = mb; m.loop = true; g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(S.bgmVol, 0.4); g.gain.setValueAtTime(S.bgmVol, dur - 1); g.gain.linearRampToValueAtTime(0, dur); m.connect(g).connect(oc.destination); m.start(0); }
+      out = await oc.startRendering();
+    }
+    const shift = out === buffer ? off : off - 0.3;
+    const name = slug(title || scenes[0].text.slice(0, 50));
+    const wav = URL.createObjectURL(encodeWav(out));
+    const srt = URL.createObjectURL(new Blob([buildSrt(tl.words, shift)], { type: 'text/plain;charset=utf-8' }));
+    const marks = tl.scenes.map((sv, i) => `${srtTime(sv.start - shift).slice(3, 8)}  ${scenes[i].text}`).join('\n');
+    const txt = URL.createObjectURL(new Blob([marks], { type: 'text/plain;charset=utf-8' }));
+    return { wav, srt, txt, name, dur: out.duration, v };
+  } finally { busy(false); }
+}
+function splitScript(text) {
+  const paras = text.replace(/\r/g, '').split(/\n\s*\n+/).map(x => x.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+  const out = [];
+  paras.forEach(p => { if (countWords(p) <= 45) return out.push(p); let cur = ''; (p.match(/[^.!?…]+[.!?…]*\s*/g) || [p]).forEach(sen => { if (cur && countWords(cur + sen) > 40) { out.push(cur.trim()); cur = ''; } cur += sen; }); if (cur.trim()) out.push(cur.trim()); });
+  return out.map(t => ({ text: t, headline: '', image: -1, stat: '', viz: null }));
+}
+$('#btnVoiceOnly').onclick = async () => {
+  const text = $('#voText').value.trim(); if (countWords(text) < 3) return alert('Dán kịch bản cần đọc trước nhé.');
+  const scenes = splitScript(text);
+  try {
+    const r = await voiceOver(scenes, $('#voTitle').value.trim()); if (!r) return;
+    $('#voAudio').src = r.wav; $('#voWav').href = r.wav; $('#voWav').download = r.name + '.wav'; $('#voSrt').href = r.srt; $('#voSrt').download = r.name + '.srt'; $('#voTxt').href = r.txt; $('#voTxt').download = r.name + '-moc.txt';
+    $('#voOut').classList.remove('hidden'); $('#voInfo').textContent = `${r.v.name} · ${r.dur.toFixed(1)}s · ${scenes.length} đoạn${Object.keys(state.runUsage || {}).length ? ' · ' + usageLine(state.runUsage) : ''}`;
+    status('Xong giọng đọc. Tải WAV + SRT để ghép bên CapCut.', 1); log(`Voice over: ${r.dur.toFixed(1)}s, ${scenes.length} đoạn.`, 'o');
+  } catch (e) { $('#voInfo').textContent = ''; status('Lỗi: ' + e.message, 0); log(e.message, 'e'); alert(e.message); }
+};
+$('#btnVoiceExport').onclick = async () => {
+  const sc = state.script; if (!sc?.scenes?.length) return;
+  try {
+    const r = await voiceOver(sc.scenes, sc.title || state.article?.title); if (!r) return;
+    const dl = (u, n) => { const a = document.createElement('a'); a.href = u; a.download = n; document.body.appendChild(a); a.click(); a.remove(); };
+    dl(r.wav, r.name + '.wav'); setTimeout(() => dl(r.srt, r.name + '.srt'), 400);
+    status(`Đã xuất giọng đọc ${r.dur.toFixed(1)}s (WAV + SRT).`, 1); log(`Xuất voice over: ${r.dur.toFixed(1)}s.`, 'o');
+  } catch (e) { status('Lỗi: ' + e.message, 0); log(e.message, 'e'); alert(e.message); }
+};
 function showScript() {
   renderScenes(); $('#step3').classList.remove('hidden');
   $('#step3').scrollIntoView({ behavior: 'smooth', block: 'start' }); refreshPreview();
@@ -787,6 +924,17 @@ function applyPron(text) {
     try { t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, 'gu'), to); } catch {}
   });
   return t;
+}
+/** Tạo giọng cho danh sách cảnh: ElevenLabs có mốc từng chữ, còn lại cả bài hoặc từng cảnh. */
+async function synthScenes(scenes, spoken, v) {
+  let buffer, raw = {};
+  if (v.p === 'eleven') { const r = await elevenTTS(spoken.join('\n\n'), v.id); buffer = r.buffer; raw = alignToRaw(scenes, spoken, r.alignment); }
+  else if (S.ttsMode === 'scene' || spoken.join(' ').length > 4500) {
+    const bufs = [];
+    for (let i = 0; i < spoken.length; i++) { status(`Giọng đọc đoạn ${i + 1}/${spoken.length}…`, 0.45 + 0.15 * i / spoken.length); bufs.push((await synth(spoken[i], v)).buffer); }
+    const c = concatBuffers(bufs); buffer = c.buffer; raw = { marks: c.marks };
+  } else buffer = (await synth(spoken.join('\n\n'), v)).buffer;
+  return { buffer, raw };
 }
 async function synth(text, v) {
   if (v.p === 'gemini') return { buffer: await geminiTTS(text, v.id) };
@@ -1074,13 +1222,7 @@ async function produce(keepVoice) {
       log(`Giọng từ file ${state.voiceFile.name}: ${state.voiceFile.buffer.duration.toFixed(1)}s – tự khớp phụ đề theo khoảng lặng.`, 'o');
     } else if (!keepVoice || !state.voice || state.voice.key !== key) {
       pipe('tts', 'run'); status(`Đang tạo giọng ${v.name}…`, 0.45);
-      let buffer, raw = {};
-      if (v.p === 'eleven') { const r = await elevenTTS(spoken.join('\n\n'), v.id); buffer = r.buffer; raw = alignToRaw(sc.scenes, spoken, r.alignment); }
-      else if (S.ttsMode === 'scene') {
-        const bufs = [];
-        for (let i = 0; i < spoken.length; i++) { status(`Giọng đọc cảnh ${i + 1}/${spoken.length}…`, 0.45 + 0.15 * i / spoken.length); bufs.push((await synth(spoken[i], v)).buffer); }
-        const c = concatBuffers(bufs); buffer = c.buffer; raw = { marks: c.marks };
-      } else buffer = (await synth(spoken.join('\n\n'), v)).buffer;
+      const { buffer, raw } = await synthScenes(sc.scenes, spoken, v);
       const expect = sc.scenes.reduce((a, s) => a + countWords(s.text), 0) / wps();
       log(`Giọng ${v.name}: ${buffer.duration.toFixed(1)}s (dự kiến ~${expect.toFixed(0)}s).`, 'o');
       if (buffer.duration < expect * 0.5) log('Giọng đọc ngắn bất thường – có thể AI đọc thiếu. Thử “Từng cảnh”.', 'w');

@@ -150,8 +150,12 @@ export function vizBox(L, W, H) {
  */
 export function drawViz(c, o) {
   const { viz, t, sv, th, color, ff, L, W, H } = o, s = L.s;
-  const B = vizBox(L, W, H), dark = viz.type === 'quote' ? false : th.dark;
+  const B = { ...vizBox(L, W, H) }, dark = viz.type === 'quote' ? false : th.dark;
   const u = cl(Math.min(B.w / (980 * s), B.h / (780 * s)), 0.62, 1.15) * s;
+  // co khung theo nội dung khi ít ý, căn giữa vùng đồ hoạ
+  const n = viz.items.length, horizBars = viz.type === 'bars' && (n > 4 || viz.items.some(it => it.label.length > 16));
+  const per = { list: 165, timeline: 175, flow: 205, number: n > 1 ? 215 : 0 }[viz.type] || (horizBars ? 165 : 0);
+  if (per) { const need = (viz.title ? 175 : 70) * u + n * per * u + 50 * u; if (need < B.h) { B.y += (B.h - need) / 2; B.h = need; } }
   const fg = dark ? '#ffffff' : '#15151a', mute = dark ? 'rgba(255,255,255,0.62)' : 'rgba(20,20,26,0.58)', line = dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.09)';
   const tin = t - sv.start, a = ease(tin / 0.35) * (o.alpha ?? 1), times = o.times;
   const g = { c, s, u, fg, mute, line, dark, color, ff, lang: o.lang, t, times, at: k => cl((t - times[k]) / 0.55), cur: times.reduce((m, x, k) => t >= x - 0.05 ? k : m, -1) };

@@ -16,6 +16,10 @@ Web: https://minhtuanng28.github.io/tin-video/
 
 **Token:** ⚙ Cài đặt hiển thị số token Gemini đã dùng hôm nay / 7 / 30 ngày (đếm thật từ phản hồi), log báo token của từng video.
 
+**Chọn ảnh bằng AI nhìn ảnh:** Gemini xem thật từng ảnh (không chỉ đọc chú thích), loại ảnh lạc đề (logo, banner, ảnh không liên quan), chấm điểm khớp với lời từng cảnh. Cảnh chưa có ảnh khớp thì AI đặt từ khoá tiếng Anh riêng cho cảnh đó, tìm ảnh kho rồi xem lại lần 2 (kiểu MoneyPrinterTurbo/ShortGPT sinh từ khoá theo cảnh). Nút "🖼 AI ghép lại ảnh" để chạy lại.
+
+**Chỉ giọng đọc:** tab "🎙 Chỉ giọng đọc" dán kịch bản có sẵn → xuất WAV (tuỳ chọn kèm nhạc nền) + phụ đề SRT + mốc từng đoạn, để ghép bên CapCut. Ở bước kịch bản cũng có nút "🎙 Chỉ xuất giọng đọc".
+
 **Phụ đề:** khớp theo âm tiết (tìm đỉnh âm lượng từng tiếng + khoảng lặng sau dấu câu), thanh *Lệch phụ đề* ±0,6 giây để chỉnh tay.
 
 **Kịch bản:** Gemini viết hook → thân → câu kết, chữ lớn từng cảnh, số liệu nổi bật, caption + hashtag; chế độ “Tự kiểm & sửa” fact-check với bài gốc; **Đạo diễn AI** sửa theo câu lệnh; video **tiếng Việt hoặc tiếng Anh (Mỹ)**.
