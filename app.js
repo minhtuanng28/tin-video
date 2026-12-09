@@ -2047,7 +2047,23 @@ function openProject(p) {
   await loadLogo(); refreshPreview(); updateVSrc(); loadLabTakes();
   await handleParams();
   log('Sẵn sàng. Dùng Chrome/Edge bản mới trên máy tính để dựng MP4.');
+  checkUpdate(); setInterval(checkUpdate, 10 * 60 * 1000);
 })();
+
+/** Trình duyệt hay giữ bản cũ của trang: so phiên bản đang chạy với bản trên GitHub, có bản mới thì báo. */
+async function checkUpdate() {
+  try {
+    const mine = (import.meta.url.match(/[?&]v=(\d+)/) || [])[1]; if (!mine) return;
+    const html = await (await fetch(location.pathname + '?nocache=' + Date.now(), { cache: 'no-store' })).text();
+    const live = (html.match(/app\.js\?v=(\d+)/) || [])[1];
+    if (!live || +live <= +mine || $('#updBar')) return;
+    const bar = document.createElement('div'); bar.id = 'updBar';
+    bar.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#ff5a1f;color:#fff;padding:10px 14px;border-radius:12px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 30px #0008;font-weight:600';
+    bar.innerHTML = `Có bản mới của Tin → Video. <button class="sm" style="background:#fff;color:#111;border:0">Tải bản mới</button>`;
+    bar.querySelector('button').onclick = () => { const u = new URL(location.href); u.searchParams.set('u', live); if (state.projectId) u.searchParams.set('project', state.projectId); location.href = u.toString(); };
+    document.body.appendChild(bar);
+  } catch {}
+}
 
 async function handleParams() {
   const P = new URLSearchParams(location.search), inFrame = window.top !== window;
