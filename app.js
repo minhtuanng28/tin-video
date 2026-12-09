@@ -433,7 +433,7 @@ async function searchWebImages(q, n = 4) {
   }
   return out;
 }
-function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.decoding = 'async'; i.onload = () => res(i); i.onerror = () => rej(new Error('img')); i.src = src; }); }
+function loadImg(src, ms = 15000) { return new Promise((res, rej) => { const i = new Image(); const t = setTimeout(() => { i.src = ''; rej(new Error('img timeout')); }, ms); i.crossOrigin = 'anonymous'; i.decoding = 'async'; i.onload = () => { clearTimeout(t); res(i); }; i.onerror = () => { clearTimeout(t); rej(new Error('img')); }; i.src = src; }); }
 async function ensureImage(im) {
   if (im.el || im.bad) return im.el;
   try { im.el = await loadImg(proxied(im.src)); } catch { try { im.el = await loadImg(im.src); } catch { im.bad = true; return null; } }
