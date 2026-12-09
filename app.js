@@ -502,7 +502,10 @@ function vizRule() {
   const on = vizEnabled(); if (!on.length) return '- "viz": luôn {"type":"none"}.';
   const kind = state.article?.kind, noNum = kind === 'topic';
   const list = on.filter(k => !(noNum && ['number', 'bars', 'donut', 'line', 'quote'].includes(k)) && !(kind !== 'article' && k === 'quote'));
-  return `- "viz": ĐỒ HOẠ ĐỘNG thay cho ảnh ở cảnh đó. ${S.vizAmount === 'more' ? 'Dùng ở mọi cảnh hợp (tối đa 60% số cảnh)' : 'Dùng ở khoảng 1/3 số cảnh, chỉ khi đồ hoạ giải thích tốt hơn ảnh'}. Cảnh 1 (HOOK) và cảnh cuối không dùng. Không 2 cảnh liền nhau cùng kiểu. Cảnh không dùng: {"type":"none"}.
+  const nMin = S.vizAmount === 'more' ? Math.max(3, Math.round(S.len / 15)) : Math.max(2, Math.round(S.len / 25));
+  return `- "viz": ĐỒ HOẠ ĐỘNG thay cho ảnh ở cảnh đó (giống video tin của ainius: biểu đồ, danh sách, sơ đồ hiện dần theo lời đọc).
+  BẮT BUỘC: ít nhất ${nMin} cảnh có viz khác "none"${S.vizAmount === 'more' ? ', cảnh nào hợp đều dùng, tối đa 60% số cảnh' : ', tối đa khoảng 40% số cảnh'}. Ưu tiên cảnh có số liệu, có các ý liệt kê, có các bước hoặc mốc thời gian, có so sánh hai bên.
+  Cảnh 1 (HOOK) và cảnh cuối không dùng. Không 2 cảnh liền nhau cùng kiểu. Cảnh không dùng: {"type":"none"}.
   Các kiểu được phép:
 ${list.map(k => `  · "${k}": ${VIZ_TYPES[k].desc}`).join('\n')}
   · "title": tiêu đề đồ hoạ 3–8 chữ. "unit": đơn vị chung nếu có (vd "tỷ đồng", "%").
