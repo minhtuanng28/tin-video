@@ -494,7 +494,7 @@ function parseJSONLoose(t) {
 }
 const VIZ_SCHEMA = { type: 'OBJECT', properties: {
   type: { type: 'STRING', enum: ['none', ...Object.keys(VIZ_TYPES)] }, title: { type: 'STRING' }, unit: { type: 'STRING' },
-  items: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, value: { type: 'NUMBER' }, display: { type: 'STRING' }, icon: { type: 'STRING', enum: ['', ...ICON_NAMES] } }, required: ['label'] } },
+  items: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, value: { type: 'NUMBER' }, display: { type: 'STRING' }, icon: { type: 'STRING', enum: ['none', ...ICON_NAMES] } }, required: ['label'] } },
 }, required: ['type'] };
 const SCENE_SCHEMA = { type: 'OBJECT', properties: { text: { type: 'STRING' }, headline: { type: 'STRING' }, image: { type: 'INTEGER' }, stat: { type: 'STRING' }, viz: VIZ_SCHEMA }, required: ['text', 'headline', 'image'] };
 const vizEnabled = () => S.vizAmount === 'off' ? [] : (S.vizOn || []).filter(k => VIZ_TYPES[k]);
@@ -506,7 +506,7 @@ function vizRule() {
   Các kiểu được phép:
 ${list.map(k => `  · "${k}": ${VIZ_TYPES[k].desc}`).join('\n')}
   · "title": tiêu đề đồ hoạ 3–8 chữ. "unit": đơn vị chung nếu có (vd "tỷ đồng", "%").
-  · "items": label ngắn ≤ 7 chữ; "display" là chữ hiện trên màn hình (vd "28 tỷ", "12%", "2023"); "value" là số thuần để vẽ (vd 28, 12). "icon" chọn 1 tên trong danh sách hoặc "".
+  · "items": label ngắn ≤ 7 chữ; "display" là chữ hiện trên màn hình (vd "28 tỷ", "12%", "2023"); "value" là số thuần để vẽ (vd 28, 12). "icon" chọn 1 tên trong danh sách hoặc "none".
   · number: 1–3 items. bars/donut: 2–6 items cùng đơn vị, có value. line: 3–7 mốc theo thời gian (label là mốc), có value. list: 3–6 ý. timeline: 3–6 mốc, display là mốc thời gian, label là sự kiện. flow: 3–5 bước theo thứ tự nhân quả. compare: đúng 2 items (2 phía). quote: 1 item, label là MỘT CÂU CHÉP NGUYÊN VĂN từ bài (≤ 35 chữ) đáng nhấn mạnh.
   · ${noNum ? 'Không có bài nguồn: KHÔNG dùng con số.' : 'MỌI con số trong đồ hoạ phải có nguyên văn trong bài, không tự tính ra số mới, không làm tròn khác bài.'}
   · Lời đọc của cảnh có đồ hoạ phải nhắc lần lượt các ý theo đúng thứ tự items để đồ hoạ hiện khớp lời.`;
