@@ -227,7 +227,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
           <button id="btnWebSearch" class="sm">Tìm ảnh</button>
         </div>
         <label class="ck"><input type="checkbox" id="o_webImages"> Bài ít ảnh thì tự tìm thêm ảnh miễn phí trên mạng (Openverse, Wikimedia)</label>
-        <label class="ck"><input type="checkbox" id="o_stockClips"> Dùng clip động từ Pexels cho cảnh chung <span class="muted">(cần key Pexels miễn phí)</span></label>
+        <label class="ck"><input type="checkbox" id="o_stockClips"> Dùng clip động từ kho Pixabay / Pexels cho cảnh chung <span class="muted">(cần key miễn phí)</span></label>
         <label class="ck"><input type="checkbox" id="o_visionMatch"> AI nhìn từng ảnh rồi mới ghép vào cảnh, cảnh thiếu ảnh hợp thì tự tìm ảnh theo đúng cảnh đó <span class="muted">(khớp hơn, thêm ~5 nghìn token)</span></label>
         <div class="two" style="margin-top:6px">
           <div>
@@ -492,9 +492,11 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
     </fieldset>
     <fieldset>
       <legend>Kho ảnh minh hoạ</legend>
-      <label>Pexels API key (miễn phí, nên có)</label>
-      <input id="s_pexelsKey" type="password" autocomplete="off" placeholder="Lấy ở pexels.com/api → Your API Key">
-      <div class="hint">Có key thì ảnh kho lấy từ Pexels (ảnh thật, đẹp, nhiều chủ đề kinh tế, BĐS), không có thì dùng Openverse/Wikimedia.</div>
+      <label>Pixabay API key (miễn phí, nên có)</label>
+      <input id="s_pixabayKey" type="password" autocomplete="off" placeholder="Đăng nhập pixabay.com → pixabay.com/api/docs → mục Parameters có key">
+      <label>Pexels API key (nếu đã có)</label>
+      <input id="s_pexelsKey" type="password" autocomplete="off" placeholder="Pexels đang tạm dừng cấp key mới">
+      <div class="hint">Có key thì ảnh và clip kho lấy từ Pixabay / Pexels (ảnh thật, nhiều chủ đề kinh tế, BĐS), không có thì dùng Openverse/Wikimedia (không có clip).</div>
     </fieldset>
     <fieldset>
       <legend>Sao lưu &amp; khôi phục</legend>
@@ -566,6 +568,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=20"></script>
+<script type="module" src="app.js?v=21"></script>
 </body>
 </html>

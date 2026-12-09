@@ -77,7 +77,7 @@ async function idbGet(k) { try { const db = await idb(); return await new Promis
 
 // ================================================================ settings dialog
 const dlg = $('#dlg');
-const FIELDS = ['pexelsKey', 'geminiKey', 'textModel', 'ttsModel', 'elevenKey', 'elevenModel', 'azureKey', 'azureRegion', 'fptKey', 'fptSpeed', 'jinaKey', 'vbeeAppId', 'vbeeToken', 'channel', 'handle', 'introTag', 'bandText', 'outro', 'cta', 'wmPos', 'wmOpacity', 'pron'];
+const FIELDS = ['pixabayKey', 'pexelsKey', 'geminiKey', 'textModel', 'ttsModel', 'elevenKey', 'elevenModel', 'azureKey', 'azureRegion', 'fptKey', 'fptSpeed', 'jinaKey', 'vbeeAppId', 'vbeeToken', 'channel', 'handle', 'introTag', 'bandText', 'outro', 'cta', 'wmPos', 'wmOpacity', 'pron'];
 const LSget = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const LSset = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
 function fillSettings() { FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k] ?? ''; }); $('#s_bdbUrl').value = LSget('bdb_api_url'); $('#s_bdbKey').value = LSget('bdb_key'); try { renderUsage(); } catch {} }
@@ -415,7 +415,20 @@ $('#btnWebSearch').onclick = async () => {
 };
 /** Clip kho miễn phí từ Pexels Videos (cần key Pexels). */
 async function searchWebVideos(q, n = 2) {
-  if (!S.pexelsKey) return [];
+  const out = [];
+  if (S.pixabayKey) {
+    try {
+      const r = await fetchT(`https://pixabay.com/api/videos/?key=${encodeURIComponent(S.pixabayKey)}&q=${encodeURIComponent(q.slice(0, 95))}&per_page=${Math.max(3, n * 3)}&safesearch=true`, 10000);
+      const j = await r.json();
+      for (const v of j.hits || []) {
+        if (v.duration < 3 || v.duration > 40) continue;
+        const f = ['medium', 'small', 'large'].map(k => v.videos?.[k]).find(x => x?.url && x.width); if (!f) continue;
+        out.push({ src: f.url, poster: f.thumbnail || v.videos?.tiny?.thumbnail, alt: v.tags || q, on: true, web: true, clip: true, credit: `${v.user || 'Pixabay'} · Pixabay` });
+        if (out.length >= n) break;
+      }
+    } catch {}
+  }
+  if (out.length >= n || !S.pexelsKey) return out;
   try {
     const r = await fetchT(`https://api.pexels.com/videos/search?query=${encodeURIComponent(q)}&per_page=${n * 3}&orientation=${S.aspect === '16:9' ? 'landscape' : 'portrait'}&size=medium`, 10000, { headers: { Authorization: S.pexelsKey } });
     const j = await r.json(), out = [];
@@ -427,11 +440,18 @@ async function searchWebVideos(q, n = 2) {
       if (out.length >= n) break;
     }
     return out;
-  } catch { return []; }
+  } catch { return out; }
 }
 async function searchWebImages(q, n = 4) {
   const out = [];
-  if (S.pexelsKey) {
+  if (S.pixabayKey) {
+    try {
+      const r = await fetchT(`https://pixabay.com/api/?key=${encodeURIComponent(S.pixabayKey)}&q=${encodeURIComponent(q.slice(0, 95))}&image_type=photo&per_page=${Math.max(3, n * 2)}&safesearch=true&orientation=${S.aspect === '16:9' ? 'horizontal' : 'all'}`, 10000);
+      const j = await r.json();
+      for (const x of j.hits || []) { if ((x.imageWidth || 0) < 800) continue; out.push({ src: x.largeImageURL || x.webformatURL, alt: x.tags || q, on: true, web: true, credit: `${x.user} · Pixabay` }); if (out.length >= n) break; }
+    } catch {}
+  }
+  if (S.pexelsKey && out.length < n) {
     try {
       const r = await fetchT(`https://api.pexels.com/v1/search?query=${encodeURIComponent(q)}&per_page=${n * 2}&orientation=${S.aspect === '16:9' ? 'landscape' : 'portrait'}`, 10000, { headers: { Authorization: S.pexelsKey } });
       const j = await r.json();
@@ -2124,7 +2144,7 @@ function openProject(p) {
 }
 
 // ================================================================ bộ cấu hình có tên
-const SECRET = ['geminiKey', 'elevenKey', 'azureKey', 'azureRegion', 'fptKey', 'jinaKey', 'vbeeAppId', 'vbeeToken', 'pexelsKey'];
+const SECRET = ['pixabayKey', 'geminiKey', 'elevenKey', 'azureKey', 'azureRegion', 'fptKey', 'jinaKey', 'vbeeAppId', 'vbeeToken', 'pexelsKey'];
 const presets = () => safeJSON(localStorage.getItem('tv_presets')) || {};
 function renderPresets() {
   const p = presets(), sel = $('#presetSel'), cur = LSget('tv_preset_cur');
