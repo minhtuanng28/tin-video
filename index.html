@@ -485,6 +485,12 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
       <label>Jina Reader key (tuỳ chọn)</label>
       <input id="s_jinaKey" type="password" autocomplete="off" placeholder="Không bắt buộc">
     </fieldset>
+    <fieldset>
+      <legend>Kho ảnh minh hoạ</legend>
+      <label>Pexels API key (miễn phí, nên có)</label>
+      <input id="s_pexelsKey" type="password" autocomplete="off" placeholder="Lấy ở pexels.com/api → Your API Key">
+      <div class="hint">Có key thì ảnh kho lấy từ Pexels (ảnh thật, đẹp, nhiều chủ đề kinh tế, BĐS), không có thì dùng Openverse/Wikimedia.</div>
+    </fieldset>
     <div class="row" style="margin-top:16px"><button class="primary" id="btnSaveSettings">Lưu cài đặt</button></div>
   </div>
 </dialog>
@@ -549,6 +555,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=16"></script>
+<script type="module" src="app.js?v=17"></script>
 </body>
 </html>
