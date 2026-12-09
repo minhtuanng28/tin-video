@@ -21,7 +21,7 @@ const DEFAULTS = {
   stylePreset: 'young', accent: 'Northern (Hanoi)', ttsMode: 'whole',
   theme: 'toi-than-hong', font: 'Be Vietnam Pro', sub: 'karaoke', subPos: 'low', color: '#ff5a1f', hl: '#ffd54a', layout: 'box',
   intro: true, band: true, badge: true, wm: true, outroOn: true, stats: true, sfx: true, progress: true,
-  bgmVol: 0.12, quality: 'high', webImages: true, visionMatch: true, stockClips: true, imgFx: true, autoMusic: true, brief: '', len: 60, mode: 'check',
+  bgmVol: 0.12, quality: 'high', webImages: true, visionMatch: true, stockClips: true, imgFx: true, autoMusic: true, ttsCheck: true, dayCap: 0, brief: '', len: 60, mode: 'check',
   vbeeAppId: '', vbeeToken: '', myVoices: [], voiceSource: 'ai',
   cta: 'Click follow', bgmTrack: 'news', defaultLogo: true, subOffset: 0,
   vizAmount: 'auto', vizOn: Object.keys(VIZ_TYPES), trans: 'mix', footer: 'wave', autoDesk: false,
@@ -134,7 +134,7 @@ function initStyle() {
   $('#vYoung').checked = !!S.vYoung; $('#vYoung').onchange = e => { S.vYoung = e.target.checked; saveS(); renderVoices(); };
   ['stylePreset', 'accent', 'ttsMode'].forEach(k => bindOpt(k, k));
   bindOpt('font', 'font', () => ensureFont().then(refreshPreview));
-  ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages', 'visionMatch', 'stockClips', 'imgFx', 'autoMusic'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
+  ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages', 'visionMatch', 'stockClips', 'imgFx', 'autoMusic', 'ttsCheck'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
   bindOpt('bgmVol', 'bgmVol', () => $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%');
   const subOffTxt = () => { const v = +S.subOffset || 0; $('#subOffV').textContent = v === 0 ? '0 (tự khớp)' : (v > 0 ? 'chữ trễ ' : 'chữ sớm ') + Math.abs(v).toFixed(2) + 's'; };
   bindOpt('subOffset', 'subOffset', () => { subOffTxt(); refreshPreview(); }); subOffTxt();
@@ -151,7 +151,15 @@ function initStyle() {
   const tools = $('#vizTools');
   const drawTools = () => { tools.innerHTML = Object.entries(VIZ_TYPES).map(([k, v]) => `<span class="chip${S.vizOn.includes(k) ? ' on' : ''}" data-k="${k}" title="${v.desc}">${S.vizOn.includes(k) ? '✓ ' : ''}${v.name}</span>`).join(''); tools.classList.toggle('off', S.vizAmount === 'off'); };
   tools.onclick = e => { const k = e.target.closest('.chip')?.dataset.k; if (!k) return; S.vizOn = S.vizOn.includes(k) ? S.vizOn.filter(x => x !== k) : [...S.vizOn, k]; saveS(); drawTools(); };
-  drawTools(); bindOpt('vizAmount', 'vizAmount', () => { drawTools(); refreshPreview(); });
+  drawTools(); bindOpt('vizAmount', 'vizAmount', () => { drawTools(); $('#o_vizOn').checked = S.vizAmount !== 'off'; refreshPreview(); });
+  // 💰 kiểm soát chi phí
+  const cm = $('#o_checkMode'); cm.checked = S.mode === 'check';
+  cm.onchange = () => { S.mode = cm.checked ? 'check' : 'fast'; saveS(); $$('#segMode button').forEach(b => b.classList.toggle('on', b.dataset.v === S.mode)); };
+  $$('#segMode button').forEach(b => b.addEventListener('click', () => setTimeout(() => { cm.checked = S.mode === 'check'; }, 0)));
+  const vo = $('#o_vizOn'); vo.checked = S.vizAmount !== 'off';
+  vo.onchange = () => { S.vizAmount = vo.checked ? (S.vizAmountWas || 'auto') : 'off'; if (!vo.checked) S.vizAmountWas = $('#o_vizAmount').value === 'off' ? 'auto' : $('#o_vizAmount').value; $('#o_vizAmount').value = S.vizAmount; saveS(); drawTools(); refreshPreview(); };
+  const cap = $('#o_dayCap'); cap.value = S.dayCap || ''; const capTxt = () => { const u = todayTokens(); $('#capInfo').textContent = `Hôm nay đã dùng ${u.toLocaleString('vi-VN')} token${S.dayCap ? ` / ${(+S.dayCap).toLocaleString('vi-VN')}` : ''}.`; };
+  cap.onchange = () => { S.dayCap = Math.max(0, parseInt(cap.value) || 0); saveS(); capTxt(); }; capTxt();
   renderThemes(); renderVoices();
 }
 function renderThemes() {
@@ -524,6 +532,7 @@ function makeBlur(img) {
 // ================================================================ Gemini
 async function gemini(model, body, tries = 3) {
   if (!S.geminiKey) { fillSettings(); dlg.showModal(); throw new Error('Cần Gemini API key (⚙ Cài đặt).'); }
+  if (S.dayCap > 0 && todayTokens() >= S.dayCap) throw new Error(`Đã chạm giới hạn ${(+S.dayCap).toLocaleString('vi-VN')} token Gemini hôm nay (💰 Kiểm soát chi phí). Tăng giới hạn hoặc để mai làm tiếp.`);
   const isText = !body.generationConfig?.responseModalities;
   if (isText) body.generationConfig = { maxOutputTokens: 12000, ...body.generationConfig };
   for (let a = 1; ; a++) {
@@ -564,6 +573,7 @@ function trackUsage(model, um) {
     localStorage.setItem('tv_usage', JSON.stringify(all));
   } catch {}
 }
+function todayTokens() { const d = (safeJSON(localStorage.getItem('tv_usage')) || {})[dayKey()] || {}; return Object.values(d).reduce((a, u) => a + u.i + u.o, 0); }
 function costOf(byModel, day) { let usd = 0, known = true; for (const [m, u] of Object.entries(byModel)) { const p = priceOf(m, day); if (!p) { known = false; continue; } usd += (u.i * p.i + u.o * p.o) / 1e6; } return { usd, known }; }
 function usageLine(byModel) { const tot = Object.values(byModel).reduce((a, u) => a + u.i + u.o, 0), c = costOf(byModel, dayKey()); return `${tot.toLocaleString('vi-VN')} token${c.usd ? ` ≈ $${c.usd.toFixed(3)}` : ''}`; }
 function renderUsage() {
@@ -825,6 +835,7 @@ function buildSrt(words, off = 0) {
 async function voiceOver(scenes, title) {
   const v = currentVoice();
   if (!hasKey(v.p)) return alert(`Giọng ${v.name} cần key ${PROVIDERS[v.p].name}. Vào ⚙ Cài đặt, hoặc chọn giọng Gemini.`);
+  if (!paidOk(v, scenes)) return;
   const spoken = scenes.map(s => applyPron(s.text));
   busy(true); state.runUsage = {};
   try {
@@ -1009,6 +1020,12 @@ function applyPron(text) {
     try { t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, 'gu'), to); } catch {}
   });
   return t;
+}
+/** Giọng trả phí (ElevenLabs, Azure, FPT…): hỏi trước, báo số ký tự sẽ bị tính. */
+function paidOk(v, scenes) {
+  if (!S.ttsCheck || v.p === 'gemini' || state.autoFull) return true;
+  const chars = scenes.reduce((a, s) => a + s.text.length, 0);
+  return confirm(`Giọng ${v.name} (${PROVIDERS[v.p].name}) tính phí theo ký tự.\nLần này khoảng ${chars.toLocaleString('vi-VN')} ký tự.\nTiếp tục tạo giọng?\n\n(Tắt câu hỏi này ở 💰 Kiểm soát chi phí.)`);
 }
 /** Tạo giọng cho danh sách cảnh: ElevenLabs có mốc từng chữ, còn lại cả bài hoặc từng cảnh. */
 async function synthScenes(scenes, spoken, v) {
@@ -1292,6 +1309,7 @@ async function produce(keepVoice) {
   if (src === 'record' && sc.scenes.some((_, i) => !state.recs[i])) return alert('Còn cảnh chưa thu giọng. Bấm 🎙 ở từng cảnh hoặc “Thu lần lượt tất cả cảnh”.');
   if (src === 'file' && !state.voiceFile) return alert('Chưa chọn file giọng đọc.');
   if (src === 'ai' && !hasKey(v.p)) return alert(`Giọng ${v.name} cần key ${PROVIDERS[v.p].name}. Vào ⚙ Cài đặt, hoặc chọn giọng Gemini.`);
+  if (src === 'ai' && !keepVoice && !paidOk(v, sc.scenes)) return;
   busy(true); resetPipe(['tts', 'sync', 'mix', 'render']);
   ['#dl', '#dlAudio', '#dlCover'].forEach(s => $(s).classList.add('hidden'));
   $('#out').classList.add('hidden'); $('#stage').classList.remove('hidden');

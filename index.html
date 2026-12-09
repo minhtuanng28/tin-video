@@ -51,6 +51,7 @@ label.ck{display:flex;gap:8px;align-items:center;color:var(--text);font-size:14p
 .muted{color:var(--muted)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .chip{font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:#101014;cursor:pointer;color:var(--muted)}
+.cost{border:1px solid var(--line);border-radius:12px;padding:8px 12px;background:#101014}.cost .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:1px 8px;margin-left:4px}
 .chips.tools .chip{font-size:13px;padding:6px 12px}.chips.tools.off{opacity:.4;pointer-events:none}.chips.tools .chip.on{border-color:var(--accent,#ff5a1f);color:var(--text);background:#ff5a1f1f}
 .vized{margin-top:8px;padding:8px;border:1px dashed var(--line);border-radius:10px;display:grid;gap:6px}.vized .row{gap:6px}.vized select,.vized input{font-size:13px;padding:6px 8px}.vized textarea{min-height:70px;font-size:13px;font-family:ui-monospace,Menlo,monospace}
 .scene .th .vz{position:absolute;top:4px;left:4px;font-size:10px;background:#7c3aed;border-radius:5px;padding:2px 5px}
@@ -228,7 +229,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         </div>
         <label class="ck"><input type="checkbox" id="o_webImages"> Bài ít ảnh thì tự tìm thêm ảnh miễn phí trên mạng (Openverse, Wikimedia)</label>
         <label class="ck"><input type="checkbox" id="o_stockClips"> Dùng clip động từ kho Pixabay / Pexels cho cảnh chung <span class="muted">(cần key miễn phí)</span></label>
-        <label class="ck"><input type="checkbox" id="o_visionMatch"> AI nhìn từng ảnh rồi mới ghép vào cảnh, cảnh thiếu ảnh hợp thì tự tìm ảnh theo đúng cảnh đó <span class="muted">(khớp hơn, thêm ~5 nghìn token)</span></label>
+        <div class="hint">AI nhìn ảnh để ghép cảnh: bật/tắt ở phần 💰 Kiểm soát chi phí (thẻ Giọng đọc &amp; phong cách).</div>
         <div class="two" style="margin-top:6px">
           <div>
             <label>Độ dài video</label>
@@ -293,6 +294,17 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
           <div><label>Kiểu ảnh</label><select id="o_layout"><option value="box">Ảnh giữa + nền mờ</option><option value="full">Ảnh tràn màn hình</option></select></div>
         </div>
 
+        <div class="sec">💰 Kiểm soát chi phí <span class="muted" style="font-weight:400;text-transform:none">· tắt bớt nếu muốn tiết kiệm token Gemini</span></div>
+        <div class="cost">
+          <label class="ck"><input type="checkbox" id="o_visionMatch"> AI nhìn từng ảnh rồi mới ghép vào cảnh <span class="tag">≈ +5–8 nghìn token/video</span></label>
+          <label class="ck"><input type="checkbox" id="o_checkMode"> Tự kiểm &amp; sửa kịch bản theo bài gốc <span class="tag">≈ +6–10 nghìn token/video</span></label>
+          <label class="ck"><input type="checkbox" id="o_vizOn"> Đồ hoạ động do AI chọn <span class="tag">≈ +0,5–1 nghìn token</span></label>
+          <label class="ck"><input type="checkbox" id="o_autoMusic"> AI chọn nhạc nền theo tông bài <span class="tag">gần như 0</span></label>
+          <label class="ck"><input type="checkbox" id="o_ttsCheck"> Hỏi trước khi dùng giọng trả phí (ElevenLabs, Azure, FPT) <span class="tag">tính tiền theo ký tự</span></label>
+          <div class="row" style="align-items:center;gap:8px;margin-top:6px"><label style="margin:0">Giới hạn token Gemini mỗi ngày</label><input id="o_dayCap" type="number" min="0" step="10000" style="width:130px" placeholder="0 = không giới hạn"><span class="hint" id="capInfo"></span></div>
+          <div class="hint">Đang miễn phí (không giới hạn trả tiền): Pixabay, Openverse, Wikimedia, nhạc tự tạo, dựng video trên trình duyệt. Sinh ảnh/video AI chưa bật trong app nên không phát sinh phí.</div>
+        </div>
+
         <div class="sec">Đồ hoạ động <span class="muted" style="font-weight:400;text-transform:none">· AI chọn theo nội dung từng cảnh, số liệu chỉ lấy trong bài</span></div>
         <div class="three">
           <div><label>Mức dùng đồ hoạ</label><select id="o_vizAmount"><option value="auto">Vừa phải (khoảng 1/3 cảnh)</option><option value="more">Nhiều (cảnh nào hợp đều dùng)</option><option value="off">Tắt, chỉ dùng ảnh</option></select></div>
@@ -316,7 +328,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
             <label class="ck"><input type="checkbox" id="o_sfx"> Tiếng “vút” khi chuyển cảnh, “tách” khi đồ hoạ hiện</label>
             <label class="ck"><input type="checkbox" id="o_progress"> Thanh tiến độ</label>
             <label class="ck"><input type="checkbox" id="o_imgFx"> Hiệu ứng ảnh (vệt sáng, viền tối, ánh màu)</label>
-            <label class="ck"><input type="checkbox" id="o_autoMusic"> AI chọn nhạc nền theo tông bài</label>
+
           </div>
         </div>
         <div class="two">
@@ -568,6 +580,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=21"></script>
+<script type="module" src="app.js?v=22"></script>
 </body>
 </html>
