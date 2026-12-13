@@ -60,6 +60,8 @@ function pipe(k, st) { const el = $(`#pipe [data-k="${k}"]`); if (!el) return; e
 function resetPipe(keys) { keys.forEach(k => pipe(k, '')); }
 function busy(on) {
   state.busy = on;
+  $('#timeline').inert = on;
+  if (on) seekVersion++;
   if (on) stopPreview();
   $('#scenes').inert = on;
   $('#btnPlayPreview').disabled = on;
@@ -355,6 +357,7 @@ function setArticle(a, keepScript = false) {
   stopPreview();
   for (const im of state.images) if (im.own && im.src.startsWith('blob:')) URL.revokeObjectURL(im.src);
   if (!state.autoFull) state.desk = null;
+  selectedScene = 0; editTiming = null; seekVersion++;
   state.lastVideo = null;
   $('#step4').classList.add('hidden');
   state.article = { kind: a.kind || 'article', url: a.url || '', title: a.title, text: a.text, site: a.kind === 'article' ? (hostOf(a.url) || 'nguồn tự nhập') : '' };
@@ -514,10 +517,12 @@ async function initClip(im) {
 /** Trước khi vẽ khung t: lấy khung hình của các clip đang hiện. */
 async function clipFrames(t, tl, P) {
   const n = tl.scenes.length; let si = tl.scenes.findIndex(s => t >= s.start && t < s.end); if (si < 0) si = t < (tl.scenes[0]?.start || 0) ? 0 : n - 1;
-  for (const k of [si, si - 1]) {
+  for (const k of [si - 1, si]) {
     if (k < 0) continue; const sc = P.script.scenes[k]; if (!sc || vizOf(sc)) continue;
     const im = P.images[sc.image]; if (!im?.clip || !im.sink) continue;
-    const local = Math.max(0, t - tl.scenes[k].start) % Math.max(0.5, im.dur - 0.05);
+    const start = Math.min(sc.clipIn || 0, Math.max(0, im.dur - 0.1));
+    const end = Math.min(sc.clipOut || im.dur, im.dur);
+    const local = start + Math.max(0, t - tl.scenes[k].start) % Math.max(0.05, end - start - 0.05);
     try { const f = await im.sink.getCanvas(local); if (f) im.el = f.canvas; } catch {}
   }
 }
@@ -578,6 +583,7 @@ async function gemini(model, body, tries = 3) {
     clearTimeout(timer);
     const j = await r.json().catch(() => ({}));
     if (r.ok) { trackUsage(model, j.usageMetadata); return j; }
+    LSset('tv_ai_error', JSON.stringify({ model, code: r.status, at: Date.now() }));
     const msg = j.error?.message || ('HTTP ' + r.status);
     const delay = quotaDelay(r, j.error || {});
     const violations = (j.error?.details || []).flatMap(d => d.violations || []);
@@ -623,6 +629,7 @@ function trackUsage(model, um) {
     const m = ((all[d] = all[d] || {})[model] = all[d][model] || { i: 0, o: 0, n: 0 }); m.i += inp; m.o += out; m.n++;
     Object.keys(all).sort().slice(0, -62).forEach(k => delete all[k]);
     localStorage.setItem('tv_usage', JSON.stringify(all));
+    LSset('tv_cost', JSON.stringify({day:d, tokens:todayTokens(), ...costOf(all[d], d)}));
   } catch {}
 }
 function todayTokens() { const d = (safeJSON(localStorage.getItem('tv_usage')) || {})[dayKey()] || {}; return Object.values(d).reduce((a, u) => a + u.i + u.o, 0); }
@@ -974,7 +981,9 @@ Trả JSON đủ cấu trúc, thêm "notes": các thay đổi đã làm.` }] },
 }
 
 // ---------------------------------------------------------------- scene editor
-$('#scenes').addEventListener('input', () => {
+$('#scenes').addEventListener('input', e => {
+  selectedScene = Math.max(0, [...$('#scenes').children].indexOf(e.target.closest('.scene')));
+  drawTimeline();
   saveProject();
   refreshPreview();
 });
@@ -1001,7 +1010,11 @@ function renderScenes() {
     th.onclick = () => {
       const ok = state.images.map((im, k) => (!im.bad && im.on ? k : null)).filter(k => k != null); if (!ok.length) return;
       const pos = ok.indexOf(s.image); s.image = pos === ok.length - 1 ? -1 : ok[(pos + 1) % ok.length];
-      if (s.image >= 0) ensureImage(state.images[s.image]).then(refreshPreview); setThumb(); saveProject();
+      delete s.clipIn; delete s.clipOut;
+      selectedScene = i;
+      renderScenes();
+      focusScene(i);
+      saveProject();
     };
     setThumb();
     const mid = document.createElement('div');
@@ -1017,11 +1030,35 @@ function renderScenes() {
     recSt.textContent = state.recs[i] ? `✓ đã thu ${state.recs[i].duration.toFixed(1)}s` : 'chưa thu';
     const recWrap = document.createElement('span'); recWrap.className = 'recwrap' + (S.voiceSource === 'record' ? '' : ' hidden'); recWrap.style.cssText = 'display:inline-flex;gap:6px;align-items:center';
     recWrap.append(recB, recSt);
+    if (state.images[s.image]?.clip) {
+      const trim = document.createElement('div');
+      trim.className = 'two';
+      for (const [field, name] of [['clipIn','Từ giây'],['clipOut','Đến giây']]) {
+        const label = document.createElement('label');
+        label.textContent = name;
+        const input = document.createElement('input');
+        input.type = 'number'; input.min = '0'; input.step = '0.1';
+        input.value = s[field] ?? ''; input.placeholder = field === 'clipIn' ? '0' : 'Cuối clip';
+        input.onchange = () => {
+          const n = +input.value;
+          const limit = state.images[s.image]?.dur || Infinity;
+          if (n < 0 || (field === 'clipIn' ? n >= (s.clipOut || limit) : n && (n <= (s.clipIn || 0) || n > limit))) {
+            input.value = s[field] ?? '';
+            return log('Khoảng cắt phải nằm trong clip, điểm cuối sau điểm đầu.', 'w');
+          }
+          s[field] = n;
+          focusScene(i);
+        };
+        label.append(input); trim.append(label);
+      }
+      mid.append(trim);
+    }
     meta.append(info, st, recWrap); mid.append(hl, ta, meta, vizEditor(s, setThumb));
     const act = document.createElement('div'); act.className = 'act';
     act.append(btn('↑', () => { if (i > 0) { [sc.scenes[i - 1], sc.scenes[i]] = [sc.scenes[i], sc.scenes[i - 1]]; [state.recs[i - 1], state.recs[i]] = [state.recs[i], state.recs[i - 1]]; state.voice = null; renderScenes(); saveProject(); } }), btn('✕', () => { sc.scenes.splice(i, 1); state.recs.splice(i, 1); state.voice = null; renderScenes(); saveProject(); }));
     row.append(th, mid, act); box.appendChild(row);
   });
+  drawTimeline();
   updateCount(); $('#btnRerender').classList.toggle('hidden', !state.voice);
 }
 /** Ô chỉnh đồ hoạ của cảnh: kiểu + tiêu đề + mỗi dòng một ý "nhãn | số hiển thị | biểu tượng". */
@@ -1360,6 +1397,7 @@ function estimateTiming(scenes) {
     const st = t; (s.text.match(/\S+/g) || []).forEach(w => { const d = wordWeight(w) / wps(); words.push({ w, scene: si, start: t, end: t + d * 0.92 }); t += d; });
     vis.push({ start: si === 0 ? introDur() : st, end: t + 0.2 }); t += 0.2;
   });
+  for (const word of words) { word.start += +S.subOffset || 0; word.end += +S.subOffset || 0; }
   return { words, scenes: vis, voiceStart: introDur() + VPAD, voiceEnd: t, intro: introDur(), outroStart: t + 0.35, duration: t + 0.35 + (S.outroOn ? OUTRO : 0.4) };
 }
 
@@ -1397,7 +1435,7 @@ async function produce(keepVoice) {
       const a = $('#dlAudio'); a.href = URL.createObjectURL(encodeWav(buffer)); a.classList.remove('hidden');
     } else { pipe('tts', 'done'); log('Dùng lại giọng đọc cũ.'); }
     pipe('sync', 'run');
-    const tl = computeTiming(sc.scenes, state.voice.buffer, state.voice.raw); state.timeline = tl;
+    const tl = computeTiming(sc.scenes, state.voice.buffer, state.voice.raw); state.timeline = tl; drawTimeline();
     pipe('sync', 'done');
     pipe('mix', 'run'); status('Trộn giọng, nhạc nền và hiệu ứng âm thanh…', 0.62);
     const mixed = await mixAudio(state.voice.buffer, tl); pipe('mix', 'done');
@@ -1947,7 +1985,8 @@ function refreshPreview() {
     setSize(); await ensureFont();
     const P = proj(), tl = state.voice && state.script ? computeTiming(P.script.scenes, state.voice.buffer, state.voice.raw) : estimateTiming(P.script.scenes);
     if (!tl.scenes.length) return;
-    const t0 = tl.scenes[0].start + 1.3;
+    const span = tl.scenes[selectedScene] || tl.scenes[0];
+    const t0 = span.start + Math.min(1.3, (span.end-span.start)/2);
     $('#out').classList.add('hidden'); $('#stage').classList.remove('hidden');
     drawFrame(t0, tl, P);
   }, 80);
@@ -2220,6 +2259,7 @@ async function saveProject(rendered = false) {
   }));
   const item = {
     id: state.projectId, time: Date.now(), aspect: S.aspect,
+    mix: {bgmVol:S.bgmVol, subOffset:S.subOffset},
     title: state.script.title || state.article.title, article: state.article,
     images, script: structuredClone(state.script)
   };
@@ -2257,6 +2297,16 @@ $('#btnHistory').onclick = async () => {
 };
 $('#btnCloseHist').onclick = () => $('#dlgHist').close();
 function openProject(p) {
+  if (p.aspect && p.aspect !== S.aspect) {
+    const button = $$('#segAspect button').find(b => b.dataset.v === p.aspect);
+    button?.click();
+  }
+  for (const key of ['bgmVol','subOffset']) {
+    if (!Number.isFinite(p.mix?.[key])) continue;
+    const source = $('#o_' + key);
+    source.value = p.mix[key];
+    source.dispatchEvent(new Event('input'));
+  }
   const images = p.images.map(im => im.blob ? { ...im, src: URL.createObjectURL(im.blob) } : im);
   setArticle({ ...p.article, images }, true);
   state.script = structuredClone(p.script); state.projectId = p.id; state.recs = [];
@@ -2323,12 +2373,128 @@ $('#fileRestore').onchange = async e => {
   } catch (err) { alert('Khôi phục lỗi: ' + err.message); }
 };
 
+// Timeline dùng chung mốc thời gian với trình xuất MP4.
+let selectedScene = 0, editTiming, seekVersion = 0;
+const rail = $('#sceneRail'), seek = $('#sceneSeek');
+function timelineTime(t) {
+  return Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
+}
+function markTime(t) {
+  seek.value = t;
+  $('#sceneTime').textContent = timelineTime(t) + ' / ' + timelineTime(editTiming.duration);
+  const index = editTiming.scenes.findIndex(s => t < s.end);
+  selectedScene = index < 0 ? editTiming.scenes.length - 1 : index;
+  Array.from(rail.children).forEach((button, i) => button.setAttribute('aria-pressed', String(selectedScene === i)));
+  $('#moveLeft').disabled = selectedScene <= 0;
+  $('#moveRight').disabled = selectedScene >= rail.children.length - 1;
+}
+async function seekFrame(t) {
+  if (!editTiming || state.busy || !state.script?.scenes.length) return;
+  stopPreview();
+  clearTimeout(previewTimer);
+  const version = ++seekVersion;
+  markTime(t);
+  const scene = state.script.scenes[selectedScene];
+  const im = state.images[scene.image];
+  if (im) await ensureImage(im);
+  if (im?.clip && !im.sink) await initClip(im);
+  if (version !== seekVersion || state.busy) return;
+  if (im?.sink) await clipFrames(t, editTiming, state);
+  if (version !== seekVersion || state.busy) return;
+  setSize();
+  $('#out').classList.add('hidden');
+  $('#stage').classList.remove('hidden');
+  drawFrame(t, editTiming, state);
+  const mini = $('#seekPreview');
+  if (innerWidth <= 920) {
+    mini.width = Math.round(400 * W / H);
+    mini.height = 400;
+    mini.getContext('2d').drawImage(canvas, 0, 0, mini.width, mini.height);
+    mini.hidden = false;
+  }
+}
+function focusScene(i) {
+  const span = editTiming?.scenes[i];
+  if (!span) return;
+  seekFrame(span.start + Math.min(0.65, (span.end - span.start) / 2));
+  rail.children[i]?.scrollIntoView({block:'nearest', inline:'nearest'});
+}
+function moveScene(from, to) {
+  const scenes = state.script.scenes;
+  if (state.busy || from === to || from < 0 || to < 0 || from >= scenes.length || to >= scenes.length) return;
+  state.recs.length = scenes.length;
+  for (const list of [scenes, state.recs]) list.splice(to, 0, list.splice(from, 1)[0]);
+  state.voice = null;
+  selectedScene = to;
+  renderScenes();
+  saveProject();
+  focusScene(to);
+}
+function drawTimeline() {
+  seekVersion++;
+  $('#seekPreview').hidden = true;
+  const scenes = state.script?.scenes || [];
+  $('#timeline').hidden = !scenes.length;
+  if (!scenes.length) { editTiming = null; return; }
+  editTiming = state.voice ? computeTiming(scenes, state.voice.buffer, state.voice.raw) : estimateTiming(scenes);
+  $('#timeMode').textContent = state.voice ? 'Theo giọng đọc' : 'Ước tính';
+  seek.max = editTiming.duration;
+  const left = rail.scrollLeft;
+  rail.replaceChildren();
+  let dragIndex;
+  scenes.forEach((scene, i) => {
+    const span = editTiming.scenes[i], duration = span.end - span.start;
+    const card = btn('', () => focusScene(i));
+    card.textContent = (i+1) + ' · ' + duration.toFixed(1) + 's';
+    const label = document.createElement('strong');
+    label.textContent = scene.headline || scene.text || 'Cảnh mới';
+    card.append(label);
+    card.style.width = Math.max(94, duration * 26) + 'px';
+    card.draggable = true;
+    card.ondragstart = e => { dragIndex = i; e.dataTransfer.setData('text/plain', String(i)); };
+    card.ondragover = e => { if (dragIndex != null) e.preventDefault(); };
+    card.ondragend = () => { dragIndex = null; };
+    card.ondrop = e => { e.preventDefault(); if (dragIndex != null) moveScene(dragIndex, i); };
+    rail.append(card);
+  });
+  rail.scrollLeft = left;
+  markTime(editTiming.scenes[Math.min(selectedScene, scenes.length - 1)].start);
+}
+seek.oninput = () => seekFrame(+seek.value);
+$('#moveLeft').onclick = () => moveScene(selectedScene, selectedScene - 1);
+$('#moveRight').onclick = () => moveScene(selectedScene, selectedScene + 1);
+$('#jumpScene').onclick = () => $('#scenes').children[selectedScene]?.querySelector('textarea')?.focus();
+function bindMix(key) {
+  const source = $('#o_' + key), control = $('#tl_' + key);
+  const update = () => {
+    control.value = source.value;
+    control.nextElementSibling.textContent = key === 'bgmVol' ? Math.round(source.value * 100) + '%' : source.value + 's';
+  };
+  source.addEventListener('input', update);
+  source.addEventListener('change', () => saveProject());
+  control.onchange = () => saveProject();
+  control.oninput = () => {
+    source.value = control.value;
+    source.dispatchEvent(new Event('input'));
+    if (key === 'subOffset') {
+      const t = +seek.value;
+      drawTimeline();
+      seekFrame(t);
+    }
+  };
+  update();
+}
+
 // ================================================================ init
 (async function init() {
   checkKey(); initStyle(); renderPresets();
+  const day = dayKey(), todayUsage = safeJSON(LSget('tv_usage'))?.[day];
+  if (todayUsage) LSset('tv_cost', JSON.stringify({day, tokens:todayTokens(), ...costOf(todayUsage, day)}));
+  for (const key of ['bgmVol', 'subOffset']) bindMix(key);
   const b = await idbGet('bgm'); if (b?.data) { state.bgm = b.data; state.bgmName = b.name; if (!saved.bgmTrack) { S.bgmTrack = 'mine'; saveS(); } } updateBgmUI();
   await loadLogo(); refreshPreview(); updateVSrc(); loadLabTakes();
   await handleParams();
+  if (new URLSearchParams(location.search).get('settings') === 'ai') $('#btnSettings').click();
   log('Sẵn sàng. Dùng Chrome/Edge bản mới trên máy tính để dựng MP4.');
   checkUpdate(); setInterval(checkUpdate, 10 * 60 * 1000);
 })();

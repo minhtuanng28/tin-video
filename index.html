@@ -143,6 +143,19 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
 .vrow .mine{color:#d8b4fe;font-size:12px}
 .scene .recst{font-size:12px}
 .scene .recst.ok{color:var(--ok)}
+#timeline{background:#101014;border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0;min-width:0}
+#seekPreview{display:none}
+@media(max-width:920px){.grid{grid-template-columns:minmax(0,1fr)}#seekPreview:not([hidden]){display:block;max-width:100%;max-height:200px;margin:0 auto 8px;border-radius:8px}}
+#sceneRail{display:flex;gap:4px;overflow-x:auto;padding:8px 0;scrollbar-width:thin}
+#sceneRail button{flex:none;overflow:hidden;text-align:left;background:#282834;color:#cacada;cursor:grab;font-variant-numeric:tabular-nums}
+#sceneRail button[aria-pressed=true]{background:#482318;border-color:var(--accent);color:#ffaf85}
+#sceneRail strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:white;margin-top:5px}
+#timeline input{accent-color:var(--accent);width:100%}
+#timeline .row{align-items:center}
+#timeline output{font-variant-numeric:tabular-nums}
+#timeline label{display:grid;grid-template-columns:auto 1fr 46px;align-items:center;gap:10px}
+#timeline .row button{padding:5px 10px}
+@media(max-width:640px){#step3{min-width:0;max-width:100%}}
 </style>
 </head>
 <body>
@@ -349,6 +362,15 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         <h2><span class="n">3</span>Kịch bản &amp; khung hình</h2>
         <p class="sub">Sửa lời đọc, chữ lớn, số liệu nổi bật, hoặc bấm vào ảnh để đổi ảnh từng cảnh.</p>
         <div id="notes"></div>
+        <div id="timeline" hidden>
+          <div class="row"><b>Dòng thời gian</b><span class="muted grow" id="timeMode"></span><output id="sceneTime"></output></div>
+          <canvas id="seekPreview" hidden aria-label="Khung hình tại vị trí đang tua"></canvas>
+          <div id="sceneRail" aria-label="Kéo thả để đổi thứ tự cảnh"></div>
+          <input id="sceneSeek" type="range" min="0" step="0.01" aria-label="Tua video">
+          <div class="row"><button id="moveLeft" aria-label="Chuyển cảnh sang trái">←</button><button id="moveRight" aria-label="Chuyển cảnh sang phải">→</button><button id="jumpScene">Sửa cảnh</button><small class="muted">Kéo thả để đổi thứ tự</small></div>
+          <label>Nhạc nền<input id="tl_bgmVol" type="range" min="0" max="0.5" step="0.01"><output></output></label>
+          <label>Lệch phụ đề<input id="tl_subOffset" type="range" min="-0.6" max="0.6" step="0.05"><output></output></label>
+        </div>
         <div id="scenes"></div>
         <div class="row">
           <button id="btnAddScene" class="sm">+ Thêm cảnh</button>
@@ -583,6 +605,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=24"></script>
+<script type="module" src="app.js?v=25"></script>
 </body>
 </html>
