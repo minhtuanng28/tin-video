@@ -411,7 +411,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         </div>
         <div class="row" style="margin-top:12px">
           <a id="dl" class="btn hidden" download="video.mp4">⬇ Tải video MP4</a>
-          <a id="dlCover" class="btn sm hidden" download="anh-bia.png">Ảnh bìa</a>
+          <a id="dlCover" class="btn sm hidden" download="anh-bia.jpg">Ảnh bìa</a>
           <a id="dlAudio" class="btn sm hidden" download="giong-doc.wav">Giọng đọc</a>
         </div>
         <div class="log" id="log"></div>
@@ -431,9 +431,11 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
       <div class="two">
         <div><label>Model viết kịch bản</label><input id="s_textModel" list="textModels">
           <datalist id="textModels"><option value="gemini-3.6-flash"><option value="gemini-3.8-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-flash-latest"><option value="gemini-3.1-pro-preview"></datalist></div>
-        <div><label>Model dự phòng khi hết lượt <span class="muted">(cách nhau dấu phẩy)</span></label><input id="s_fallbackModels" placeholder="gemini-3.7-flash, gemini-3.8-flash, gemini-3.5-flash, gemini-3.5-flash-lite"></div>
+        <div><label>Model chữ dự phòng <span class="muted">(cách nhau dấu phẩy)</span></label><input id="s_fallbackModels" placeholder="gemini-3.7-flash, gemini-3.8-flash, gemini-3.5-flash, gemini-3.5-flash-lite"></div>
         <div><label>Model giọng</label><input id="s_ttsModel" list="ttsModels">
           <datalist id="ttsModels"><option value="gemini-3.8-flash-tts"><option value="gemini-3.8-flash-lite-tts"><option value="gemini-3.1-flash-tts-preview"><option value="gemini-2.5-flash-preview-tts"></datalist></div>
+        <div><label for="s_ttsFallbackModels">Model giọng dự phòng <span class="muted">(tuỳ chọn, cách nhau dấu phẩy)</span></label>
+          <input id="s_ttsFallbackModels" placeholder="Để trống để chỉ dùng model đã chọn"></div>
       </div>
     </fieldset>
     <fieldset>
@@ -581,6 +583,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=23"></script>
+<script type="module" src="app.js?v=24"></script>
 </body>
 </html>

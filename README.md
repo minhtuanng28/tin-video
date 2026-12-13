@@ -51,7 +51,7 @@ App là trang tĩnh trên GitHub Pages, chạy hoàn toàn trên trình duyệt 
 | Azure | Nam Minh, Hoài My · Andrew, Ava, Emma, Brian, Jenny | key + vùng Azure Speech |
 | FPT.AI | Lê Minh, Ban Mai, Thu Minh… | key FPT.AI |
 
-**Dựng hình:** khổ 9:16 · 4:5 · 1:1 · 16:9 · 8 mẫu màu · 12 phông tiếng Việt · 5 kiểu phụ đề (karaoke, hộp nền, bật từng chữ, đơn giản, tắt) · intro thương hiệu · dải “TIN NÓNG” · logo + tên kênh · watermark @handle · thẻ số liệu đếm số · tiếng “vút” chuyển cảnh · **6 bản nhạc nền tự tạo** (Nhịp tin nóng, Công nghệ, Lofi chill, Tươi vui, Sang trọng/BĐS, Trầm lắng – không vướng bản quyền, nghe thử, chỉnh âm lượng, hoặc tắt nhạc / dùng nhạc của bạn) · **outro “Click follow”** (avatar, con trỏ bấm Follow → “Đã follow”) · logo Mintun mặc định · ảnh bìa PNG · lịch sử video · luật phát âm.
+**Dựng hình:** khổ 9:16 · 4:5 · 1:1 · 16:9 · 8 mẫu màu · 12 phông tiếng Việt · 5 kiểu phụ đề (karaoke, hộp nền, bật từng chữ, đơn giản, tắt) · intro thương hiệu · dải “TIN NÓNG” · logo + tên kênh · watermark @handle · thẻ số liệu đếm số · tiếng “vút” chuyển cảnh · **6 bản nhạc nền tự tạo** (Nhịp tin nóng, Công nghệ, Lofi chill, Tươi vui, Sang trọng/BĐS, Trầm lắng – không vướng bản quyền, nghe thử, chỉnh âm lượng, hoặc tắt nhạc / dùng nhạc của bạn) · **outro “Click follow”** (avatar, con trỏ bấm Follow → “Đã follow”) · logo Mintun mặc định · ảnh bìa JPEG · lịch sử video · luật phát âm.
 
 **Giọng của tôi:**
 - *Tự thu từng cảnh* – máy nhắc chữ hiện lời từng cảnh, phím cách để thu/dừng, tự cắt khoảng lặng, phụ đề khớp chính xác.
@@ -78,7 +78,7 @@ Mẹo: thêm `?url=<link bài>` vào cuối địa chỉ web để điền sẵn
 
 ## Giới hạn
 
-- Gói miễn phí Gemini TTS giới hạn số lượt/ngày; gặp lỗi 429 thì đợi hoặc đổi model TTS.
+- Trong ⚙ Cài đặt, mục Model giọng dự phòng nhận danh sách model TTS cách nhau bằng dấu phẩy. Khi hết lượt ngày hoặc model không khả dụng, app thử các model đó theo thứ tự. Nếu để trống, bạn có thể đổi nguồn giọng hoặc nhập file giọng để tiếp tục.
 - Một số báo chặn đọc tự động → dùng “Hoặc dán chữ bài báo”.
 - Bản quyền ảnh và nội dung thuộc tòa soạn gốc; video luôn ghi nguồn.
 

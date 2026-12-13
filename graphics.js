@@ -54,7 +54,11 @@ const icon = n => (PATHS[n] = PATHS[n] || (ICON_PATHS[n] ? new Path2D(ICON_PATHS
 
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = x => 1 - Math.pow(1 - cl(x), 3);
-const easeBack = x => { x = cl(x); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+// Dạng phân tích nhân tử giữ đúng 0 ở đầu hiệu ứng, kể cả khi dùng làm bán kính.
+export function easeBack(progress) {
+  const x = cl(progress);
+  return x * (1 + (1 - x) * (3.7 - 2.7 * x));
+}
 function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))) : c.rect(x, y, w, h); }
 function wrapText(c, text, maxW, maxLines = 2) {
   const words = String(text || '').split(/\s+/).filter(Boolean), lines = []; let cur = '';
