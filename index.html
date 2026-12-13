@@ -211,7 +211,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         <div data-pane="own" class="hidden">
           <label>Tiêu đề</label><input id="ownTitle" placeholder="Tiêu đề video">
           <label>Lời đọc của bạn</label>
-          <textarea id="ownText" rows="7" placeholder="Dán lời đọc. AI giữ nguyên từng chữ, chỉ chia cảnh, đặt chữ lớn và chọn ảnh."></textarea>
+          <textarea id="ownText" rows="7" placeholder="Dán lời đọc. Dùng dòng trống để ngắt đoạn khi chia cảnh trên máy."></textarea>
           <div class="row" style="margin-top:8px"><button id="btnUseOwn" class="primary sm">Dùng lời này</button></div>
         </div>
         <div data-pane="vo" class="hidden">
@@ -264,6 +264,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         </div>
         <div class="row" style="margin-top:14px">
           <button id="btnScript" class="primary">Viết kịch bản</button>
+          <button id="btnScriptLocal" class="hidden">Chia cảnh trên máy</button>
           <span class="muted" style="font-size:13px" id="factNote">AI chỉ dùng thông tin trong bài, không tự thêm số liệu.</span>
         </div>
       </section>
@@ -605,6 +606,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=25"></script>
+<script type="module" src="app.js?v=26"></script>
 </body>
 </html>

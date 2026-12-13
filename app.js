@@ -65,7 +65,7 @@ function busy(on) {
   if (on) stopPreview();
   $('#scenes').inert = on;
   $('#btnPlayPreview').disabled = on;
-  ['#btnHistory', '#btnAddScene', '#btnCover', '#btnVoiceOnly', '#btnVoiceExport', '#btnRead', '#btnScript', '#btnRender', '#btnRerender', '#btnRescript', '#btnUsePaste', '#btnUseTopic', '#btnUseOwn', '#btnDirector'].forEach(s => { const b = $(s); if (b) b.disabled = on; });
+  ['#btnHistory', '#btnAddScene', '#btnCover', '#btnVoiceOnly', '#btnVoiceExport', '#btnRead', '#btnScript', '#btnScriptLocal', '#btnRender', '#btnRerender', '#btnRescript', '#btnUsePaste', '#btnUseTopic', '#btnUseOwn', '#btnDirector'].forEach(s => { const b = $(s); if (b) b.disabled = on; });
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -368,9 +368,12 @@ function setArticle(a, keepScript = false) {
   $('#artTitle').textContent = (a.kind === 'topic' ? 'Chủ đề: ' : a.kind === 'own' ? 'Lời của bạn: ' : '') + a.title;
   $('#artText').textContent = a.text.slice(0, 2500) + (a.text.length > 2500 ? '…' : '');
   renderImgs(); updateFactNote();
+  $('#btnScriptLocal').classList.toggle('hidden', a.kind !== 'own');
   $('#step2').classList.remove('hidden');
   if (!keepScript) { $('#step3').classList.add('hidden'); $('#step4').classList.add('hidden'); }
-  status('Đã có nội dung. Kiểm tra ảnh rồi bấm “Viết kịch bản”.', 0.15);
+  status(a.kind === 'own'
+    ? 'Kiểm tra ảnh rồi chọn chia cảnh trên máy hoặc dùng Gemini.'
+    : 'Đã có nội dung. Kiểm tra ảnh rồi bấm “Viết kịch bản”.', 0.15);
   if (!keepScript) $('#step2').scrollIntoView({ behavior: 'smooth', block: 'start' });
   preloadImages();
 }
@@ -740,6 +743,30 @@ function normalizeScript(sc) {
 }
 
 $('#btnScript').onclick = writeScript;
+$('#btnScriptLocal').onclick = async () => {
+  if (state.busy || state.article?.kind !== 'own') return;
+  if (state.script && !confirm('Chia lại từ lời gốc? Các chỉnh sửa cảnh hiện tại sẽ được thay thế.')) return;
+  const scenes = splitScript(state.article.text);
+  if (!scenes.length) return;
+  const images = state.images.flatMap((image, i) => image.on && !image.bad ? [i] : []);
+  scenes.forEach((scene, i) => { if (images.length) scene.image = images[i % images.length]; });
+  scenes[0].headline = state.article.title;
+  busy(true);
+  try {
+    resetPipe(['script', 'check', 'tts', 'sync', 'mix', 'render']);
+    state.runUsage = {};
+    state.script = { title: state.article.title, scenes, caption: '', hashtags: [], notes: [] };
+    state.voice = null;
+    state.recs = [];
+    state.lastVideo = null;
+    $('#step4').classList.add('hidden');
+    pipe('script', 'done');
+    showScript();
+    status('Đã chia cảnh trên máy. Để dựng không cần khóa API, hãy tự thu hoặc nhập file giọng.', 0.4);
+    log(`Chia ${scenes.length} cảnh từ lời của bạn.`, 'o');
+    await saveProject();
+  } finally { busy(false); }
+};
 $('#btnRescript').onclick = writeScript;
 $('#brief').value = S.brief;
 $('#brief').oninput = e => { S.brief = e.target.value; saveS(); };
@@ -926,7 +953,7 @@ async function voiceOver(scenes, title) {
 function splitScript(text) {
   const paras = text.replace(/\r/g, '').split(/\n\s*\n+/).map(x => x.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
   const out = [];
-  paras.forEach(p => { if (countWords(p) <= 45) return out.push(p); let cur = ''; (p.match(/[^.!?…]+[.!?…]*\s*/g) || [p]).forEach(sen => { if (cur && countWords(cur + sen) > 40) { out.push(cur.trim()); cur = ''; } cur += sen; }); if (cur.trim()) out.push(cur.trim()); });
+  paras.forEach(p => { if (countWords(p) <= 45) return out.push(p); let cur = ''; (p.match(/(?:[^.!?…]+[.!?…]*|[.!?…]+)\s*/g) || [p]).forEach(sen => { if (cur && countWords(cur + sen) > 40) { out.push(cur.trim()); cur = ''; } cur += sen; }); if (cur.trim()) out.push(cur.trim()); });
   return out.map(t => ({ text: t, headline: '', image: -1, stat: '', viz: null }));
 }
 $('#btnVoiceOnly').onclick = async () => {
@@ -2531,6 +2558,7 @@ async function handleParams() {
   if (project) { const p = ((await idbGet('projects')) || []).find(x => x.id === project); if (p) openProject(p); else log('Không tìm thấy video trong lịch sử.', 'w'); }
   else if (url) { tab('link'); $('#url').value = url; if (auto && !full) { await readArticle(); if (state.article && S.geminiKey) writeScript(); } }
   else if (topic) { tab('topic'); $('#topicText').value = topic; if (auto) { setArticle({ kind: 'topic', url: '', title: topic.slice(0, 100), text: topic, images: [] }); if (S.geminiKey && !full) writeScript(); } }
+  else if (P.get('mode') === 'own') tab('own');
   if (url || topic || project) history.replaceState(null, '', location.pathname + (P.get('from') ? '?from=' + P.get('from') : ''));
   if (!project && full && (url || topic)) {
     state.desk = { post: P.get('post') || '', tuyen: P.get('tuyen') || '' };
