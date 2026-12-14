@@ -63,7 +63,7 @@ function pipe(k, st) { const el = $(`#pipe [data-k="${k}"]`); if (!el) return; e
 function resetPipe(keys) { keys.forEach(k => pipe(k, '')); }
 function busy(on) {
   state.busy = on;
-  for (const el of $$('#estate button:not(#stopBatch),#openEstate,#estate select,#estate textarea,#seconds,#angle,#focusProduct,#segLen button')) el.disabled = on;
+  for (const el of $$('#estate button:not(#stopBatch),#openEstate,#estate select,#estate textarea,#seconds,#angle,#focusProduct,#segLen button,#segLang button')) el.disabled = on;
   $('#timeline').inert = on;
   if (on) seekVersion++;
   if (on) stopPreview();
@@ -472,7 +472,9 @@ function profileBlock(p) {
 }
 async function sceneAudio(line,v) {
   if (!estate()) return (await synth(line,v)).buffer;
-  const id = JSON.stringify([line,voiceKey(v),S.lang,S.stylePreset,S.accent,S.ttsModel,S.elevenModel,S.fptSpeed]);
+  const keyParts = [line,voiceKey(v),S.lang,S.stylePreset,S.accent,S.ttsModel,S.elevenModel,S.fptSpeed];
+  if (v.p === 'gemini' || v.p === 'eleven') keyParts.push(2);
+  const id = JSON.stringify(keyParts);
   const cache = await idbGet('estateAudio') || [];
   const saved = cache.find(c=>c.id===id);
   if (saved) {
@@ -790,7 +792,7 @@ const textModels = () => [...new Set([S.textModel, ...(S.fallbackModels || 'gemi
 async function gemini(model, body, tries = 3) {
   if (!S.geminiKey) { fillSettings(); dlg.showModal(); throw new Error('Cần Gemini API key (⚙ Cài đặt).'); }
   if (S.dayCap > 0 && todayTokens() >= S.dayCap) throw new Error(`Đã chạm giới hạn ${(+S.dayCap).toLocaleString('vi-VN')} token Gemini hôm nay (💰 Kiểm soát chi phí). Tăng giới hạn hoặc để mai làm tiếp.`);
-  const isText = !body.generationConfig?.responseModalities;
+  const isText = typeof body !== 'function';
   if (isText) body.generationConfig = { maxOutputTokens: 12000, ...body.generationConfig };
   const key = S.geminiKey;
   const models = isText ? textModels() : [...new Set([model, ...(S.ttsFallbackModels || '').split(/[\s,]+/)].filter(Boolean))];
@@ -801,9 +803,10 @@ async function gemini(model, body, tries = 3) {
   model = models.find(canUse);
   if (!model) throw new Error(quotaMessage);
   for (let a = 1; ; a++) {
+    const request = isText ? body : body(model);
     const ac = new AbortController(), timer = setTimeout(() => ac.abort(), isText ? 150000 : 240000);
     let r;
-    try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) }); }
+    try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(request) }); }
     catch (e) {
       clearTimeout(timer);
       if (e.name === 'AbortError' && a < tries) { log(`Gemini trả lời quá lâu, gọi lại (lần ${a + 1})…`, 'w'); continue; }
@@ -1497,9 +1500,23 @@ async function vbeeTTS(text, voiceCode) {
   throw new Error('Vbee tạo giọng quá lâu.');
 }
 async function geminiTTS(text, voiceName) {
-  const style = (STYLE_PRESETS[S.stylePreset] || STYLE_PRESETS.young)[S.lang];
-  const prompt = S.lang === 'en' ? `Read aloud in American English, as a ${style}:\n\n${text}` : `Read aloud in Vietnamese with a ${S.accent} accent, as a ${style}:\n\n${text}`;
-  const j = await gemini(S.ttsModel, { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } } }, 4);
+  const lang = S.lang === 'en' ? 'en' : 'vi';
+  const locale = lang === 'en' ? 'en-US' : 'vi-VN';
+  const style = (STYLE_PRESETS[S.stylePreset] || STYLE_PRESETS.young)[lang];
+  const delivery = lang === 'en' ? `American English, ${style}` : `Vietnamese with a ${S.accent} accent, ${style}`;
+  const j = await gemini(S.ttsModel, model => {
+    // Gemini 3.8 đọc nguyên văn phần text. Model preview cũ nhận chỉ dẫn trong prompt.
+    const part = /^gemini-3\.8(?:-|$)/i.test(model)
+      ? { text, speechMetadata: { style: delivery } }
+      : { text: `Read the transcript aloud verbatim, only in ${delivery}. Read only the transcript.\n\nTranscript:\n${text}` };
+    return {
+      contents: [{ role: 'user', parts: [part] }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: { languageCode: locale, voiceConfig: { prebuiltVoiceConfig: { voiceName } } }
+      }
+    };
+  }, 4);
   const part = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData?.data);
   if (!part) throw new Error('Gemini TTS không trả âm thanh. ' + (j.candidates?.[0]?.finishReason || ''));
   return await decodeAny(b64ToBytes(part.inlineData.data), part.inlineData.mimeType || '');
@@ -1507,7 +1524,7 @@ async function geminiTTS(text, voiceName) {
 async function elevenTTS(text, voiceId) {
   if (!S.elevenKey) throw new Error('Cần ElevenLabs API key (⚙ Cài đặt → Các nguồn giọng khác).');
   const body = { text, model_id: S.elevenModel };
-  if (/flash_v2_5|turbo_v2_5/.test(S.elevenModel)) body.language_code = S.lang;
+  if (/eleven_v3|flash_v2_5|turbo_v2_5/.test(S.elevenModel)) body.language_code = S.lang;
   const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps?output_format=mp3_44100_128`, { method: 'POST', headers: { 'xi-api-key': S.elevenKey, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error('ElevenLabs: ' + (j.detail?.message || (typeof j.detail === 'string' ? j.detail : '') || r.status));
