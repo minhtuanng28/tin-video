@@ -1,10 +1,10 @@
-import { subtitleWords } from './subtitles.js?v=1';
+import { subtitleWords, speechTokens } from './subtitles.js?v=2';
 import { photoRect } from './photo-fit.js?v=1';
 import {extract, realtyPrompt, group, fits, pronounce} from './realty.js?v=1';
 // Tin → Video · bản cá nhân của Mintun
 // đọc bài → ảnh → Gemini viết kịch bản → fact-check → giọng AI → khớp phụ đề → nhạc + SFX → dựng MP4 (canvas + Mediabunny)
-import { VOICES, PROVIDERS, voiceKey, findVoice, SAMPLE } from './voices.js?v=5';
-import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=6';
+import { VOICES, PROVIDERS, voiceKey, findVoice, SAMPLE, CONSULT_SAMPLE } from './voices.js?v=6';
+import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=7';
 import { TRACKS, renderTrack } from './music.js?v=9';
 import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox, easeBack } from './graphics.js?v=2';
 
@@ -12,7 +12,10 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const FPS = 30, OUTRO = 3.3, INTRO = 1.4, VPAD = 0.25;
 let W = 1080, H = 1920;
-const WPS = { vi: 3.4, en: 2.6 };
+const WPS = { vi: 3.4, en: 2.6, zh: 4.5 };
+const LOCALES = { vi: 'vi-VN', en: 'en-US', zh: 'zh-CN' };
+const VOICE_SETTINGS = { vi: 'voiceVi', en: 'voiceEn', zh: 'voiceZh' };
+const TRANSLATION_TARGETS = { en: 'tiếng Anh', zh: 'tiếng Trung giản thể' };
 
 // ================================================================ settings
 const DEFAULTS = {
@@ -20,7 +23,7 @@ const DEFAULTS = {
   elevenKey: '', elevenModel: 'eleven_v3', azureKey: '', azureRegion: 'southeastasia', fptKey: '', fptSpeed: 0, jinaKey: '',
   channel: 'Mintun', handle: '@mintun', introTag: 'TIN MARKETING', bandText: 'TIN NÓNG', outro: 'Theo dõi để xem tin nóng mỗi ngày',
   wmPos: 'br', wmOpacity: 0.7, pron: 'TP.HCM = Thành phố Hồ Chí Minh\nBĐS = bất động sản',
-  lang: 'vi', aspect: '9:16', voiceVi: 'gemini:Puck', voiceEn: 'gemini:Puck', vGender: 'all', vProvider: 'all', vYoung: true,
+  lang: 'vi', aspect: '9:16', voiceVi: 'gemini:Puck', voiceEn: 'gemini:Puck', voiceZh: 'gemini:Charon', vGender: 'all', vProvider: 'all', vAge: 'all', vConsult: false,
   stylePreset: 'young', accent: 'Northern (Hanoi)', ttsMode: 'whole',
   theme: 'toi-than-hong', font: 'Be Vietnam Pro', sub: 'karaoke', subPos: 'low', color: '#ff5a1f', hl: '#ffd54a', layout: 'box',
   intro: true, band: true, badge: true, wm: true, outroOn: true, stats: true, sfx: true, progress: true,
@@ -75,9 +78,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } }
 async function fetchT(url, ms = 15000, opt = {}) { const c = new AbortController(); const t = setTimeout(() => c.abort(), ms); try { return await fetch(url, { ...opt, signal: c.signal }); } finally { clearTimeout(t); } }
-function countWords(t) { return (t.trim().match(/\S+/g) || []).length; }
+function countWords(t) { return speechTokens(t, S.lang).length; }
 const wps = () => WPS[S.lang] || 3.4;
-const today = () => new Date().toLocaleDateString(S.lang === 'en' ? 'en-US' : 'vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const today = () => new Date().toLocaleDateString(LOCALES[S.lang], { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 // ================================================================ IndexedDB
 function idb() { return new Promise((res, rej) => { const r = indexedDB.open('tinvideo', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
@@ -141,7 +144,8 @@ function initStyle() {
   segInit('#segLen', 'len', v => parseInt(v),()=>{ if (estate()) $('#seconds').value=String(S.len); });
   segInit('#segMode', 'mode');
   $('#vProvider').value = S.vProvider; $('#vProvider').onchange = e => { S.vProvider = e.target.value; saveS(); renderVoices(); };
-  $('#vYoung').checked = !!S.vYoung; $('#vYoung').onchange = e => { S.vYoung = e.target.checked; saveS(); renderVoices(); };
+  $('#vAge').value = S.vAge; $('#vAge').onchange = e => { S.vAge = e.target.value; saveS(); renderVoices(); };
+  $('#vConsult').checked = S.vConsult; $('#vConsult').onchange = e => { S.vConsult = e.target.checked; saveS(); renderVoices(); };
   ['stylePreset', 'accent', 'ttsMode'].forEach(k => bindOpt(k, k));
   bindOpt('font', 'font', () => ensureFont().then(refreshPreview));
   ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages', 'visionMatch', 'stockClips', 'imgFx', 'autoMusic', 'ttsCheck'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
@@ -198,12 +202,13 @@ async function ensureFont(name = S.font) {
 const FF = () => `"${S.font}", "Be Vietnam Pro", system-ui, sans-serif`;
 function updateFactNote() {
   const k = state.article?.kind;
-  $('#factNote').textContent = k === 'topic' ? 'Chủ đề: AI viết từ kiến thức phổ thông, không bịa số liệu cụ thể.' : k === 'own' ? 'Giữ nguyên lời bạn viết, AI chỉ chia cảnh.' : (S.lang === 'en' ? 'AI dịch & kể bằng tiếng Anh, chỉ dùng thông tin trong bài.' : 'AI chỉ dùng thông tin trong bài, không tự thêm số liệu.');
+  $('#factNote').textContent = k === 'topic' ? 'Chủ đề: AI viết từ kiến thức phổ thông, không bịa số liệu cụ thể.' : k === 'own' ? 'Giữ nguyên lời bạn viết, AI chỉ chia cảnh.' : (S.lang === 'zh' ? 'AI dịch sang tiếng Trung giản thể, giữ nguyên dữ kiện.' : S.lang === 'en' ? 'AI dịch & kể bằng tiếng Anh, chỉ dùng thông tin trong bài.' : 'AI chỉ dùng thông tin trong bài, không tự thêm số liệu.');
 }
 
 // ---------------------------------------------------------------- voices
 const hasKey = p => !!({ gemini: S.geminiKey, eleven: S.elevenKey, azure: S.azureKey && S.azureRegion, fpt: S.fptKey, vbee: S.vbeeAppId && S.vbeeToken })[p];
-const curVoiceKey = () => S.lang === 'en' ? S.voiceEn : S.voiceVi;
+const voiceSetting = () => VOICE_SETTINGS[S.lang] || VOICE_SETTINGS.vi;
+const curVoiceKey = () => S[voiceSetting()];
 const myVoiceObjs = () => (S.myVoices || []).map(m => ({ p: m.p, id: m.id, name: m.name, lang: '*', g: m.g || 'm', age: 'young', desc: m.p === 'vbee' ? 'Giọng nhân bản trên Vbee' : 'Giọng nhân bản của bạn', mine: true }));
 const allVoices = () => [...myVoiceObjs(), ...VOICES];
 const findV = k => allVoices().find(v => voiceKey(v) === k);
@@ -211,10 +216,11 @@ const currentVoice = () => findV(curVoiceKey()) || findVoice('gemini:Puck');
 function renderVoices() {
   const box = $('#voiceList'); box.innerHTML = '';
   const sel = curVoiceKey();
+  $('#consultHint').hidden = !S.vConsult;
   $('#myVoiceHint').textContent = (S.myVoices || []).length ? `Bạn có ${S.myVoices.length} giọng nhân bản (nằm đầu danh sách).` : '';
   const list = allVoices().filter(v => (v.lang === '*' || v.lang === S.lang)
     && (S.vGender === 'all' || v.g === S.vGender) && (S.vProvider === 'all' || v.p === S.vProvider || v.mine)
-    && (!S.vYoung || v.age === 'young' || voiceKey(v) === sel))
+    && (S.vAge === 'all' || v.age === S.vAge) && (!S.vConsult || v.consult))
     .sort((a, b) => (voiceKey(b) === sel) - (voiceKey(a) === sel) || (!!b.mine - !!a.mine) || (hasKey(b.p) - hasKey(a.p)) || ((a.star ? 0 : a.rank || 300) - (b.star ? 0 : b.rank || 300)));
   if (!list.length) box.innerHTML = '<div class="muted" style="padding:12px">Không có giọng hợp bộ lọc.</div>';
   list.forEach(v => {
@@ -223,13 +229,13 @@ function renderVoices() {
     const pl = document.createElement('button'); pl.className = 'pl'; pl.textContent = '▶'; pl.title = 'Nghe thử';
     pl.onclick = e => { e.stopPropagation(); previewVoice(v, pl); };
     const mid = document.createElement('div');
-    const tags = [v.g === 'm' ? 'Nam' : 'Nữ', v.accent && (S.lang === 'vi' ? 'giọng ' + v.accent : ''), v.age === 'young' ? 'trẻ' : 'trưởng thành', v.desc].filter(Boolean).join(' · ');
+    const tags = [v.g === 'm' ? 'Nam' : 'Nữ', v.accent && (S.lang === 'vi' ? 'giọng ' + v.accent : ''), v.age === 'young' ? 'trẻ' : 'trung niên', v.desc].filter(Boolean).join(' · ');
     mid.innerHTML = `<b></b> ${v.mine ? '<span class="mine">🎙 giọng của bạn</span>' : v.star ? '<span class="star">★ nên dùng</span>' : v.rank ? `<span class="star">★ #${v.rank} cộng đồng</span>` : ''}<div class="tg"></div>`;
     mid.querySelector('b').textContent = v.name; mid.querySelector('.tg').textContent = tags;
     const pv = document.createElement('span'); pv.className = 'pv'; pv.textContent = PROVIDERS[v.p].name + (hasKey(v.p) ? '' : ' · cần key');
     pv.title = PROVIDERS[v.p].note;
     d.append(pl, mid, pv);
-    d.onclick = () => { S[S.lang === 'en' ? 'voiceEn' : 'voiceVi'] = k; saveS(); state.voice = null; renderVoices(); log(`Chọn giọng ${v.name} (${PROVIDERS[v.p].name}).`); };
+    d.onclick = () => { S[voiceSetting()] = k; saveS(); state.voice = null; renderVoices(); log(`Chọn giọng ${v.name} (${PROVIDERS[v.p].name}).`); };
     box.appendChild(d);
   });
   $('#geminiStyleBox').classList.toggle('hidden', currentVoice().p !== 'gemini');
@@ -237,13 +243,14 @@ function renderVoices() {
 const sampleCache = new Map();
 async function previewVoice(v, btn) {
   if (!hasKey(v.p)) { alert(`Giọng ${v.name} cần key ${PROVIDERS[v.p].name}. Vào ⚙ Cài đặt để dán key.`); return; }
-  const ck = [voiceKey(v), S.lang, S.stylePreset, S.accent].join('|');
+  const consulting = S.vConsult && v.consult;
+  const ck = [voiceKey(v), S.lang, S.stylePreset, S.accent, consulting, S.channel, S.ttsModel, S.elevenModel, S.fptSpeed].join('|');
   const a = $('#voiceSample');
   try {
     btn.textContent = '…'; btn.disabled = true;
     let url = sampleCache.get(ck);
     if (!url) {
-      const r = await synth(SAMPLE[S.lang](S.channel || 'Mintun'), v);
+      const r = await synth(consulting ? CONSULT_SAMPLE[S.lang] : SAMPLE[S.lang](S.channel || 'Mintun'), v, consulting ? 'consulting' : S.stylePreset);
       url = URL.createObjectURL(encodeWav(r.buffer)); sampleCache.set(ck, url);
     }
     a.src = url; await a.play();
@@ -922,6 +929,7 @@ const SCRIPT_SCHEMA = { type: 'OBJECT', properties: {
 const SCHEMA_NOTES = { ...SCRIPT_SCHEMA, properties: { ...SCRIPT_SCHEMA.properties, notes: { type: 'ARRAY', items: { type: 'STRING' } } } };
 
 function langRule() {
+  if (S.lang === 'zh') return '- NGÔN NGỮ: viết toàn bộ lời đọc, headline, caption và hashtag bằng tiếng Quan thoại tự nhiên, chữ Trung giản thể. Giữ nguyên dữ kiện, số liệu và tên riêng.';
   return S.lang === 'en'
     ? '- NGÔN NGỮ: viết TOÀN BỘ lời đọc, headline, caption, hashtag bằng tiếng Anh Mỹ tự nhiên cho khán giả mạng xã hội Mỹ. Nguồn có thể là tiếng Việt: dịch trung thành, giữ đúng số liệu (đổi đơn vị tiền sang cách nói tiếng Anh, vd "28 billion dong").'
     : '- NGÔN NGỮ: tiếng Việt. Viết để ĐỌC THÀNH TIẾNG: câu ngắn, đời thường, không viết tắt (TP.HCM → Thành phố Hồ Chí Minh, BĐS → bất động sản, % → phần trăm), số tiền ghi rõ đơn vị.';
@@ -934,14 +942,14 @@ function scriptPrompt() {
     ? `- Chỉ dùng thông tin có trong bài. Không bịa, không thêm số liệu, tên người, trích dẫn ngoài bài.\n- Nhắc nguồn đúng 1 lần ở cảnh 2 hoặc 3 (vd “theo ${state.article.site}”).`
     : kind === 'topic'
       ? '- KHÔNG có bài nguồn: viết video chia sẻ kiến thức/nhận định về chủ đề dựa trên hiểu biết phổ thông, chắc chắn. Không bịa số liệu cụ thể, tên người, trích dẫn. Không nhắc nguồn.'
-      : '- Người dùng đã TỰ VIẾT lời đọc: GIỮ NGUYÊN TỪNG CHỮ (chỉ sửa lỗi chính tả rõ ràng' + (S.lang === 'en' ? ', hoặc dịch sát nghĩa sang tiếng Anh nếu lời gốc là tiếng Việt' : '') + '). Chỉ chia thành cảnh theo ý, đặt headline, chọn ảnh. Bỏ qua yêu cầu về số chữ.';
+      : '- Người dùng đã TỰ VIẾT lời đọc: GIỮ NGUYÊN TỪNG CHỮ (chỉ sửa lỗi chính tả rõ ràng' + (TRANSLATION_TARGETS[S.lang] ? ', hoặc dịch sát nghĩa sang ' + TRANSLATION_TARGETS[S.lang] + ' nếu lời gốc là tiếng Việt' : '') + '). Chỉ chia thành cảnh theo ý, đặt headline, chọn ảnh. Bỏ qua yêu cầu về số chữ.';
   return `Bạn là biên tập viên video ngắn (TikTok/Reels/Shorts) cho kênh "${S.channel}".
 Nhiệm vụ: chuyển nội dung thành kịch bản lời đọc cho video dài khoảng ${len} giây.
 
 QUY TẮC
 ${estate() ? realtyPrompt(estate()) : src}
 ${langRule()}
-- Tổng lời đọc khoảng ${words} chữ (±10%), chia ${nScenes} cảnh. Mỗi cảnh 1–2 câu ngắn, đọc dưới 9 giây.
+- Tổng lời đọc khoảng ${words} ${S.lang === 'zh' ? 'ký tự tiếng Trung' : 'chữ'} (±10%), chia ${nScenes} cảnh. Mỗi cảnh 1–2 câu ngắn, đọc dưới 9 giây.
 - Cảnh 1 là HOOK: một câu gây tò mò, nêu điều bất ngờ hoặc quan trọng nhất, không chào hỏi.
 - Cảnh cuối: chốt ý + câu kết (mặc định: một câu hỏi gợi người xem bình luận).
 - "headline": chữ lớn trên màn hình, 2–7 chữ, khác lời đọc, như tít báo, không dấu chấm cuối, không viết hoa toàn bộ.
@@ -1183,8 +1191,11 @@ function srtTime(t) { const ms = Math.max(0, Math.round(t * 1000)); const h = Ma
 function buildSrt(words, off = 0) {
   const cues = []; let cur = [];
   const flush = () => { if (cur.length) cues.push(cur); cur = []; };
-  words.forEach((w, k) => { cur.push(w); const nx = words[k + 1]; if (cur.length >= 8 || /[.!?…:;]$/.test(w.w) || (/,$/.test(w.w) && cur.length >= 4) || !nx || nx.start - w.end > 0.45 || nx.scene !== w.scene) flush(); });
-  return cues.map((c, i) => `${i + 1}\n${srtTime(c[0].start - off)} --> ${srtTime(Math.min(c.at(-1).end + 0.05, cues[i + 1] ? cues[i + 1][0].start - 0.01 : 1e9) - off)}\n${c.map(w => w.w).join(' ')}\n`).join('\n');
+  words.forEach((w, k) => { cur.push(w); const nx = words[k + 1]; if (cur.length >= 8 || /[.!?…:;。！？；：]$/.test(w.w) || (/,$/.test(w.w) && cur.length >= 4) || !nx || nx.start - w.end > 0.45 || nx.scene !== w.scene) flush(); });
+  return cues.map((c, i) => {
+    const text = c.map((w, j) => (j && (S.lang !== 'zh' || w.spaceBefore) ? ' ' : '') + w.w).join('');
+    return `${i + 1}\n${srtTime(c[0].start - off)} --> ${srtTime(Math.min(c.at(-1).end + 0.05, cues[i + 1] ? cues[i + 1][0].start - 0.01 : 1e9) - off)}\n${text}\n`;
+  }).join('\n');
 }
 async function voiceOver(scenes, title) {
   const v = currentVoice();
@@ -1450,7 +1461,7 @@ function applyPron(text) {
     const esc = from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     try { t = t.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, 'gu'), to); } catch {}
   });
-  return estate() && S.lang !== "en" ? pronounce(t) : t;
+  return estate() && S.lang === 'vi' ? pronounce(t) : t;
 }
 /** Giọng trả phí (ElevenLabs, Azure, FPT…): hỏi trước, báo số ký tự sẽ bị tính. */
 function paidOk(v, scenes) {
@@ -1469,10 +1480,10 @@ async function synthScenes(scenes, spoken, v) {
   } else buffer = (await synth(spoken.join('\n\n'), v)).buffer;
   return { buffer, raw };
 }
-async function synth(text, v) {
-  if (v.p === 'gemini') return { buffer: await geminiTTS(text, v.id) };
+async function synth(text, v, stylePreset = S.stylePreset) {
+  if (v.p === 'gemini') return { buffer: await geminiTTS(text, v.id, stylePreset) };
   if (v.p === 'eleven') return await elevenTTS(text, v.id);
-  if (v.p === 'azure') return { buffer: await azureTTS(text, v.id) };
+  if (v.p === 'azure') return { buffer: await azureTTS(text, v) };
   if (v.p === 'fpt') return { buffer: await fptTTS(text, v.id) };
   if (v.p === 'vbee') return { buffer: await vbeeTTS(text, v.id) };
   throw new Error('Giọng không hợp lệ');
@@ -1499,11 +1510,13 @@ async function vbeeTTS(text, voiceCode) {
   }
   throw new Error('Vbee tạo giọng quá lâu.');
 }
-async function geminiTTS(text, voiceName) {
-  const lang = S.lang === 'en' ? 'en' : 'vi';
-  const locale = lang === 'en' ? 'en-US' : 'vi-VN';
-  const style = (STYLE_PRESETS[S.stylePreset] || STYLE_PRESETS.young)[lang];
-  const delivery = lang === 'en' ? `American English, ${style}` : `Vietnamese with a ${S.accent} accent, ${style}`;
+async function geminiTTS(text, voiceName, stylePreset) {
+  const lang = S.lang;
+  const locale = lang === 'zh' ? 'cmn-CN' : LOCALES[lang];
+  const preset = STYLE_PRESETS[stylePreset] || STYLE_PRESETS.young;
+  const style = preset[lang] || preset.en;
+  const language = { vi: `Vietnamese with a ${S.accent} accent`, en: 'American English', zh: 'Mandarin Chinese' }[lang];
+  const delivery = `${language}, ${style}`;
   const j = await gemini(S.ttsModel, model => {
     // Gemini 3.8 đọc nguyên văn phần text. Model preview cũ nhận chỉ dẫn trong prompt.
     const part = /^gemini-3\.8(?:-|$)/i.test(model)
@@ -1530,10 +1543,12 @@ async function elevenTTS(text, voiceId) {
   if (!r.ok) throw new Error('ElevenLabs: ' + (j.detail?.message || (typeof j.detail === 'string' ? j.detail : '') || r.status));
   return { buffer: await decodeAny(b64ToBytes(j.audio_base64), 'audio/mpeg'), alignment: j.alignment || j.normalized_alignment };
 }
-async function azureTTS(text, voiceId) {
+async function azureTTS(text, { id: voiceId, style, role }) {
   if (!S.azureKey || !S.azureRegion) throw new Error('Cần Azure Speech key + vùng (⚙ Cài đặt → Các nguồn giọng khác).');
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="${voiceId.slice(0, 5)}"><voice name="${voiceId}">${esc(text).replace(/\n\n/g, '<break time="350ms"/>')}</voice></speak>`;
+  const transcript = esc(text).replace(/\n\n/g, '<break time="350ms"/>');
+  const delivery = style ? `<mstts:express-as style="${style}"${role ? ` role="${role}"` : ''}>${transcript}</mstts:express-as>` : transcript;
+  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="${voiceId.slice(0, 5)}"><voice name="${voiceId}">${delivery}</voice></speak>`;
   const r = await fetch(`https://${S.azureRegion}.tts.speech.microsoft.com/cognitiveservices/v1`, { method: 'POST', headers: { 'Ocp-Apim-Subscription-Key': S.azureKey, 'Content-Type': 'application/ssml+xml', 'X-Microsoft-OutputFormat': 'audio-24khz-96kbitrate-mono-mp3' }, body: ssml });
   if (!r.ok) throw new Error('Azure: ' + r.status + ' ' + (await r.text()).slice(0, 160));
   return await decodeAny(new Uint8Array(await r.arrayBuffer()), 'audio/mpeg');
@@ -1560,7 +1575,13 @@ function concatBuffers(bufs, gap = 0.22) {
 // ================================================================ timing
 function tokenize(scenes) {
   const words = []; let full = '';
-  scenes.forEach((s, si) => { if (si) full += '\n\n'; const re = /\S+/g; let m; while ((m = re.exec(s.text))) words.push({ w: m[0], scene: si, off: full.length + m.index }); full += s.text; });
+  scenes.forEach((s, si) => {
+    if (si) full += '\n\n';
+    for (const token of speechTokens(s.text, S.lang)) {
+      words.push({ w: token[0], scene: si, off: full.length + token.index, spaceBefore: /\s/.test(s.text[token.index - 1] || '') });
+    }
+    full += s.text;
+  });
   return { words, full };
 }
 function wordWeight(w) {
@@ -1650,7 +1671,7 @@ function alignSpan(ws, F, T0, T1) {
   const B = [];
   ws.forEach((w, i) => {
     if (i === ws.length - 1) return;
-    const major = /[.!?…]$/.test(w.w) || ws[i + 1].scene !== w.scene, minor = /[,;:—–-]$/.test(w.w);
+    const major = /[.!?…。！？]$/.test(w.w) || ws[i + 1].scene !== w.scene, minor = /[,;:—–，、；：-]$/.test(w.w);
     if (major || minor) B.push({ i, e: C[i + 1] / CT, wgt: ws[i + 1].scene !== w.scene ? 1.6 : major ? 1 : 0.55 });
   });
   const J = pz.map(p => { const mid = (p.a + p.b) / 2; const dc = pk.filter(t => t < mid).length; return { ...p, h: 0.6 * dc / M + 0.4 * (mid - T0) / Math.max(0.1, T1 - T0) }; });
@@ -1700,7 +1721,7 @@ function computeTiming(scenes, buffer, raw = {}) {
   words.forEach(w => { w.start += off + so; w.end += off + so; });
   vis.forEach(v => { v.start += off; v.end += off; });
   const voiceEnd = off + buffer.duration;
-  return { words: subtitleWords(words, scenes), scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? OUTRO : 0.4) };
+  return { words: subtitleWords(words, scenes, S.lang), scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? OUTRO : 0.4) };
 }
 function legacyTiming(scenes, buffer, raw = {}) {
   const { words } = tokenize(scenes), nS = scenes.length;
@@ -1733,7 +1754,7 @@ function legacyTiming(scenes, buffer, raw = {}) {
   words.forEach(w => { w.start += off; w.end += off; });
   vis.forEach(v => { v.start += off; v.end += off; });
   const voiceEnd = off + buffer.duration;
-  return { words: subtitleWords(words, scenes), scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? OUTRO : 0.4) };
+  return { words: subtitleWords(words, scenes, S.lang), scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? OUTRO : 0.4) };
 }
 function estimateTiming(scenes) {
   let t = introDur() + VPAD; const words = [], vis = [];
@@ -1742,7 +1763,7 @@ function estimateTiming(scenes) {
     vis.push({ start: si === 0 ? introDur() : st, end: t + 0.2 }); t += 0.2;
   });
   for (const word of words) { word.start += +S.subOffset || 0; word.end += +S.subOffset || 0; }
-  return { words: subtitleWords(words, scenes), scenes: vis, voiceStart: introDur() + VPAD, voiceEnd: t, intro: introDur(), outroStart: t + 0.35, duration: t + 0.35 + (S.outroOn ? OUTRO : 0.4) };
+  return { words: subtitleWords(words, scenes, S.lang), scenes: vis, voiceStart: introDur() + VPAD, voiceEnd: t, intro: introDur(), outroStart: t + 0.35, duration: t + 0.35 + (S.outroOn ? OUTRO : 0.4) };
 }
 
 // ================================================================ produce
@@ -2225,7 +2246,7 @@ function drawCaptions(t, tl, L, th) {
     const txt = w.w.replace(/[,.;:]$/, ''); ctx.strokeText(txt, 0, 0); ctx.fillStyle = wi % 2 ? S.hl : '#fff'; ctx.fillText(txt, 0, 0); ctx.restore(); return;
   }
   ctx.font = `800 ${70 * s}px ${FF()}`; ctx.textBaseline = 'middle';
-  const space = ctx.measureText(' ').width, maxW = Math.min(W - 140 * s, 1500 * s);
+  const space = S.lang === 'zh' ? 0 : ctx.measureText(' ').width, maxW = Math.min(W - 140 * s, 1500 * s);
   const items = grp.map(i => ({ i, ww: ctx.measureText(words[i].w).width }));
   const widthOf = arr => arr.reduce((a, x, k) => a + x.ww + (k ? space : 0), 0);
   let lines;
@@ -2536,7 +2557,7 @@ $('#btnLabExport').onclick = async () => {
 // ---- danh sách giọng của tôi
 function addMyVoice(m) {
   S.myVoices = (S.myVoices || []).filter(x => !(x.p === m.p && x.id === m.id)); S.myVoices.unshift(m);
-  S[S.lang === 'en' ? 'voiceEn' : 'voiceVi'] = m.p + ':' + m.id; state.voice = null; saveS(); renderVoices(); renderMine();
+  S[voiceSetting()] = m.p + ':' + m.id; state.voice = null; saveS(); renderVoices(); renderMine();
 }
 function renderMine() {
   const box = $('#labMine'); box.innerHTML = '';
@@ -2546,7 +2567,7 @@ function renderMine() {
     const l = document.createElement('div'); l.innerHTML = '<p><b></b></p><div class="q"></div>'; l.querySelector('b').textContent = m.name;
     l.querySelector('.q').textContent = `${PROVIDERS[m.p]?.name || m.p} · ${m.g === 'f' ? 'nữ' : 'nam'} · mã ${m.id}`;
     const c = document.createElement('div'); c.className = 'ctl';
-    c.append(btn('Dùng giọng này', () => { S[S.lang === 'en' ? 'voiceEn' : 'voiceVi'] = m.p + ':' + m.id; S.voiceSource = 'ai'; saveS(); renderVoices(); updateVSrc(); log('Chọn giọng ' + m.name, 'o'); }),
+    c.append(btn('Dùng giọng này', () => { S[voiceSetting()] = m.p + ':' + m.id; S.voiceSource = 'ai'; saveS(); renderVoices(); updateVSrc(); log('Chọn giọng ' + m.name, 'o'); }),
       btn('Xoá khỏi app', () => { S.myVoices = S.myVoices.filter(x => x !== m); saveS(); renderVoices(); renderMine(); }));
     d.append(l, c); box.appendChild(d);
   });

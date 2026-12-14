@@ -334,7 +334,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         <div class="row" style="margin-bottom:10px;gap:6px"><select id="presetSel" class="grow"><option value="">Bộ cấu hình: đang dùng (chưa lưu tên)</option></select>
           <button id="btnPresetSave" class="sm" title="Lưu giọng, giao diện, nhạc, đồ hoạ… hiện tại thành một bộ có tên">💾 Lưu bộ</button><button id="btnPresetDel" class="sm" title="Xoá bộ đang chọn">🗑</button></div>
         <div class="two">
-          <div><label>Ngôn ngữ video</label><div class="seg" id="segLang"><button data-v="vi">Tiếng Việt</button><button data-v="en">English (US)</button></div></div>
+          <div><label>Ngôn ngữ video</label><div class="seg" id="segLang"><button data-v="vi">Tiếng Việt</button><button data-v="en">English (US)</button><button data-v="zh">Tiếng Trung (Quan thoại)</button></div></div>
           <div><label>Khổ video</label><div class="seg" id="segAspect"><button data-v="9:16">9:16</button><button data-v="4:5">4:5</button><button data-v="1:1">1:1</button><button data-v="16:9">16:9</button></div></div>
         </div>
 
@@ -342,9 +342,11 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         <div class="row">
           <div class="seg" id="segGender"><button data-v="all">Tất cả</button><button data-v="m">Nam</button><button data-v="f">Nữ</button></div>
           <select id="vProvider" style="width:auto"><option value="all">Mọi nguồn</option><option value="gemini">Gemini (dùng key sẵn có)</option><option value="eleven">ElevenLabs</option><option value="azure">Azure</option><option value="fpt">FPT.AI</option></select>
-          <label class="ck" style="margin:0"><input type="checkbox" id="vYoung"> Chỉ giọng trẻ</label>
+          <select id="vAge" aria-label="Độ tuổi giọng" style="width:auto"><option value="all">Mọi độ tuổi</option><option value="young">Giọng trẻ</option><option value="mid">Giọng trung niên</option></select>
+          <label class="ck" style="margin:0"><input type="checkbox" id="vConsult"> Tư vấn · có gói miễn phí</label>
         </div>
         <div class="row" style="margin-top:8px"><button id="btnLab" class="sm" style="border-color:#7c3aed;color:#d8b4fe">🎙 Giọng của tôi – thu mẫu &amp; nhân bản giọng</button><span class="hint" id="myVoiceHint"></span></div>
+        <div class="hint" id="consultHint" hidden>Gemini 3.8 Flash TTS và Azure Speech F0 có hạn mức miễn phí, đều cần API key. Nhãn độ tuổi mô tả chất giọng. Với Gemini, chọn kiểu đọc “Tư vấn chuyên nghiệp”.</div>
         <div class="voices" id="voiceList"></div>
         <audio id="voiceSample" class="hidden"></audio>
         <div id="geminiStyleBox" class="three" style="margin-top:4px">
@@ -665,6 +667,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=32"></script>
+<script type="module" src="app.js?v=33"></script>
 </body>
 </html>

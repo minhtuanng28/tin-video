@@ -46,6 +46,7 @@ export const FEEDS = [
 ];
 
 export const STYLE_PRESETS = {
+  consulting: { name: 'Tư vấn chuyên nghiệp', vi: 'calm, experienced Vietnamese advisor, warm and clear delivery, measured pace', en: 'calm, experienced American advisor, warm and clear delivery, measured pace', zh: 'calm, experienced Mandarin-speaking advisor, warm and clear delivery, measured pace' },
   property: {name:'Chuyên gia bất động sản',vi:'calm authoritative property advisor, measured pace, precise numbers and place names',en:'confident property advisor'},
   luxury: {name:'Tư vấn cao cấp',vi:'warm refined luxury home advisor, clear unhurried articulation',en:'warm luxury home advisor'},
   cinema: {name:'Điện ảnh',vi:'cinematic documentary narrator with subtle dramatic pauses',en:'cinematic documentary narrator'},
