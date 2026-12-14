@@ -1,3 +1,4 @@
+import { subtitleWords } from './subtitles.js?v=1';
 import { photoRect } from './photo-fit.js?v=1';
 import {extract, realtyPrompt, group, fits, pronounce} from './realty.js?v=1';
 // Tin → Video · bản cá nhân của Mintun
@@ -68,7 +69,7 @@ function busy(on) {
   if (on) stopPreview();
   $('#scenes').inert = on;
   $('#btnPlayPreview').disabled = on;
-  ['#readProject', '#btnHistory', '#btnAddScene', '#btnCover', '#btnVoiceOnly', '#btnVoiceExport', '#btnRead', '#btnScript', '#btnScriptLocal', '#btnRender', '#btnRerender', '#btnRescript', '#btnUsePaste', '#btnUseTopic', '#btnUseOwn', '#btnDirector'].forEach(s => { const b = $(s); if (b) b.disabled = on; });
+  ['#readProject', '#btnHistory', '#btnAddScene', '#btnCover', '#btnVoiceOnly', '#btnVoiceExport', '#btnRead', '#btnScript', '#btnScriptLocal', '#btnRender', '#btnRerender', '#btnSubOnly', '#btnRescript', '#btnUsePaste', '#btnUseTopic', '#btnUseOwn', '#btnDirector'].forEach(s => { const b = $(s); if (b) b.disabled = on; });
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -1335,7 +1336,22 @@ function renderScenes() {
     const info = document.createElement('span');
     const st = document.createElement('input'); st.placeholder = 'Số nổi bật (vd 28 tỷ)'; st.value = s.stat || ''; st.oninput = () => { s.stat = st.value.trim(); };
     const upd = () => info.textContent = `${countWords(ta.value)} chữ · ~${(countWords(ta.value) / wps()).toFixed(1)}s`;
-    ta.oninput = () => { s.text = ta.value; state.voice = null; if (state.recs[i]) { state.recs[i] = null; recSt.textContent = 'lời đã sửa – thu lại'; recSt.className = 'recst'; } upd(); updateCount(); }; upd();
+    const sub = document.createElement('details'), label = document.createElement('summary');
+    const edit = document.createElement('textarea');
+    label.textContent = 'Sửa riêng phụ đề · giữ giọng';
+    edit.value = s.subtitle ?? s.text;
+    edit.setAttribute('aria-label', 'Phụ đề cảnh ' + (i+1));
+    const reset = document.createElement('button');
+    reset.type = 'button'; reset.className = 'sm'; reset.textContent = 'Dùng lại lời đọc';
+    edit.oninput = () => {
+      if (edit.value.trim() && edit.value.trim() !== s.text.trim()) s.subtitle = edit.value.trim();
+      else delete s.subtitle;
+    };
+    edit.onchange = () => { edit.value = s.subtitle || s.text; drawTimeline(); saveProject(); };
+    reset.onclick = () => { edit.value = s.text; edit.oninput(); edit.onchange(); };
+    sub.open = !!s.subtitle;
+    sub.append(label, edit, reset);
+    ta.oninput = () => { s.text = ta.value; if (!s.subtitle) edit.value = s.text; state.voice = null; if (state.recs[i]) { state.recs[i] = null; recSt.textContent = 'lời đã sửa – thu lại'; recSt.className = 'recst'; } upd(); updateCount(); }; upd();
     const recB = document.createElement('button'); recB.className = 'sm'; recB.textContent = '🎙 Thu'; recB.onclick = () => openPrompter(i, false);
     const recSt = document.createElement('span'); recSt.className = 'recst' + (state.recs[i] ? ' ok' : '');
     recSt.textContent = state.recs[i] ? `✓ đã thu ${state.recs[i].duration.toFixed(1)}s` : 'chưa thu';
@@ -1364,7 +1380,7 @@ function renderScenes() {
       }
       mid.append(trim);
     }
-    meta.append(info, st, recWrap); mid.append(hl, ta, meta, vizEditor(s, setThumb));
+    meta.append(info, st, recWrap); mid.append(hl, ta, sub, meta, vizEditor(s, setThumb));
     const act = document.createElement('div'); act.className = 'act';
     act.append(btn('↑', () => { if (i > 0) { [sc.scenes[i - 1], sc.scenes[i]] = [sc.scenes[i], sc.scenes[i - 1]]; [state.recs[i - 1], state.recs[i]] = [state.recs[i], state.recs[i - 1]]; state.voice = null; renderScenes(); saveProject(); } }), btn('✕', () => { sc.scenes.splice(i, 1); state.recs.splice(i, 1); state.voice = null; renderScenes(); saveProject(); }));
     row.append(th, mid, act); box.appendChild(row);
@@ -1667,7 +1683,7 @@ function computeTiming(scenes, buffer, raw = {}) {
   words.forEach(w => { w.start += off + so; w.end += off + so; });
   vis.forEach(v => { v.start += off; v.end += off; });
   const voiceEnd = off + buffer.duration;
-  return { words, scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? OUTRO : 0.4) };
+  return { words: subtitleWords(words, scenes), scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? OUTRO : 0.4) };
 }
 function legacyTiming(scenes, buffer, raw = {}) {
   const { words } = tokenize(scenes), nS = scenes.length;
@@ -1700,7 +1716,7 @@ function legacyTiming(scenes, buffer, raw = {}) {
   words.forEach(w => { w.start += off; w.end += off; });
   vis.forEach(v => { v.start += off; v.end += off; });
   const voiceEnd = off + buffer.duration;
-  return { words, scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? OUTRO : 0.4) };
+  return { words: subtitleWords(words, scenes), scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? OUTRO : 0.4) };
 }
 function estimateTiming(scenes) {
   let t = introDur() + VPAD; const words = [], vis = [];
@@ -1709,11 +1725,19 @@ function estimateTiming(scenes) {
     vis.push({ start: si === 0 ? introDur() : st, end: t + 0.2 }); t += 0.2;
   });
   for (const word of words) { word.start += +S.subOffset || 0; word.end += +S.subOffset || 0; }
-  return { words, scenes: vis, voiceStart: introDur() + VPAD, voiceEnd: t, intro: introDur(), outroStart: t + 0.35, duration: t + 0.35 + (S.outroOn ? OUTRO : 0.4) };
+  return { words: subtitleWords(words, scenes), scenes: vis, voiceStart: introDur() + VPAD, voiceEnd: t, intro: introDur(), outroStart: t + 0.35, duration: t + 0.35 + (S.outroOn ? OUTRO : 0.4) };
 }
 
 // ================================================================ produce
 $('#btnRender').onclick = () => produce(false);
+$('#btnSubOnly').onclick = () => {
+  if (!state.voice || !state.script) return alert('Cần giọng đọc của lần dựng hiện tại để lấy mốc phụ đề.');
+  const tl = computeTiming(state.script.scenes, state.voice.buffer, state.voice.raw);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([buildSrt(tl.words)], {type:'text/plain;charset=utf-8'}));
+  a.download = slug(state.script.title || 'video') + '.srt';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
 $('#btnRerender').onclick = () => produce(true);
 async function produce(keepVoice) {
   const sc = state.script; if (!sc?.scenes?.length) return;
@@ -1726,24 +1750,27 @@ async function produce(keepVoice) {
     if (missing.length) return alert('Chọn ảnh cho cảnh ' + missing.join(', ') + ' trước khi dựng.');
   }
   const v = currentVoice(), src = S.voiceSource;
+  const spoken = sc.scenes.map(s => applyPron(s.text));
+  const key = JSON.stringify([spoken, voiceKey(v), S.lang, S.stylePreset, S.accent, S.ttsMode, S.ttsModel, S.elevenModel, S.fptSpeed]);
+  if (keepVoice && (!state.voice || state.voice.key !== (src === 'ai' ? key : src === 'record' ? 'rec' : 'file')))
+    return alert('Giọng hoặc lời đọc đã thay đổi. Đã dừng để tránh tốn token. Hãy khôi phục cài đặt cũ hoặc dựng mới.');
   if (src === 'record' && sc.scenes.some((_, i) => !state.recs[i])) return alert('Còn cảnh chưa thu giọng. Bấm 🎙 ở từng cảnh hoặc “Thu lần lượt tất cả cảnh”.');
   if (src === 'file' && !state.voiceFile) return alert('Chưa chọn file giọng đọc.');
-  if (src === 'ai' && !hasKey(v.p)) return alert(`Giọng ${v.name} cần key ${PROVIDERS[v.p].name}. Vào ⚙ Cài đặt, hoặc chọn giọng Gemini.`);
+  if (!keepVoice && src === 'ai' && !hasKey(v.p)) return alert(`Giọng ${v.name} cần key ${PROVIDERS[v.p].name}. Vào ⚙ Cài đặt, hoặc chọn giọng Gemini.`);
   if (src === 'ai' && !keepVoice && !paidOk(v, sc.scenes)) return;
   busy(true); resetPipe(['tts', 'sync', 'mix', 'render']);
   ['#dl', '#dlAudio', '#dlCover'].forEach(s => $(s).classList.add('hidden'));
   $('#out').classList.add('hidden'); $('#stage').classList.remove('hidden');
   try {
-    const spoken = sc.scenes.map(s => applyPron(s.text));
-    const key = JSON.stringify([spoken, voiceKey(v), S.lang, S.stylePreset, S.accent, S.ttsMode, S.ttsModel, S.elevenModel, S.fptSpeed]);
-    if (src === 'record') {
+    if (keepVoice) { pipe('tts', 'done'); log('Giữ giọng đã có · không gọi AI.'); }
+    else if (src === 'record') {
       const c = concatBuffers(state.recs.slice(0, sc.scenes.length), 0.28);
       state.voice = { buffer: c.buffer, raw: { marks: c.marks }, key: 'rec' }; pipe('tts', 'done');
       log(`Giọng tự thu: ${c.buffer.duration.toFixed(1)}s, ${sc.scenes.length} cảnh.`, 'o');
     } else if (src === 'file') {
       state.voice = { buffer: state.voiceFile.buffer, raw: {}, key: 'file' }; pipe('tts', 'done');
       log(`Giọng từ file ${state.voiceFile.name}: ${state.voiceFile.buffer.duration.toFixed(1)}s – tự khớp phụ đề theo khoảng lặng.`, 'o');
-    } else if (!keepVoice || !state.voice || state.voice.key !== key) {
+    } else {
       pipe('tts', 'run'); status(`Đang tạo giọng ${v.name}…`, 0.45);
       const { buffer, raw } = await synthScenes(sc.scenes, spoken, v);
       const expect = sc.scenes.reduce((a, s) => a + countWords(s.text), 0) / wps();
@@ -1751,7 +1778,7 @@ async function produce(keepVoice) {
       if (buffer.duration < expect * 0.5) log('Giọng đọc ngắn bất thường – có thể AI đọc thiếu. Thử “Từng cảnh”.', 'w');
       state.voice = { buffer, raw, key }; pipe('tts', 'done');
       const a = $('#dlAudio'); a.href = URL.createObjectURL(encodeWav(buffer)); a.classList.remove('hidden');
-    } else { pipe('tts', 'done'); log('Dùng lại giọng đọc cũ.'); }
+    }
     pipe('sync', 'run');
     const tl = computeTiming(sc.scenes, state.voice.buffer, state.voice.raw); state.timeline = tl; drawTimeline();
     pipe('sync', 'done');
@@ -1769,7 +1796,7 @@ async function produce(keepVoice) {
     status(`Xong! Video ${tl.duration.toFixed(1)}s · ${S.aspect} · ${(blob.size / 1e6).toFixed(1)} MB`, 1);
     log('Hoàn tất video.' + (state.runUsage && Object.keys(state.runUsage).length ? ' Gemini dùng ' + usageLine(state.runUsage) + ' cho video này.' : ''), 'o'); showCaption(); $('#btnRerender').classList.remove('hidden'); saveProject(true);
     state.lastVideo = { blob, script: JSON.stringify(sc), duration: tl.duration, aspect: S.aspect, project: state.projectId, sent: !!state.mktReviewId }; deskReady();
-    if (!estate() && S.autoDesk && !isMktProject(state.projectId) && !sc.unverified && !state.autoFull && LSget('bdb_api_url')) loadDeskTuyen().then(() => sendToDesk());
+    if (!keepVoice && !estate() && S.autoDesk && !isMktProject(state.projectId) && !sc.unverified && !state.autoFull && LSget('bdb_api_url')) loadDeskTuyen().then(() => sendToDesk());
     return blob;
   } catch (e) {
     console.error(e); status('Lỗi: ' + e.message, 0); log(e.message, 'e'); if (!state.autoFull) alert(e.message);
