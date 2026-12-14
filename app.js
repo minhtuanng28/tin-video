@@ -353,12 +353,15 @@ function filterImgs(list) {
 }
 const proxied = (src, w = 1440) => (src.startsWith('blob:') || src.startsWith('data:')) ? src : 'https://wsrv.nl/?url=' + encodeURIComponent(src) + `&w=${w}&output=jpg&q=85`;
 
+const isMktProject = id => typeof id === 'string' && id.startsWith('mkt-');
+const mktReviewReceipt = value => typeof value === 'string' && /^[a-z0-9_-]{1,100}$/i.test(value) ? value : '';
 function setArticle(a, keepScript = false) {
   stopPreview();
   for (const im of state.images) if (im.own && im.src.startsWith('blob:')) URL.revokeObjectURL(im.src);
   if (!state.autoFull) state.desk = null;
   selectedScene = 0; editTiming = null; seekVersion++;
   state.lastVideo = null;
+  state.mktReviewId = '';
   $('#step4').classList.add('hidden');
   state.article = { kind: a.kind || 'article', url: a.url || '', title: a.title, text: a.text, site: a.kind === 'article' ? (hostOf(a.url) || 'nguồn tự nhập') : '' };
   state.images = (a.images || []).map(im => ({ on: true, ...im }));
@@ -1475,8 +1478,8 @@ async function produce(keepVoice) {
     const dl = $('#dl'); dl.href = url; dl.download = slug(sc.title || state.article.title) + '.mp4'; dl.classList.remove('hidden');
     status(`Xong! Video ${tl.duration.toFixed(1)}s · ${S.aspect} · ${(blob.size / 1e6).toFixed(1)} MB`, 1);
     log('Hoàn tất video.' + (state.runUsage && Object.keys(state.runUsage).length ? ' Gemini dùng ' + usageLine(state.runUsage) + ' cho video này.' : ''), 'o'); showCaption(); $('#btnRerender').classList.remove('hidden'); saveProject(true);
-    state.lastVideo = { blob, script: JSON.stringify(sc), duration: tl.duration, aspect: S.aspect, sent: false }; deskReady();
-    if (S.autoDesk && !sc.unverified && !state.autoFull && LSget('bdb_api_url')) loadDeskTuyen().then(() => sendToDesk());
+    state.lastVideo = { blob, script: JSON.stringify(sc), duration: tl.duration, aspect: S.aspect, project: state.projectId, sent: !!state.mktReviewId }; deskReady();
+    if (S.autoDesk && !isMktProject(state.projectId) && !sc.unverified && !state.autoFull && LSget('bdb_api_url')) loadDeskTuyen().then(() => sendToDesk());
     return blob;
   } catch (e) {
     console.error(e); status('Lỗi: ' + e.message, 0); log(e.message, 'e'); if (!state.autoFull) alert(e.message);
@@ -1988,7 +1991,12 @@ async function sendToDesk() {
     v.sent = true; b.textContent = '✓ Đã gửi';
     deskMsg('✓ ' + (r.thong_bao || 'Đã gửi') + '. Mở Học viện → phòng MKT → Bàn duyệt để xem.', 'ok');
     log('Đã gửi video sang Bàn duyệt (' + r.id + ').', 'o');
-    notifyHost({ type: 'tv-sent', id: r.id, post: desk?.post || '', title: sc.title });
+    const receipt = mktReviewReceipt(r.id);
+    if (isMktProject(v.project) && state.projectId === v.project && receipt) {
+      state.mktReviewId = receipt;
+      await saveProject(true);
+    }
+    notifyHost({ type: 'tv-sent', id: r.id, project: v.project, post: desk?.post || '', title: sc.title });
     return true;
   } catch (e) {
     b.disabled = false; b.textContent = '📤 Gửi lại';
@@ -2288,7 +2296,7 @@ async function saveProject(rendered = false) {
     id: state.projectId, time: Date.now(), aspect: S.aspect,
     mix: {bgmVol:S.bgmVol, subOffset:S.subOffset},
     title: state.script.title || state.article.title, article: state.article,
-    images, script: structuredClone(state.script)
+    images, script: structuredClone(state.script), ...(state.mktReviewId ? { mktReviewId: state.mktReviewId } : {})
   };
   // Đọc và ghi trong cùng giao dịch để giữ cả bản nháp ở các tab khác.
   try {
@@ -2300,6 +2308,7 @@ async function saveProject(rendered = false) {
       const list = req.result || [];
       const previous = list.find(x => x.id === item.id);
       item.renderedAt = rendered ? item.time : previous?.renderedAt;
+      if (!item.mktReviewId && previous?.mktReviewId) item.mktReviewId = previous.mktReviewId;
       store.put([item, ...list.filter(x => x.id !== item.id)].slice(0, 40), 'projects');
     };
     db.close();
@@ -2323,7 +2332,7 @@ $('#btnHistory').onclick = async () => {
   $('#dlgHist').showModal();
 };
 $('#btnCloseHist').onclick = () => $('#dlgHist').close();
-function openProject(p) {
+function openProject(p, receipt = '') {
   if (p.aspect && p.aspect !== S.aspect) {
     const button = $$('#segAspect button').find(b => b.dataset.v === p.aspect);
     button?.click();
@@ -2337,6 +2346,10 @@ function openProject(p) {
   const images = p.images.map(im => im.blob ? { ...im, src: URL.createObjectURL(im.blob) } : im);
   setArticle({ ...p.article, images }, true);
   state.script = structuredClone(p.script); state.projectId = p.id; state.recs = [];
+  if (isMktProject(p.id)) {
+    state.mktReviewId = mktReviewReceipt(p.mktReviewId) || mktReviewReceipt(receipt);
+    if (state.mktReviewId) notifyHost({ type: 'tv-mkt-receipt', project: p.id, id: state.mktReviewId });
+  }
   for (const scene of state.script.scenes) if (!images[scene.image]) scene.image = -1;
   showScript(); status('Đã mở bản nháp. Bạn có thể chỉnh sửa và dựng video.', 0.4); log('Mở lại: ' + p.title, 'o');
 }
@@ -2555,7 +2568,7 @@ async function handleParams() {
     }
   }
   const tab = k => $(`#srcTabs [data-k="${k}"]`).click();
-  if (project) { const p = ((await idbGet('projects')) || []).find(x => x.id === project); if (p) openProject(p); else log('Không tìm thấy video trong lịch sử.', 'w'); }
+  if (project) { const p = ((await idbGet('projects')) || []).find(x => x.id === project); if (p) openProject(p, P.get('mktReview')); else log('Không tìm thấy video trong lịch sử.', 'w'); }
   else if (url) { tab('link'); $('#url').value = url; if (auto && !full) { await readArticle(); if (state.article && S.geminiKey) writeScript(); } }
   else if (topic) { tab('topic'); $('#topicText').value = topic; if (auto) { setArticle({ kind: 'topic', url: '', title: topic.slice(0, 100), text: topic, images: [] }); if (S.geminiKey && !full) writeScript(); } }
   else if (P.get('mode') === 'own') tab('own');
