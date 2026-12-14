@@ -64,7 +64,7 @@ label.ck{display:flex;gap:8px;align-items:center;color:var(--text);font-size:14p
 .news li span{color:var(--muted);font-size:12px;white-space:nowrap}
 .imgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:10px}
 .imgs .im{position:relative;aspect-ratio:16/10;border-radius:10px;overflow:hidden;border:2px solid transparent;cursor:pointer;background:#000}
-.imgs .im img{width:100%;height:100%;object-fit:cover;display:block}
+.imgs .im img{width:100%;height:100%;object-fit:contain;display:block}
 .imgs .im.off{opacity:.3}
 .imgs .im.on{border-color:var(--accent)}
 .imgs .im .ix{position:absolute;left:5px;top:5px;background:#000a;font-size:11px;padding:1px 6px;border-radius:6px}
@@ -91,7 +91,7 @@ label.ck{display:flex;gap:8px;align-items:center;color:var(--text);font-size:14p
 .scene{display:grid;grid-template-columns:110px 1fr auto;gap:12px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--panel2)}
 @media(max-width:600px){.scene{grid-template-columns:90px 1fr}.scene .act{grid-column:1/-1;flex-direction:row!important}}
 .scene .th{aspect-ratio:9/12;border-radius:8px;overflow:hidden;background:#000;cursor:pointer;position:relative}
-.scene .th img{width:100%;height:100%;object-fit:cover}
+.scene .th img{width:100%;height:100%;object-fit:contain}
 .scene .th span{position:absolute;bottom:4px;left:4px;right:4px;font-size:10px;background:#000b;border-radius:5px;padding:2px 4px;text-align:center}
 .scene .hl{font-weight:700;margin-bottom:6px}
 .scene textarea{min-height:60px}
@@ -363,7 +363,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         <div class="three">
           <div><label>Màu nhấn</label><input type="color" id="o_color"></div>
           <div><label>Màu chữ đang đọc</label><input type="color" id="o_hl"></div>
-          <div><label>Kiểu ảnh</label><select id="o_layout"><option value="box">Ảnh giữa + nền mờ</option><option value="full">Ảnh tràn màn hình</option></select></div>
+          <div><label>Kiểu ảnh</label><select id="o_layout"><option value="box">Ảnh nguyên tỷ lệ · khung giữa</option><option value="full">Ảnh nguyên tỷ lệ · vừa khung</option></select></div>
         </div>
 
         <div class="sec">💰 Kiểm soát chi phí <span class="muted" style="font-weight:400;text-transform:none">· tắt bớt nếu muốn tiết kiệm token Gemini</span></div>
@@ -399,7 +399,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
             <label class="ck"><input type="checkbox" id="o_stats"> Thẻ số liệu nổi bật (đếm số)</label>
             <label class="ck"><input type="checkbox" id="o_sfx"> Tiếng “vút” khi chuyển cảnh, “tách” khi đồ hoạ hiện</label>
             <label class="ck"><input type="checkbox" id="o_progress"> Thanh tiến độ</label>
-            <label class="ck"><input type="checkbox" id="o_imgFx"> Hiệu ứng ảnh (vệt sáng, viền tối, ánh màu)</label>
+            <label class="ck"><input type="checkbox" id="o_imgFx"> Hiệu ứng ảnh (dịch nhẹ, vệt sáng, viền tối, ánh màu)</label>
 
           </div>
         </div>
@@ -664,6 +664,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=29"></script>
+<script type="module" src="app.js?v=30"></script>
 </body>
 </html>

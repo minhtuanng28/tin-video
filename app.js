@@ -1,3 +1,4 @@
+import { photoRect } from './photo-fit.js?v=1';
 import {extract, realtyPrompt, group, fits, pronounce} from './realty.js?v=1';
 // Tin → Video · bản cá nhân của Mintun
 // đọc bài → ảnh → Gemini viết kịch bản → fact-check → giọng AI → khớp phụ đề → nhạc + SFX → dựng MP4 (canvas + Mediabunny)
@@ -565,7 +566,7 @@ function filterImgs(list) {
   }
   return out;
 }
-const proxied = (src, w = 1440) => (src.startsWith('blob:') || src.startsWith('data:')) ? src : 'https://wsrv.nl/?url=' + encodeURIComponent(src) + `&w=${w}&output=jpg&q=85`;
+const proxied = (src, w = 1440) => (src.startsWith('blob:') || src.startsWith('data:')) ? src : 'https://wsrv.nl/?url=' + encodeURIComponent(src) + `&w=${w}&we&output=jpg&q=85`;
 
 const isMktProject = id => typeof id === 'string' && id.startsWith('mkt-');
 const mktReviewReceipt = value => typeof value === 'string' && /^[a-z0-9_-]{1,100}$/i.test(value) ? value : '';
@@ -1890,6 +1891,24 @@ function coverDraw(c, img, x, y, w, h, zoom = 1, fx = 0.5, fy = 0.5) {
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, sc = Math.max(w / iw, h / ih) * zoom, dw = iw * sc, dh = ih * sc;
   c.drawImage(img, x + (w - dw) * fx, y + (h - dh) * fy, dw, dh);
 }
+function drawPhoto(im, L, th, progress, si) {
+  const img = im.el;
+  const x = L.full ? 0 : L.bx, y = L.full ? 0 : L.imgTop;
+  const w = L.full ? W : L.bw, h = L.full ? H : L.imgBot - y;
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  // Keep wide photos and square plans between the title and lower captions.
+  const reserve = L.full && H > W && iw >= ih && L.capY > H / 2 && S.sub !== 'off';
+  const top = reserve ? L.imgTop : y;
+  const bottom = reserve ? L.capY - 120 * L.s : y + h;
+  const rect = photoRect(iw, ih, x, top, w, bottom - top, S.imgFx ? progress : 0.5, si % 2 ? -1 : 1);
+  if (rect.width < W || rect.height < H) {
+    if (im.blur) ctx.drawImage(im.blur, 0, 0, W, H);
+    ctx.fillStyle = im.blur ? (th.dark ? 'rgba(0,0,0,0.52)' : 'rgba(255,255,255,0.62)') : th.bg;
+    ctx.fillRect(0, 0, W, H);
+  }
+  // Keep sharp corners intact for plans, legends and price tables.
+  ctx.drawImage(img, rect.x, rect.y, rect.width, rect.height);
+}
 function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); }
 function wrap(c, text, maxW) {
   const words = text.split(/\s+/).filter(Boolean), lines = []; let cur = '';
@@ -1927,21 +1946,23 @@ function drawVizScene(P, si, t, tl, alpha, L) {
 function drawVisual(P, si, t, tl, alpha, L) {
   if (vizOf(P.script.scenes[si])) return drawVizScene(P, si, t, tl, alpha, L);
   const sv = tl.scenes[si], im = sceneImage(P, si), th = T();
-  const p = Math.min(1, Math.max(0, (t - sv.start) / Math.max(0.5, sv.end - sv.start))), kind = si % 4;
-  let zoom = kind === 0 ? 1 + 0.12 * p : kind === 1 ? 1.12 - 0.1 * p : 1.1, fx = kind === 2 ? 0.2 + 0.6 * p : kind === 3 ? 0.8 - 0.6 * p : 0.5;
-  if (im?.clip) { zoom = 1.02 + 0.03 * p; fx = 0.5; }
+  const p = Math.min(1, Math.max(0, (t - sv.start) / Math.max(0.5, sv.end - sv.start)));
+  const zoom = 1.02 + 0.03 * p; // moving clips only
   ctx.save(); ctx.globalAlpha = alpha;
   if (!im) {
     const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, S.color); g.addColorStop(1, th.bg); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     ctx.globalAlpha = alpha * 0.08; ctx.fillStyle = th.dark ? '#fff' : '#000';
     for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(W * (0.2 + 0.15 * i) + p * 60 * L.s, H * (0.3 + 0.08 * (i % 3)), (120 + 40 * i) * L.s, 0, 7); ctx.fill(); }
+  } else if (!im.clip) {
+    drawPhoto(im, L, th, p, si);
+    if (S.imgFx && !L.full) imgFx(t - sv.start, L.bx, L.imgTop, L.bw, L.imgBot - L.imgTop, si);
   } else if (L.full) {
-    coverDraw(ctx, im.el, 0, 0, W, H, zoom, fx, 0.5);
+    coverDraw(ctx, im.el, 0, 0, W, H, zoom);
   } else {
     ctx.drawImage(im.blur, 0, 0, W, H);
     ctx.fillStyle = th.dark ? 'rgba(0,0,0,0.45)' : 'rgba(255,255,255,0.55)'; ctx.fillRect(0, 0, W, H);
     const bh = L.imgBot - L.imgTop;
-    ctx.save(); rr(ctx, L.bx, L.imgTop, L.bw, bh, 28 * L.s); ctx.clip(); coverDraw(ctx, im.el, L.bx, L.imgTop, L.bw, bh, zoom, fx, 0.5); ctx.restore();
+    ctx.save(); rr(ctx, L.bx, L.imgTop, L.bw, bh, 28 * L.s); ctx.clip(); coverDraw(ctx, im.el, L.bx, L.imgTop, L.bw, bh, zoom); ctx.restore();
     if (S.imgFx) { ctx.save(); rr(ctx, L.bx, L.imgTop, L.bw, bh, 28 * L.s); ctx.clip(); imgFx(t - sv.start, L.bx, L.imgTop, L.bw, bh, si); ctx.restore(); }
     ctx.lineWidth = 4 * L.s; ctx.strokeStyle = th.dark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.12)'; rr(ctx, L.bx, L.imgTop, L.bw, bh, 28 * L.s); ctx.stroke();
   }
@@ -1972,7 +1993,9 @@ function drawFrame(t, tl, P = proj()) {
   let si = tl.scenes.findIndex(s => t >= s.start && t < s.end); if (si < 0) si = t < tl.scenes[0].start ? 0 : n - 1;
   const tin = t - tl.scenes[si].start, X = 0.4;
   if (si > 0 && tin < X) {
-    const e = ease(tin / X), kind = S.trans === 'fade' ? 'fade' : ['slide', 'zoom', 'wipe', 'fade'][si % 4];
+    const incoming = sceneImage(P, si);
+    const photo = incoming && !incoming.clip && !vizOf(P.script.scenes[si]);
+    const e = ease(tin / X), kind = S.trans === 'fade' || photo ? 'fade' : ['slide', 'zoom', 'wipe', 'fade'][si % 4];
     drawVisual(P, si - 1, t, tl, 1, L);
     ctx.save();
     if (kind === 'slide') { ctx.translate((1 - e) * W * 0.6, 0); drawVisual(P, si, t, tl, Math.min(1, e * 1.6), L); }
@@ -2203,7 +2226,8 @@ async function coverBlob() {
   setSize(); await ensureFont();
   const L = lay(), s = L.s, th = T(), P = proj(); const im = sceneImage(P, 0);
   ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
-  if (im) coverDraw(ctx, im.el, 0, 0, W, H, 1.05, 0.5, 0.5);
+  if (im?.clip) coverDraw(ctx, im.el, 0, 0, W, H, 1.05);
+  else if (im) drawPhoto(im, { full: true }, th, 0.5, 0);
   const g = ctx.createLinearGradient(0, H * 0.3, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.92)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   drawTopBar(P, L, { ...th, dark: true });
   const title = state.script.title || state.script.scenes[0].headline;
