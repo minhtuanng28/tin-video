@@ -156,6 +156,13 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
 #timeline label{display:grid;grid-template-columns:auto 1fr 46px;align-items:center;gap:10px}
 #timeline .row button{padding:5px 10px}
 @media(max-width:640px){#step3{min-width:0;max-width:100%}}
+#estate{background:#17171e;padding:14px;border:1px solid var(--line);border-radius:14px;margin:12px 0}
+#estate summary{cursor:pointer;color:#ffbc89;font-weight:700}
+#estate :is(textarea,select,button,input[type=file]){margin:5px 0 10px}
+#facts>div{display:grid;gap:6px;align-items:center;margin:10px 0;border-bottom:1px solid var(--line)}
+#facts textarea{min-height:58px}
+@media(min-width:800px){#facts>div{grid-template-columns:1fr 2fr 150px}}
+#estate [hidden],#segLen [hidden],#estate[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -185,11 +192,12 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
           <button data-k="vo">🎙 Chỉ giọng đọc</button>
         </div>
         <div data-pane="project" class="hidden">
+          <div class="row"><select id="library" class="grow" aria-label="Kho dự án"></select><button id="openEstate">Mở hồ sơ</button></div>
           <label for="projectUrl">Link trang giới thiệu hoặc trang sản phẩm</label>
           <input type="url" id="projectUrl" placeholder="https://…">
           <div class="row" style="margin:12px 0">
-            <select id="angle" class="grow" aria-label="Góc giới thiệu"><option>Tổng quan dự án</option><option>Loại hình sản phẩm</option></select>
-            <select id="seconds" style="width:auto" aria-label="Thời lượng dự kiến"><option value="60">60 giây</option><option value="90">90 giây</option></select>
+            <select id="angle" class="grow" aria-label="Góc giới thiệu"><option>Tổng quan dự án</option><option>Loại hình sản phẩm</option><option>Vị trí và kết nối</option><option>Góc nhìn đầu tư</option><option>Chính sách bán hàng</option><option>Tiện ích và phong cách sống</option><option>Tiến độ</option><option>Góc riêng</option></select>
+            <select id="seconds" style="width:auto" aria-label="Thời lượng dự kiến"><option value="60">60 giây</option><option value="75">75 giây</option><option value="90">90 giây</option></select>
           </div>
           <label for="focusProduct">Trọng tâm video</label>
           <input id="focusProduct" maxlength="240" placeholder="Ví dụ căn hộ 2 phòng ngủ, nhấn vào mặt bằng và tiện ích">
@@ -245,6 +253,43 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
       <section class="card hidden" id="step2">
         <h2><span class="n">2</span>Nội dung &amp; ảnh</h2>
         <p class="sub" id="artTitle"></p>
+        <button id="mktEstate" class="hidden">Đối chiếu lời chiến dịch với website dự án</button>
+        <section id="estate" hidden>
+          <details open>
+            <summary>Hồ sơ dự án · kiểm tra trước khi viết</summary>
+            <p class="hint">Trích từ trang đã đọc. Chọn “Đã đối chiếu” sau khi kiểm tra tài liệu chính thức. Dòng trống có thể bổ sung thủ công.</p>
+            <div id="facts"></div>
+            <label for="extra">Nguồn bổ sung, bảng hàng, chính sách và ngày hiệu lực</label>
+            <textarea id="extra" maxlength="16000" placeholder="Dán thông tin kèm nguồn. Chỉ dùng tài liệu bạn được phép gửi cho Gemini."></textarea>
+            <input id="material" type="file" accept=".csv,.txt,.md,.pdf">
+            <button id="importMaterial" class="sm">Thêm TXT, CSV, Markdown hoặc đọc PDF bằng Gemini</button>
+            <label class="ck"><input type="checkbox" id="confirmedExtra"> Đã đối chiếu nội dung bổ sung</label>
+            <div class="row"><button id="saveEstate">Lưu hồ sơ trên máy</button><span id="savedEstate" role="status"></span></div>
+          </details>
+          <h3>Định hướng video</h3>
+          <p class="hint">Đổi góc và trọng tâm ở bước 1, sau đó viết lại mà không cần đọc lại trang.</p>
+          <label for="customer">Khán giả</label>
+          <select id="customer"><option>Khách mua ở và nhà đầu tư</option><option>Khách mua ở</option><option>Nhà đầu tư</option><option>Khách mua kinh doanh</option></select>
+          <label for="writing">Cách viết</label>
+          <select id="writing"><option value="auto">AI tự viết</option><option value="brief">Viết theo định hướng</option><option value="draft">Dùng kịch bản có sẵn</option></select>
+          <div id="draftBox" hidden>
+            <select id="edit" aria-label="Quyền sửa lời"><option value="keep">Giữ nguyên lời, chỉ ghi chú sai lệch</option><option value="fix">Chỉ sửa số liệu và chính tả</option><option value="polish">Tối ưu toàn bộ lời đọc</option></select>
+            <textarea id="original" rows="7" maxlength="10000" placeholder="Dán lời đọc. Xuống dòng để tách cảnh."></textarea>
+          </div>
+          <label for="direction">Ý tưởng, giọng văn, lời mời cuối video</label>
+          <textarea id="direction" maxlength="1200" placeholder="Mở bằng câu hỏi. Nhấn mạnh vị trí ven sông và kết nối Hà Nội. Không nói giá."></textarea>
+          <p class="hint">Mỗi kịch bản dự án có bước AI đối chiếu nguồn. Khi giữ nguyên lời, thời lượng theo bản gốc. Xem lại số liệu và quyền sử dụng ảnh trước khi phát hành.</p>
+          <details><summary>Tạo nhiều bản nháp từ hồ sơ này</summary>
+            <textarea id="batchIdeas" placeholder="Mỗi dòng một góc, tối đa 5 dòng. Ví dụ&#10;Tổng quan&#10;Liền kề&#10;Shophouse"></textarea>
+            <button id="makeBatch">Viết lần lượt & lưu Lịch sử</button>
+            <button id="stopBatch" hidden>Dừng sau bản này</button>
+            <p class="hint" id="batchStatus">Mỗi bản dùng Gemini để viết, kiểm tra và ghép ảnh. Chưa tạo giọng hoặc gửi duyệt.</p>
+            <button id="listFilms">Chọn bản đã duyệt trên máy</button>
+            <div id="filmList"></div>
+            <button id="exportFilms">Xuất các MP4 vào thư mục</button>
+            <p id="filmStatus" class="hint">Dùng Chrome hoặc Edge trên máy tính. Chỉ chọn bản đã kiểm tra số liệu và ảnh.</p>
+          </details>
+        </section>
         <div class="art" id="artText"></div>
         <label>Ảnh dùng cho video <span class="muted">(bấm để bật/tắt · ảnh có nhãn “web” là ảnh miễn phí bản quyền tìm trên mạng)</span></label>
         <div class="imgs" id="imgs"></div>
@@ -259,7 +304,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         <div class="two" style="margin-top:6px">
           <div>
             <label>Độ dài video</label>
-            <div class="seg" id="segLen"><button data-v="30">30s</button><button data-v="60">60s</button><button data-v="90">90s</button></div>
+            <div class="seg" id="segLen"><button data-v="30">30s</button><button data-v="60">60s</button><button data-v="75" hidden>75s</button><button data-v="90">90s</button></div>
           </div>
           <div>
             <label>Chế độ</label>
@@ -619,6 +664,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=28"></script>
+<script type="module" src="app.js?v=29"></script>
 </body>
 </html>

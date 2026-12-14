@@ -83,3 +83,15 @@ Mẹo: thêm `?url=<link bài>` vào cuối địa chỉ web để điền sẵn
 - Bản quyền ảnh và nội dung thuộc tòa soạn gốc; video luôn ghi nguồn.
 
 Giấy phép thư viện: `lib/mediabunny.min.mjs` theo MPL-2.0 (xem `lib/MEDIABUNNY-LICENSE`).
+
+## Video bất động sản
+
+Mở `?mode=project`, nhập link công khai, góc và 60, 75 hoặc 90 giây. Tham số `site` chỉ điền sẵn đường dẫn. Bấm **Đọc trang & lấy ảnh** để gửi URL qua Jina hoặc AllOrigins. Ứng dụng đọc một trang, giới hạn 16.000 ký tự và tối đa 24 ảnh. Website chặn truy cập hoặc tải ảnh bằng JavaScript có thể thiếu dữ liệu.
+
+Ở bước 2, mở hồ sơ để đối chiếu từng dòng với tài liệu chính thức. Phần trích tự động tìm dòng có nhãn quen thuộc và có thể bỏ sót. Lưu ý các bảng giá chỉ áp dụng cho phân khu hoặc đợt cụ thể. Có thể thêm CSV, TXT, Markdown hoặc PDF (PDF được gửi đến Gemini sau xác nhận). Không gửi dữ liệu khách hàng. Văn bản bổ sung, lời gốc và dữ liệu trang được gửi cho Gemini khi viết hoặc kiểm tra. Ghép ảnh bằng AI gửi ảnh thu nhỏ. Đối chiếu với nguồn không chứng minh nguồn là chính xác.
+
+Ba cách viết gồm tự viết, viết theo định hướng và dùng lời gốc. Với giữ nguyên lời, xuống dòng để chia cảnh. Thời lượng là mục tiêu, phụ thuộc giọng và số chữ. Chọn **Từng cảnh** để tái sử dụng tối đa 32 đoạn âm thanh gần đây trên trình duyệt. Hãy kiểm tra ảnh, quyền sử dụng, thông tin và chính sách trước khi gửi duyệt. Video dự án không tự gửi duyệt.
+
+**Lưu hồ sơ trên máy** cập nhật theo URL trong IndexedDB, lưu liên kết ảnh nguồn và tệp tự thêm. Mở lại trong Kho dự án. Lịch sử lưu riêng từng bản nháp. Khi làm nhiều video, tạo tối đa 5 bản mỗi đợt, kiểm tra và chỉnh từng bản trong Lịch sử, chọn lại bản muốn xuất. Chọn thư mục bằng Chrome hoặc Edge máy tính trong tab riêng. Tạo giọng có thể phát sinh chi phí. Đối với chiến dịch MKT, nhập một URL vào nguồn và lời đọc trong Phòng MKT, mở video rồi chọn đối chiếu lời chiến dịch ở bước 2. Luồng này giữ mã chiến dịch và không xuất hàng loạt.
+
+Chạy kiểm thử bằng `node --test tests/realty.test.mjs` với Node 24.
