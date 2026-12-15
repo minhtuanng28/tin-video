@@ -383,10 +383,11 @@ html:has(#mediaPicker[open]){overflow:hidden}
         <div class="sec">Giọng đọc</div>
         <div class="row">
           <div class="seg" id="segGender"><button data-v="all">Tất cả</button><button data-v="m">Nam</button><button data-v="f">Nữ</button></div>
-          <select id="vProvider" style="width:auto"><option value="all">Mọi nguồn</option><option value="gemini">Gemini (dùng key sẵn có)</option><option value="eleven">ElevenLabs</option><option value="azure">Azure</option><option value="fpt">FPT.AI</option></select>
+          <select id="vProvider" style="width:auto"><option value="all">Mọi nguồn</option><option value="gemini">Gemini (dùng key sẵn có)</option><option value="eleven">ElevenLabs</option><option value="chirp">Google Chirp 3 HD</option><option value="azure">Azure</option><option value="fpt">FPT.AI</option></select>
           <select id="vAge" aria-label="Độ tuổi giọng" style="width:auto"><option value="all">Mọi độ tuổi</option><option value="young">Giọng trẻ</option><option value="mid">Giọng trung niên</option></select>
           <label class="ck" style="margin:0"><input type="checkbox" id="vConsult"> Tư vấn · có gói miễn phí</label>
         </div>
+        <div class="row" style="margin-top:8px"><button class="sm" id="tryChirp">Nghe 4 giọng Việt · Chirp 3 HD</button><span class="hint">Mẫu Google miễn phí, không cần key</span></div>
         <div class="row" style="margin-top:8px"><button id="btnLab" class="sm" style="border-color:#7c3aed;color:#d8b4fe">🎙 Giọng của tôi – thu mẫu &amp; nhân bản giọng</button><span class="hint" id="myVoiceHint"></span></div>
         <div class="hint" id="consultHint" hidden>Gemini 3.8 Flash TTS và Azure Speech F0 có hạn mức miễn phí, đều cần API key. Nhãn độ tuổi mô tả chất giọng. Với Gemini, chọn kiểu đọc “Tư vấn chuyên nghiệp”.</div>
         <div class="voices" id="voiceList"></div>
@@ -605,6 +606,9 @@ html:has(#mediaPicker[open]){overflow:hidden}
     </fieldset>
     <fieldset>
       <legend>Các nguồn giọng khác (tuỳ chọn)</legend>
+      <label for="chirpKey">Google Cloud Text-to-Speech · Chirp 3 HD</label>
+      <input type="password" id="chirpKey" autocomplete="off" placeholder="Khóa Google Cloud riêng · chỉ giữ tới khi tải lại trang">
+      <p class="hint"><a href="https://console.cloud.google.com/apis/library/texttospeech.googleapis.com" target="_blank" rel="noopener">Bật API</a> · <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Tạo khóa</a> · <a href="https://cloud.google.com/text-to-speech/pricing" target="_blank" rel="noopener">Giá</a>. Cần bật thanh toán. Giới hạn khóa cho Cloud Text-to-Speech API và https://minhtuanng28.github.io/*.</p>
       <div class="two">
         <div><label>ElevenLabs API key</label><input id="s_elevenKey" type="password" autocomplete="off"></div>
         <div><label>Model ElevenLabs</label><select id="s_elevenModel"><option>eleven_v3</option><option>eleven_multilingual_v2</option><option>eleven_flash_v2_5</option><option>eleven_turbo_v2_5</option></select></div>
@@ -733,6 +737,6 @@ html:has(#mediaPicker[open]){overflow:hidden}
   <div id="mediaCount" class="muted" role="status"></div>
   <div id="mediaGrid"></div>
 </dialog>
-<script type="module" src="app.js?v=38"></script>
+<script type="module" src="app.js?v=39"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import {voices as chirpVoices, chunks, chirpAudio} from './chirp.js?v=1';
 import {planTools, evidence, pairBoxes, matchWarning} from './studio.js?v=1';
 import { subtitleWords, speechTokens } from './subtitles.js?v=2';
 import { photoRect, bestSource, sharpenEdges } from './photo-fit.js?v=2';
@@ -94,8 +95,12 @@ const dlg = $('#dlg');
 const FIELDS = ['fallbackModels', 'ttsFallbackModels', 'pixabayKey', 'pexelsKey', 'geminiKey', 'textModel', 'ttsModel', 'elevenKey', 'elevenModel', 'azureKey', 'azureRegion', 'fptKey', 'fptSpeed', 'jinaKey', 'vbeeAppId', 'vbeeToken', 'channel', 'handle', 'introTag', 'bandText', 'outro', 'cta', 'wmPos', 'wmOpacity', 'pron'];
 const LSget = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const LSset = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
-function fillSettings() { FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k] ?? ''; }); $('#s_bdbUrl').value = LSget('bdb_api_url'); $('#s_bdbKey').value = LSget('bdb_key'); try { renderUsage(); } catch {} }
+let chirpKey = '';
+PROVIDERS.chirp = {name:'Google Cloud',note:'Mẫu có sẵn miễn phí. Tạo giọng theo lời riêng cần khóa Cloud TTS.'};
+function fillSettings() { $('#chirpKey').value=chirpKey; FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k] ?? ''; }); $('#s_bdbUrl').value = LSget('bdb_api_url'); $('#s_bdbKey').value = LSget('bdb_key'); try { renderUsage(); } catch {} }
 function readSettings() {
+  chirpKey=$('#chirpKey').value.trim();
+  $('#chirpKey').value='';
   if ($('#s_geminiKey').value.trim() !== S.geminiKey) exhausted.clear();
   FIELDS.forEach(k => { const el = $('#s_' + k); if (!el) return; S[k] = (el.type === 'range' || el.type === 'number') ? (parseFloat(el.value) || 0) : (el.tagName === 'TEXTAREA' ? el.value : el.value.trim()); });
   const u = $('#s_bdbUrl').value.trim(), k = $('#s_bdbKey').value.trim();
@@ -216,13 +221,21 @@ function updateFactNote() {
 }
 
 // ---------------------------------------------------------------- voices
-const hasKey = p => !!({ gemini: S.geminiKey, eleven: S.elevenKey, azure: S.azureKey && S.azureRegion, fpt: S.fptKey, vbee: S.vbeeAppId && S.vbeeToken })[p];
+const hasKey = p => !!({ chirp: chirpKey, gemini: S.geminiKey, eleven: S.elevenKey, azure: S.azureKey && S.azureRegion, fpt: S.fptKey, vbee: S.vbeeAppId && S.vbeeToken })[p];
 const voiceSetting = () => VOICE_SETTINGS[S.lang] || VOICE_SETTINGS.vi;
 const curVoiceKey = () => S[voiceSetting()];
 const myVoiceObjs = () => (S.myVoices || []).map(m => ({ p: m.p, id: m.id, name: m.name, lang: '*', g: m.g || 'm', age: 'young', desc: m.p === 'vbee' ? 'Giọng nhân bản trên Vbee' : 'Giọng nhân bản của bạn', mine: true }));
-const allVoices = () => [...myVoiceObjs(), ...VOICES];
+const allVoices = () => [...myVoiceObjs(), ...chirpVoices, ...VOICES];
 const findV = k => allVoices().find(v => voiceKey(v) === k);
 const currentVoice = () => findV(curVoiceKey()) || findVoice('gemini:Puck');
+$('#tryChirp').onclick=()=>{
+  if(state.busy)return;
+  if(S.lang!=='vi') $('#segLang [data-v="vi"]').click();
+  $('#segGender [data-v="all"]').click();
+  S.vProvider=$('#vProvider').value='chirp';
+  S.vAge=$('#vAge').value='all';
+  saveS(); renderVoices(); $('#voiceList').scrollTop=0;
+};
 function renderVoices() {
   const box = $('#voiceList'); box.innerHTML = '';
   const sel = curVoiceKey();
@@ -251,7 +264,14 @@ function renderVoices() {
   $('#geminiStyleBox').classList.toggle('hidden', currentVoice().p !== 'gemini');
 }
 const sampleCache = new Map();
+const officialSample=new Audio();
 async function previewVoice(v, btn) {
+  officialSample.pause();
+  if(v.p==='chirp'){
+    officialSample.src='https://docs.cloud.google.com/static/text-to-speech/docs/audio/'+v.id+'.wav';
+    try { await officialSample.play(); } catch { log('Không tải được mẫu giọng Google.', 'w'); }
+    return;
+  }
   if (!hasKey(v.p)) { alert(`Giọng ${v.name} cần key ${PROVIDERS[v.p].name}. Vào ⚙ Cài đặt để dán key.`); return; }
   const consulting = S.vConsult && v.consult;
   const ck = [voiceKey(v), S.lang, S.stylePreset, S.accent, consulting, S.channel, S.ttsModel, S.elevenModel, S.fptSpeed].join('|');
@@ -1813,6 +1833,13 @@ async function synthScenes(scenes, spoken, v) {
 async function synth(text, v, stylePreset = S.stylePreset) {
   if (v.p === 'gemini') return { buffer: await geminiTTS(text, v.id, stylePreset) };
   if (v.p === 'eleven') return await elevenTTS(text, v.id);
+  if (v.p === 'chirp') {
+    const buffers=[];
+    for (const part of chunks(text)) {
+      buffers.push(await decodeAny(b64ToBytes(await chirpAudio(chirpKey,v.id,part)),'audio/mpeg'));
+    }
+    return {buffer:buffers.length===1 ? buffers[0] : concatBuffers(buffers,.1).buffer};
+  }
   if (v.p === 'azure') return { buffer: await azureTTS(text, v) };
   if (v.p === 'fpt') return { buffer: await fptTTS(text, v.id) };
   if (v.p === 'vbee') return { buffer: await vbeeTTS(text, v.id) };
