@@ -93,6 +93,8 @@ label.ck{display:flex;gap:8px;align-items:center;color:var(--text);font-size:14p
 .scene .th{aspect-ratio:9/12;border-radius:8px;overflow:hidden;background:#000;cursor:pointer;position:relative}
 .scene .th img{width:100%;height:100%;object-fit:contain}
 .scene .th span{position:absolute;bottom:4px;left:4px;right:4px;font-size:10px;background:#000b;border-radius:5px;padding:2px 4px;text-align:center}
+#photoAudit>div{display:grid;gap:6px;margin:10px 0;max-height:220px;overflow:auto}
+#photoAudit button{text-align:left;white-space:normal;justify-content:flex-start;line-height:1.5}
 .scene .hl{font-weight:700;margin-bottom:6px}
 .scene textarea{min-height:60px}
 .scene .act{display:flex;flex-direction:column;gap:6px}
@@ -365,7 +367,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
         <div class="three">
           <div><label>Màu nhấn</label><input type="color" id="o_color"></div>
           <div><label>Màu chữ đang đọc</label><input type="color" id="o_hl"></div>
-          <div><label>Kiểu ảnh</label><select id="o_layout"><option value="box">Ảnh nguyên tỷ lệ · khung giữa</option><option value="full">Ảnh nguyên tỷ lệ · vừa khung</option></select></div>
+          <div><label>Kiểu ảnh</label><select id="o_layout"><option value="box">Ảnh nguyên tỷ lệ · khung giữa</option><option value="full">Vừa khung lớn nhất · giữ đủ ảnh</option></select></div>
         </div>
 
         <div class="sec">💰 Kiểm soát chi phí <span class="muted" style="font-weight:400;text-transform:none">· tắt bớt nếu muốn tiết kiệm token Gemini</span></div>
@@ -401,7 +403,9 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
             <label class="ck"><input type="checkbox" id="o_stats"> Thẻ số liệu nổi bật (đếm số)</label>
             <label class="ck"><input type="checkbox" id="o_sfx"> Tiếng “vút” khi chuyển cảnh, “tách” khi đồ hoạ hiện</label>
             <label class="ck"><input type="checkbox" id="o_progress"> Thanh tiến độ</label>
-            <label class="ck"><input type="checkbox" id="o_imgFx"> Hiệu ứng ảnh (dịch nhẹ, vệt sáng, viền tối, ánh màu)</label>
+            <label class="ck"><input type="checkbox" id="o_photoSharp"> Tăng nét nhẹ khi phóng ảnh nhỏ</label>
+            <label class="ck"><input type="checkbox" id="o_photoMotion"> Dịch ảnh nhẹ trong khoảng trống</label>
+            <label class="ck"><input type="checkbox" id="o_imgFx"> Vệt sáng, viền tối và ánh màu</label>
 
           </div>
         </div>
@@ -432,6 +436,11 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
           <label>Nhạc nền<input id="tl_bgmVol" type="range" min="0" max="0.5" step="0.01"><output></output></label>
           <label>Lệch phụ đề<input id="tl_subOffset" type="range" min="-0.6" max="0.6" step="0.05"><output></output></label>
         </div>
+        <div class="row">
+          <button type="button" class="sm" id="checkPhotos">Kiểm tra ảnh · 0 token</button>
+          <small class="muted">Tìm ảnh mờ, trùng hoặc thiếu. Chọn kết quả để tới cảnh.</small>
+        </div>
+        <div id="photoAudit" role="status"></div>
         <div id="scenes"></div>
         <div class="row">
           <button id="btnAddScene" class="sm">+ Thêm cảnh</button>
@@ -667,6 +676,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=33"></script>
+<script type="module" src="app.js?v=34"></script>
 </body>
 </html>

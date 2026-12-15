@@ -1,5 +1,5 @@
 import { subtitleWords, speechTokens } from './subtitles.js?v=2';
-import { photoRect } from './photo-fit.js?v=1';
+import { photoRect, bestSource, sharpenEdges } from './photo-fit.js?v=2';
 import {extract, realtyPrompt, group, fits, pronounce} from './realty.js?v=1';
 // Tin → Video · bản cá nhân của Mintun
 // đọc bài → ảnh → Gemini viết kịch bản → fact-check → giọng AI → khớp phụ đề → nhạc + SFX → dựng MP4 (canvas + Mediabunny)
@@ -27,7 +27,7 @@ const DEFAULTS = {
   stylePreset: 'young', accent: 'Northern (Hanoi)', ttsMode: 'whole',
   theme: 'toi-than-hong', font: 'Be Vietnam Pro', sub: 'karaoke', subPos: 'low', color: '#ff5a1f', hl: '#ffd54a', layout: 'box',
   intro: true, band: true, badge: true, wm: true, outroOn: true, stats: true, sfx: true, progress: true,
-  bgmVol: 0.12, quality: 'high', webImages: true, visionMatch: true, stockClips: true, imgFx: true, autoMusic: true, ttsCheck: true, dayCap: 0, brief: '', len: 60, mode: 'check',
+  bgmVol: 0.12, quality: 'high', webImages: true, visionMatch: true, stockClips: true, photoSharp: true, imgFx: true, autoMusic: true, ttsCheck: true, dayCap: 0, brief: '', len: 60, mode: 'check',
   vbeeAppId: '', vbeeToken: '', myVoices: [], voiceSource: 'ai',
   cta: 'Click follow', bgmTrack: 'news', defaultLogo: true, subOffset: 0,
   vizAmount: 'auto', vizOn: Object.keys(VIZ_TYPES), trans: 'mix', footer: 'wave', autoDesk: false,
@@ -35,6 +35,7 @@ const DEFAULTS = {
 PROVIDERS.vbee = { name: 'Vbee', note: 'giọng nhân bản trên Vbee, cần App ID + Token + điểm API' };
 const saved = safeJSON(localStorage.getItem('tv_settings')) || {};
 const S = Object.assign({}, DEFAULTS, saved);
+S.photoMotion ??= S.imgFx;
 if (!saved.v3) {
   // nâng cấp từ bản cũ: giữ key + thương hiệu, áp mặc định mới cho phần giọng/phong cách
   Object.assign(S, { voiceVi: DEFAULTS.voiceVi, voiceEn: DEFAULTS.voiceEn, stylePreset: 'young', accent: 'Northern (Hanoi)', v3: 1 });
@@ -148,7 +149,7 @@ function initStyle() {
   $('#vConsult').checked = S.vConsult; $('#vConsult').onchange = e => { S.vConsult = e.target.checked; saveS(); renderVoices(); };
   ['stylePreset', 'accent', 'ttsMode'].forEach(k => bindOpt(k, k));
   bindOpt('font', 'font', () => ensureFont().then(refreshPreview));
-  ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages', 'visionMatch', 'stockClips', 'imgFx', 'autoMusic', 'ttsCheck'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
+  ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages', 'visionMatch', 'stockClips', 'imgFx', 'photoMotion', 'photoSharp', 'autoMusic', 'ttsCheck'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
   bindOpt('bgmVol', 'bgmVol', () => $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%');
   const subOffTxt = () => { const v = +S.subOffset || 0; $('#subOffV').textContent = v === 0 ? '0 (tự khớp)' : (v > 0 ? 'chữ trễ ' : 'chữ sớm ') + Math.abs(v).toFixed(2) + 's'; };
   bindOpt('subOffset', 'subOffset', () => { subOffTxt(); refreshPreview(); }); subOffTxt();
@@ -556,7 +557,7 @@ async function viaProxy(url, project) {
   root.querySelectorAll('img').forEach(im => {
     let src = im.getAttribute('data-src') || im.getAttribute('data-original') || im.getAttribute('src') || '';
     const ss = im.getAttribute('data-srcset') || im.getAttribute('srcset');
-    if ((!src || src.startsWith('data:')) && ss) src = ss.split(',').pop().trim().split(' ')[0];
+    src = bestSource(ss, src);
     if (!src || src.startsWith('data:')) return;
     try { src = new URL(src, url).href; } catch { return; }
     imgs.push({ src, alt: im.alt || im.closest('figure')?.querySelector('figcaption')?.textContent?.trim() || '' });
@@ -1290,7 +1291,46 @@ $('#scenes').addEventListener('input', e => {
   refreshPreview();
 });
 $('#scenes').addEventListener('change', () => saveProject());
+const audit = $('#photoAudit');
+$('#checkPhotos').onclick = async () => {
+  const script = state.script;
+  if (!script || state.busy) return;
+  const rows = document.createElement('div');
+  audit.replaceChildren(rows);
+  rows.textContent = 'Đang kiểm tra ảnh…';
+  const photos = new Set(script.scenes.filter(s => !vizOf(s)).map(s => state.images[s.image])
+    .filter(im => im && im.on !== false && !im.clip));
+  await Promise.all([...photos].map(im => ensureImage(im).catch(() => null)));
+  if (!audit.contains(rows) || script !== state.script) return;
+  setSize();
+  const L = lay(), seen = new Map();
+  rows.replaceChildren();
+  script.scenes.forEach((s,i) => {
+    const im = state.images[s.image];
+    if (vizOf(s) || im?.clip) return;
+    const notes = [];
+    if (!im?.el || im.on === false) notes.push('Thiếu ảnh hoặc không tải được');
+    else {
+      const w = im.el.naturalWidth || im.el.width, h = im.el.naturalHeight || im.el.height;
+      const r = placement(im.el, L, 0.5, i);
+      notes.push(w+'×'+h+' → '+Math.round(r.width)+'×'+Math.round(r.height));
+      if (r.width > w * 1.5) notes.push('Có thể mờ · nên thay ảnh lớn hơn');
+      if (seen.has(im.src)) notes.push('Trùng cảnh '+seen.get(im.src));
+      else seen.set(im.src,i+1);
+    }
+    const jump = document.createElement('button');
+    jump.type = 'button'; jump.className = 'sm';
+    jump.textContent = 'Cảnh '+(i+1)+' · '+notes.join(' · ');
+    jump.onclick = () => {
+      focusScene(i);
+      $('#scenes').children[i]?.scrollIntoView({block:'center'});
+    };
+    rows.append(jump);
+  });
+  if (!rows.childElementCount) rows.textContent = 'Không có cảnh ảnh tĩnh cần kiểm tra.';
+};
 function renderScenes() {
+  audit.replaceChildren();
   stopPreview();
   const sc = state.script, box = $('#scenes'); box.innerHTML = '';
   const notes = $('#notes'); notes.innerHTML = '';
@@ -1956,8 +1996,27 @@ function coverDraw(c, img, x, y, w, h, zoom = 1, fx = 0.5, fy = 0.5) {
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, sc = Math.max(w / iw, h / ih) * zoom, dw = iw * sc, dh = ih * sc;
   c.drawImage(img, x + (w - dw) * fx, y + (h - dh) * fy, dw, dh);
 }
-function drawPhoto(im, L, th, progress, si) {
-  const img = im.el;
+const sharpened = new WeakMap();
+function photoSource(img, rect) {
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  if (!S.photoSharp || rect.width <= w * 1.05 || w*h > 2100000) return img;
+  if (sharpened.has(img)) return sharpened.get(img);
+  try {
+    const layer = document.createElement('canvas');
+    layer.width = w; layer.height = h;
+    const c = layer.getContext('2d');
+    c.drawImage(img, 0, 0);
+    const data = c.getImageData(0, 0, w, h);
+    sharpenEdges(data.data, w, h);
+    c.putImageData(data, 0, 0);
+    sharpened.set(img, layer);
+    return layer;
+  } catch {
+    sharpened.set(img, img);
+    return img;
+  }
+}
+function placement(img, L, progress, si) {
   const x = L.full ? 0 : L.bx, y = L.full ? 0 : L.imgTop;
   const w = L.full ? W : L.bw, h = L.full ? H : L.imgBot - y;
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
@@ -1965,14 +2024,21 @@ function drawPhoto(im, L, th, progress, si) {
   const reserve = L.full && H > W && iw >= ih && L.capY > H / 2 && S.sub !== 'off';
   const top = reserve ? L.imgTop : y;
   const bottom = reserve ? L.capY - 120 * L.s : y + h;
-  const rect = photoRect(iw, ih, x, top, w, bottom - top, S.imgFx ? progress : 0.5, si % 2 ? -1 : 1);
+  return photoRect(iw, ih, x, top, w, bottom - top, S.photoMotion ? progress : 0.5, si % 2 ? -1 : 1);
+}
+function drawPhoto(im, L, th, progress, si) {
+  const img = im.el, rect = placement(img, L, progress, si);
   if (rect.width < W || rect.height < H) {
     if (im.blur) ctx.drawImage(im.blur, 0, 0, W, H);
     ctx.fillStyle = im.blur ? (th.dark ? 'rgba(0,0,0,0.52)' : 'rgba(255,255,255,0.62)') : th.bg;
     ctx.fillRect(0, 0, W, H);
   }
   // Keep sharp corners intact for plans, legends and price tables.
-  ctx.drawImage(img, rect.x, rect.y, rect.width, rect.height);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(photoSource(img, rect), rect.x, rect.y, rect.width, rect.height);
+  ctx.restore();
 }
 function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); }
 function wrap(c, text, maxW) {
@@ -2392,6 +2458,7 @@ function stopPreview() {
   $('#btnPlayPreview').textContent = '▶ Xem nhanh chuyển động (không tiếng)';
 }
 function refreshPreview() {
+  audit.replaceChildren();
   clearTimeout(previewTimer);
   previewTimer = setTimeout(async () => {
     if (state.busy && $('#pipe [data-k="render"]').classList.contains('run')) return;
