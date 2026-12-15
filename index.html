@@ -318,7 +318,10 @@ html:has(#mediaPicker[open]){overflow:hidden}
         </section>
         <div class="art" id="artText"></div>
         <label>Ảnh dùng cho video <span class="muted">(bấm để bật/tắt · ảnh có nhãn “web” là ảnh miễn phí bản quyền tìm trên mạng)</span></label>
-        <div class="imgs" id="imgs"></div>
+        <div id="pasteLibrary">
+          <div class="row"><button type="button" class="sm" id="pastePhoto">Dán ảnh vào kho</button><small role="status" id="pasteNote">Ctrl + V hoặc ⌘ + V khi chọn nút này</small></div>
+          <div class="imgs" id="imgs"></div>
+        </div>
         <input type="file" id="fileImgs" accept="image/*,video/*" multiple class="hidden">
         <div class="row" style="margin-top:8px">
           <input id="webQuery" class="grow" placeholder="Tìm thêm ảnh trên mạng (tiếng Anh cho nhiều kết quả, vd: digital marketing team)">
@@ -715,6 +718,7 @@ html:has(#mediaPicker[open]){overflow:hidden}
 <dialog id="mediaPicker" aria-labelledby="mediaTitle">
   <div class="row"><b id="mediaTitle" class="grow"></b><button type="button" id="mediaClose" autofocus>Đóng ×</button></div>
   <div id="mediaLine" class="muted"></div>
+  <div class="row" style="margin-bottom:10px"><button id="pasteScene" type="button" class="primary sm">Dán ảnh</button><small role="status" id="pasteSceneNote"></small></div>
   <div class="row">
     <input type="search" id="mediaQuery" placeholder="Tìm theo số ảnh hoặc mô tả" aria-label="Tìm ảnh">
     <label class="ck"><input type="checkbox" id="mediaUnused"> Chưa dùng</label>
@@ -723,6 +727,6 @@ html:has(#mediaPicker[open]){overflow:hidden}
   <div id="mediaCount" class="muted" role="status"></div>
   <div id="mediaGrid"></div>
 </dialog>
-<script type="module" src="app.js?v=36"></script>
+<script type="module" src="app.js?v=37"></script>
 </body>
 </html>

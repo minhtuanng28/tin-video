@@ -1425,6 +1425,61 @@ function updateProjectHint(sc,hint) {
     hint.textContent = missing.length ? 'Cần chọn ảnh cho cảnh ' + missing.join(', ') + '. Bấm ô ảnh để đổi hoặc thêm ảnh ở bước 2.' : 'Hãy đối chiếu ảnh từng cảnh với trang dự án trước khi dựng.';
 }
 const mediaDialog = $('#mediaPicker');
+// Only read image bytes in response to a paste or an explicit clipboard button.
+async function clipboardPhoto() {
+  if (!navigator.clipboard?.read) throw Error('Dùng Ctrl + V hoặc ⌘ + V để dán ảnh.');
+  let items;
+  try { items = await navigator.clipboard.read(); }
+  catch { throw Error('Không đọc được bộ nhớ tạm. Hãy dùng Ctrl + V hoặc ⌘ + V.'); }
+  for (const item of items) {
+    const type = item.types.find(t=>t.startsWith('image/') && t !== 'image/svg+xml');
+    if (type) return item.getType(type);
+  }
+  throw Error('Chọn “Sao chép hình ảnh” trên web, thay vì sao chép địa chỉ.');
+}
+
+function enablePhotoPaste(container, button, note, valid, apply) {
+  let pending = false;
+  async function paste(file) {
+    if (pending || state.busy || !valid()) return;
+    const article = state.article;
+    pending = true;
+    note.textContent = 'Đang đọc ảnh…';
+    let src;
+    try {
+      const blob = file || await clipboardPhoto();
+      if (!blob.size || blob.type === 'image/svg+xml') throw Error('Hãy sao chép ảnh PNG, JPEG hoặc WebP.');
+      src = URL.createObjectURL(blob);
+      const el = await loadImg(src);
+      if (state.busy || article !== state.article || !valid()) return;
+      const k = state.images.length;
+      const im = { src, blob, el, blur:makeBlur(el), alt:'Ảnh dán '+(k+1), on:true, own:true };
+      state.images.push(im);
+      src = null;
+      note.textContent = 'Đã thêm ảnh #'+(k+1);
+      apply(k);
+    } catch (err) {
+      if (valid()) note.textContent = src ? 'Không mở được ảnh. Hãy thử sao chép ảnh khác.' : err.message;
+    } finally {
+      if (src) URL.revokeObjectURL(src);
+      pending = false;
+    }
+  }
+  button.onclick = () => paste();
+  container.onpaste = event => {
+    const file = Array.from(event.clipboardData?.files || []).find(f=>f.type.startsWith('image/'));
+    if (!file) {
+      if (event.target.tagName !== 'INPUT') note.textContent = 'Hãy chọn “Sao chép hình ảnh” trên web rồi dán lại.';
+      return;
+    }
+    event.preventDefault();
+    paste(file);
+  };
+}
+enablePhotoPaste($('#pasteLibrary'), $('#pastePhoto'), $('#pasteNote'), () => !!state.article, () => {
+  renderImgs();
+  saveProject();
+});
 function openMedia(i, secondary = false) {
   if (state.busy) return;
   const sc = state.script, scene = sc.scenes[i], row = $('#scenes').children[i];
@@ -1441,10 +1496,16 @@ function openMedia(i, secondary = false) {
       used.get(k).push(n+1);
     }
   });
-  const choose = async k => {
+  const pasteNote = $('#pasteSceneNote');
+  pasteNote.textContent = 'Ctrl + V hoặc ⌘ + V · dùng ngay làm ảnh '+(secondary ? 'ghép' : 'chính');
+  const valid = () => mediaDialog.open && sc === state.script && sc.scenes[i] === scene && mediaDialog.onpaste === handler;
+  enablePhotoPaste(mediaDialog, $('#pasteScene'), pasteNote, valid, k=>choose(k,true));
+  const handler = mediaDialog.onpaste;
+  const choose = async (k, pasted = false) => {
     mediaDialog.close();
     if (state.busy || sc !== state.script || scene !== sc.scenes[i] || k === current) return;
     const top = row.getBoundingClientRect().top;
+    if (pasted) renderImgs();
     if (secondary) {
       if (k == null) delete scene.second;
       else scene.second = k;
