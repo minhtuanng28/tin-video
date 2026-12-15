@@ -1411,12 +1411,110 @@ function renderScenes() {
     const info = document.createElement('p');
     info.textContent = 'Dự kiến '+Math.round(estimateTiming(sc.scenes).duration)+' giây · mục tiêu '+estate().seconds+' giây. Kiểm tra số liệu với tài liệu chính thức.';
     notes.append(info);
-    const missing = sc.scenes.flatMap((s,i) => !vizOf(s) && (!state.images[s.image]?.on || state.images[s.image]?.bad) ? [i+1] : []);
     const hint = document.createElement('p');
-    hint.textContent = missing.length ? 'Cần chọn ảnh cho cảnh ' + missing.join(', ') + '. Bấm ô ảnh để đổi hoặc thêm ảnh ở bước 2.' : 'Hãy đối chiếu ảnh từng cảnh với trang dự án trước khi dựng.';
+    hint.id = 'projectImageHint';
+    updateProjectHint(sc,hint);
     notes.append(hint);
   }
-  sc.scenes.forEach((s, i) => {
+  sc.scenes.forEach((s,i)=>box.append(sceneRow(sc,s,i)));
+  drawTimeline();
+  updateCount(); $('#btnRerender').classList.toggle('hidden', !state.voice);
+}
+function updateProjectHint(sc,hint) {
+    const missing = sc.scenes.flatMap((s,i) => !vizOf(s) && (!state.images[s.image]?.on || state.images[s.image]?.bad) ? [i+1] : []);
+    hint.textContent = missing.length ? 'Cần chọn ảnh cho cảnh ' + missing.join(', ') + '. Bấm ô ảnh để đổi hoặc thêm ảnh ở bước 2.' : 'Hãy đối chiếu ảnh từng cảnh với trang dự án trước khi dựng.';
+}
+const mediaDialog = $('#mediaPicker');
+function openMedia(i, secondary = false) {
+  if (state.busy) return;
+  const sc = state.script, scene = sc.scenes[i], row = $('#scenes').children[i];
+  const grid = $('#mediaGrid'), search = $('#mediaQuery'), unused = $('#mediaUnused');
+  const current = secondary ? scene.second : scene.image;
+  $('#mediaTitle').textContent = 'Cảnh ' + (i+1) + (secondary ? ' · Ảnh ghép' : ' · Ảnh chính hoặc clip');
+  $('#mediaLine').textContent = scene.headline || scene.text;
+  search.value = ''; unused.checked = false;
+  const used = new Map();
+  sc.scenes.forEach((s,n) => {
+    for (const k of [s.image,s.second]) {
+      if (!state.images[k]) continue;
+      if (!used.has(k)) used.set(k,[]);
+      used.get(k).push(n+1);
+    }
+  });
+  const choose = async k => {
+    mediaDialog.close();
+    if (state.busy || sc !== state.script || scene !== sc.scenes[i] || k === current) return;
+    const top = row.getBoundingClientRect().top;
+    if (secondary) {
+      if (k == null) delete scene.second;
+      else scene.second = k;
+    } else {
+      if (k === scene.second) scene.second = scene.image;
+      if (!state.images[k] || state.images[k].clip) delete scene.second;
+      scene.image = k;
+      delete scene.clipIn; delete scene.clipOut; delete scene.match;
+    }
+    const next = sceneRow(sc,scene,i);
+    row.querySelectorAll('details').forEach((d,j) => {
+      const target = next.querySelectorAll('details')[j];
+      if (target) target.open = d.open;
+    });
+    row.replaceWith(next);
+    const hint = $('#projectImageHint');
+    if (hint) updateProjectHint(sc,hint);
+    audit.replaceChildren();
+    next.querySelector(secondary ? '.pair button' : '.th')?.focus({preventScroll:true});
+    const anchor = () => window.scrollBy({top:next.getBoundingClientRect().top-top,behavior:'instant'});
+    anchor();
+    saveProject();
+    const y = scrollY;
+    const span = editTiming?.scenes[i];
+    if (span) await seekFrame(span.start + Math.min(.65,(span.end-span.start)/2));
+    if (next.isConnected && selectedScene === i && Math.abs(scrollY-y)<2) anchor();
+  };
+  const clear = $('#mediaClear');
+  clear.hidden = secondary && current == null;
+  clear.textContent = secondary ? 'Bỏ ghép đôi' : 'Bỏ chọn ảnh';
+  clear.onclick = () => choose(secondary ? undefined : -1);
+  const norm = t => t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replaceAll('đ','d');
+  const filter = () => {
+    const q = norm(search.value.trim());
+    let count = 0;
+    for (const card of grid.children) {
+      card.hidden = (unused.checked && used.has(+card.dataset.index)) || !card.dataset.label.includes(q);
+      if (!card.hidden) count++;
+    }
+    $('#mediaCount').textContent = count ? count + ' lựa chọn' : 'Không có kết quả. Thử bỏ lọc hoặc bật thêm ảnh ở bước 2.';
+    grid.scrollTop = 0;
+  };
+  grid.replaceChildren();
+  state.images.forEach((im,k)=>{
+    if (!im.on || im.bad || (secondary && (im.clip || im.src===state.images[scene.image]?.src))) return;
+    const card = btn('',()=>choose(k));
+    card.type='button'; card.dataset.index=k;
+    card.setAttribute('aria-pressed',String(k===current));
+    const title = im.alt0 || im.alt || (im.clip ? 'Clip' : 'Ảnh');
+    card.dataset.label = norm('#'+(k+1)+' '+title+' '+(im.alt||''));
+    card.title = title;
+    const src = im.clip ? im.poster : im.src;
+    if (src || im.el?.src) {
+      const img = document.createElement('img');
+      img.loading='lazy'; img.alt='';
+      img.src = im.el?.src || proxied(src,360);
+      img.onerror=()=>{img.onerror=null;if(src)img.src=src};
+      card.append(img);
+    }
+    const info = document.createElement('small');
+    info.textContent = (k===current ? '✓ Đang chọn' : used.has(k) ? 'Cảnh '+used.get(k).join(', ') : 'Chưa dùng');
+    const name = document.createElement('span');
+    name.textContent = (im.clip?'▶ ':'')+'#'+(k+1)+' · '+title;
+    card.append(name,info); grid.append(card);
+  });
+  search.oninput=unused.onchange=filter;
+  filter(); mediaDialog.showModal();
+}
+$('#mediaClose').onclick = () => mediaDialog.close();
+function sceneRow(sc,s,i) {
     const row = document.createElement('div'); row.className = 'scene';
     const th = document.createElement('div'); th.className = 'th'; th.title = 'Bấm để đổi ảnh';
     const setThumb = () => {
@@ -1425,15 +1523,10 @@ function renderScenes() {
       const sp = document.createElement('span'); sp.textContent = (i === 0 ? 'HOOK · ' : `Cảnh ${i + 1} · `) + (im ? 'ảnh #' + (s.image + 1) : 'không ảnh'); th.appendChild(sp);
       if (s.viz) { const vz = document.createElement('b'); vz.className = 'vz'; vz.textContent = '📊 ' + VIZ_TYPES[s.viz.type].name; th.appendChild(vz); }
     };
-    th.onclick = () => {
-      const ok = state.images.map((im, k) => (!im.bad && im.on ? k : null)).filter(k => k != null); if (!ok.length) return;
-      const pos = ok.indexOf(s.image); s.image = pos === ok.length - 1 ? -1 : ok[(pos + 1) % ok.length];
-      delete s.second; delete s.clipIn; delete s.clipOut;
-      selectedScene = i;
-      renderScenes();
-      focusScene(i);
-      saveProject();
-    };
+    th.tabIndex=0; th.setAttribute('role','button');
+    th.setAttribute('aria-label','Đổi ảnh cảnh '+(i+1));
+    th.onclick = () => openMedia(i);
+    th.onkeydown = e => { if (e.key==='Enter'||e.key===' ') { e.preventDefault(); th.click(); } };
     setThumb();
     const mid = document.createElement('div');
     mid.style.minWidth='0';
@@ -1453,47 +1546,18 @@ function renderScenes() {
       mid.append(clear);
     }
     if (primary?.on && !primary.clip && !vizOf(s)) {
-      const pair = document.createElement('div'), picker = document.createElement('select');
-      pair.className = 'pair';
-      picker.setAttribute('aria-label','Ghép ảnh cảnh '+(i+1));
-      picker.add(new Option('Một ảnh · chọn thêm để ghép đôi',''));
-      state.images.forEach((im,k)=>{
-        if (im.on && !im.bad && !im.clip && im.src !== primary.src)
-          picker.add(new Option('Ghép với #'+(k+1)+' · '+(im.alt0 || im.alt || 'Ảnh tải lên').slice(0,70),String(k)));
-      });
-      picker.value = s.second == null ? '' : String(s.second);
-      picker.onchange = async () => {
-        if (picker.value==='') delete s.second;
-        else s.second = Number(picker.value);
-        const other = state.images[s.second];
-        saveProject();
-        if (other) await ensureImage(other);
-        if (sc !== state.script) return;
-        renderScenes(); focusScene(i); refreshPreview();
-      };
-      pair.append(picker);
+      const pair = document.createElement('div');
+      pair.className='pair';
       const second = state.images[s.second];
-      if (second?.on && second.src !== primary.src) {
+      const pick = btn(second ? 'Đổi ảnh ghép #'+(s.second+1) : '+ Ghép thêm ảnh',()=>openMedia(i,true));
+      pair.append(pick);
+      if (second?.on && second.src!==primary.src) {
         const img = document.createElement('img');
         img.alt='Ảnh thứ hai · cần duyệt thủ công'; img.src=proxied(second.src,240);
-        pair.append(img, 'Ảnh thứ hai · bạn tự kiểm tra nội dung');
+        img.onclick=pick.onclick; img.style.cursor='pointer';
+        pair.append(img);
       }
-      if (picker.length>1 || s.second!=null) mid.append(pair);
-    }
-    if (estate()) {
-      mid.style.minWidth='0';
-      const picker=document.createElement('select');
-      picker.setAttribute('aria-label','Ảnh cảnh '+(i+1));
-      picker.add(new Option('Chọn ảnh dự án…','-1'));
-      state.images.forEach((im,k)=>{
-        if (im.on && !im.bad) picker.add(new Option('#'+(k+1)+' · '+(im.alt0 || im.alt || 'Ảnh tự thêm'),String(k)));
-      });
-      picker.value=String(s.image);
-      picker.onchange=()=>{
-        s.image=Number(picker.value); delete s.second; delete s.clipIn; delete s.clipOut;
-        selectedScene=i; renderScenes(); focusScene(i); saveProject();
-      };
-      mid.append(picker);
+      mid.append(pair);
     }
     const hl = document.createElement('input'); hl.className = 'hl'; hl.value = s.headline; hl.placeholder = 'Chữ lớn trên màn hình'; hl.oninput = () => { s.headline = hl.value; };
     const ta = document.createElement('textarea'); ta.value = s.text;
@@ -1548,10 +1612,8 @@ function renderScenes() {
     meta.append(info, st, recWrap); mid.append(hl, ta, sub, meta, vizEditor(s, setThumb));
     const act = document.createElement('div'); act.className = 'act';
     act.append(btn('↑', () => { if (i > 0) { [sc.scenes[i - 1], sc.scenes[i]] = [sc.scenes[i], sc.scenes[i - 1]]; [state.recs[i - 1], state.recs[i]] = [state.recs[i], state.recs[i - 1]]; state.voice = null; renderScenes(); saveProject(); } }), btn('✕', () => { sc.scenes.splice(i, 1); state.recs.splice(i, 1); state.voice = null; renderScenes(); saveProject(); }));
-    row.append(th, mid, act); box.appendChild(row);
-  });
-  drawTimeline();
-  updateCount(); $('#btnRerender').classList.toggle('hidden', !state.voice);
+    row.append(th,mid,act);
+    return row;
 }
 /** Ô chỉnh đồ hoạ của cảnh: kiểu + tiêu đề + mỗi dòng một ý "nhãn | số hiển thị | biểu tượng". */
 function vizEditor(s, onChange) {
@@ -3032,7 +3094,8 @@ async function seekFrame(t) {
   markTime(t);
   const scene = state.script.scenes[selectedScene];
   const im = state.images[scene.image];
-  if (im) await ensureImage(im);
+  const second = state.images[scene.second];
+  await Promise.all([im,second].filter(Boolean).map(x=>ensureImage(x)));
   if (im?.clip && !im.sink) await initClip(im);
   if (version !== seekVersion || state.busy) return;
   if (im?.sink) await clipFrames(t, editTiming, state);
@@ -3053,7 +3116,8 @@ function focusScene(i) {
   const span = editTiming?.scenes[i];
   if (!span) return;
   seekFrame(span.start + Math.min(0.65, (span.end - span.start) / 2));
-  rail.children[i]?.scrollIntoView({block:'nearest', inline:'nearest'});
+  const card = rail.children[i];
+  if (card) rail.scrollLeft += card.getBoundingClientRect().left - rail.getBoundingClientRect().left - (rail.clientWidth-card.offsetWidth)/2;
 }
 function moveScene(from, to) {
   const scenes = state.script.scenes;

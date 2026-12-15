@@ -173,6 +173,22 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
 #facts textarea{min-height:58px}
 @media(min-width:800px){#facts>div{grid-template-columns:1fr 2fr 150px}}
 #estate [hidden],#segLen [hidden],#estate[hidden]{display:none!important}
+html:has(#mediaPicker[open]){overflow:hidden}
+#mediaPicker{width:min(94vw,880px);max-width:none;padding:16px;max-height:90dvh;overflow:auto}
+#mediaPicker::backdrop{background:#060710c9}
+#mediaLine{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:6px 0 12px}
+#mediaQuery{min-width:120px;flex:1}
+#mediaCount{margin:8px 0}
+#mediaGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(42%,155px),1fr));gap:10px;max-height:54dvh;overflow:auto;overscroll-behavior:contain;padding:3px}
+#mediaGrid button:not([hidden]){display:flex;flex-direction:column;align-items:stretch;justify-content:end;text-align:left;white-space:normal;padding:7px;gap:5px;border:1px solid #555565;background:#1b1c25;color:#f5f5ff;min-width:0}
+#mediaGrid button[hidden]{display:none}
+#mediaGrid button:hover,#mediaGrid button:focus-visible{border-color:#85bfff}
+#mediaGrid button[aria-pressed=true]{border-color:#60e1ad;background:#16372f}
+#mediaGrid img{width:100%;height:112px;object-fit:contain;background:#0d0e14;border-radius:6px}
+#mediaGrid span,#mediaGrid small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mediaGrid small{color:#90dec7}
+.scene .th:focus-visible{outline:2px solid #85bfff}
+.scene .pair img{height:110px}
 </style>
 </head>
 <body>
@@ -445,7 +461,7 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
       <!-- 3. Kịch bản -->
       <section class="card hidden" id="step3">
         <h2><span class="n">3</span>Kịch bản &amp; khung hình</h2>
-        <p class="sub">Sửa lời đọc, chữ lớn, số liệu nổi bật, hoặc bấm vào ảnh để đổi ảnh từng cảnh.</p>
+        <p class="sub">Sửa lời đọc, chữ lớn, số liệu nổi bật, hoặc bấm vào ảnh để chọn trực tiếp từ thư viện.</p>
         <div id="notes"></div>
         <div id="timeline" hidden>
           <div class="row"><b>Dòng thời gian</b><span class="muted grow" id="timeMode"></span><output id="sceneTime"></output></div>
@@ -696,6 +712,17 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=35"></script>
+<dialog id="mediaPicker" aria-labelledby="mediaTitle">
+  <div class="row"><b id="mediaTitle" class="grow"></b><button type="button" id="mediaClose" autofocus>Đóng ×</button></div>
+  <div id="mediaLine" class="muted"></div>
+  <div class="row">
+    <input type="search" id="mediaQuery" placeholder="Tìm theo số ảnh hoặc mô tả" aria-label="Tìm ảnh">
+    <label class="ck"><input type="checkbox" id="mediaUnused"> Chưa dùng</label>
+    <button type="button" class="sm" id="mediaClear"></button>
+  </div>
+  <div id="mediaCount" class="muted" role="status"></div>
+  <div id="mediaGrid"></div>
+</dialog>
+<script type="module" src="app.js?v=36"></script>
 </body>
 </html>
