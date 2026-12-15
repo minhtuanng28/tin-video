@@ -265,6 +265,7 @@ html:has(#mediaPicker[open]){overflow:hidden}
           <p class="hint" style="margin-top:0">Chỉ tạo voice over từ kịch bản có sẵn, không dựng video. Đọc nguyên văn từng chữ, dùng giọng đang chọn ở phần ★ Giọng đọc &amp; phong cách. Xuất file WAV và phụ đề SRT để ghép bên CapCut.</p>
           <label>Tên file</label><input id="voTitle" placeholder="vd: kich-ban-monrei-tap-1">
           <label>Kịch bản <span class="muted">(mỗi đoạn cách nhau 1 dòng trống = một khúc nghỉ)</span></label>
+          <label class="ck"><input type="checkbox" id="voLocal"> Dùng Piper tiếng Việt miễn phí cho WAV + SRT (lần đầu tải khoảng 93 MB)</label>
           <textarea id="voText" rows="8" placeholder="Dán kịch bản cần đọc…"></textarea>
           <div class="row" style="margin-top:8px;align-items:center"><button id="btnVoiceOnly" class="primary sm">🎙 Tạo giọng đọc</button>
             <label class="ck" style="margin:0"><input type="checkbox" id="voMusic"> Kèm nhạc nền đang chọn</label><span class="hint" id="voInfo"></span></div>
@@ -495,7 +496,12 @@ html:has(#mediaPicker[open]){overflow:hidden}
         </div>
         <div class="srcvoice">
           <label>Nguồn giọng đọc cho video này</label>
-          <div class="seg" id="segVSrc"><button data-v="ai">Giọng AI / nhân bản</button><button data-v="record">Tôi tự thu từng cảnh</button><button data-v="file">Nhập file giọng có sẵn</button></div>
+          <div class="seg" style="flex-wrap:wrap" id="segVSrc"><button data-v="ai">Giọng AI / nhân bản</button><button data-v="local">Piper tiếng Việt · miễn phí</button><button data-v="record">Tôi tự thu từng cảnh</button><button data-v="file">Nhập file giọng có sẵn</button></div>
+          <div class="hint hidden" id="vsrcLocal">
+            <button id="sampleLocal" class="sm" type="button">Nghe thử Piper</button>
+            Giọng VAIS1000 chạy trên thiết bị, không cần API key. Lần đầu tải khoảng 93 MB từ Hugging Face và jsDelivr. Giữ tab mở trong khi tạo giọng.
+            <a href="https://huggingface.co/rhasspy/piper-voices/blob/main/vi/vi_VN/vais1000/medium/MODEL_CARD" target="_blank" rel="noopener">Piper · dữ liệu VAIS 1000 (CC BY 4.0)</a>
+          </div>
           <div id="vsrcRecord" class="hint hidden">Bấm 🎙 ở từng cảnh (hoặc “Thu lần lượt”) – app hiện chữ to như máy nhắc chữ, phụ đề khớp chính xác theo từng cảnh. <button id="btnRecAll" class="sm">🎙 Thu lần lượt tất cả cảnh</button></div>
           <div id="vsrcFile" class="hidden">
             <div class="row" style="margin-top:8px"><input type="file" id="voiceFile" accept="audio/*,video/mp4" class="grow"><span class="hint" id="voiceFileInfo">Chưa có file.</span></div>
@@ -727,6 +733,6 @@ html:has(#mediaPicker[open]){overflow:hidden}
   <div id="mediaCount" class="muted" role="status"></div>
   <div id="mediaGrid"></div>
 </dialog>
-<script type="module" src="app.js?v=37"></script>
+<script type="module" src="app.js?v=38"></script>
 </body>
 </html>

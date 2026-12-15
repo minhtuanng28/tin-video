@@ -68,7 +68,7 @@ function pipe(k, st) { const el = $(`#pipe [data-k="${k}"]`); if (!el) return; e
 function resetPipe(keys) { keys.forEach(k => pipe(k, '')); }
 function busy(on) {
   state.busy = on;
-  for (const el of $$('#estate button:not(#stopBatch),#openEstate,#estate select,#estate textarea,#seconds,#angle,#focusProduct,#segLen button,#segLang button')) el.disabled = on;
+  for (const el of $$('#estate button:not(#stopBatch),#openEstate,#estate select,#estate textarea,#seconds,#angle,#focusProduct,#segLen button,#segLang button,#segVSrc button,#sampleLocal,#voLocal')) el.disabled = on;
   $('#timeline').inert = on;
   if (on) seekVersion++;
   if (on) stopPreview();
@@ -245,7 +245,7 @@ function renderVoices() {
     const pv = document.createElement('span'); pv.className = 'pv'; pv.textContent = PROVIDERS[v.p].name + (hasKey(v.p) ? '' : ' · cần key');
     pv.title = PROVIDERS[v.p].note;
     d.append(pl, mid, pv);
-    d.onclick = () => { S[voiceSetting()] = k; saveS(); state.voice = null; renderVoices(); log(`Chọn giọng ${v.name} (${PROVIDERS[v.p].name}).`); };
+    d.onclick = () => { S[voiceSetting()] = k; if (S.voiceSource==='local') { S.voiceSource='ai'; updateVSrc(); } saveS(); state.voice = null; renderVoices(); log(`Chọn giọng ${v.name} (${PROVIDERS[v.p].name}).`); };
     box.appendChild(d);
   });
   $('#geminiStyleBox').classList.toggle('hidden', currentVoice().p !== 'gemini');
@@ -1265,15 +1265,71 @@ function buildSrt(words, off = 0) {
     return `${i + 1}\n${srtTime(c[0].start - off)} --> ${srtTime(Math.min(c.at(-1).end + 0.05, cues[i + 1] ? cues[i + 1][0].start - 0.01 : 1e9) - off)}\n${text}\n`;
   }).join('\n');
 }
-async function voiceOver(scenes, title) {
-  const v = currentVoice();
-  if (!hasKey(v.p)) return alert(`Giọng ${v.name} cần key ${PROVIDERS[v.p].name}. Vào ⚙ Cài đặt, hoặc chọn giọng Gemini.`);
-  if (!paidOk(v, scenes)) return;
+const localVoice = { name:'Piper · VAIS1000', p:'local' };
+const localKey = lines => JSON.stringify(['piper-vi-1',lines]);
+const localCache = new Map();
+async function localNarration(lines) {
+  if (S.lang!=='vi') throw Error('Piper hiện chỉ hỗ trợ tiếng Việt. Chọn ngôn ngữ tiếng Việt hoặc đổi nguồn giọng.');
+  let worker;
+  const buffers = [];
+  try {
+    for (const [i,line] of lines.entries()) {
+      const parts = [];
+      const words = line.trim().split(/\s+/).filter(Boolean);
+      if (!words.length) throw Error('Cảnh '+(i+1)+' không có lời đọc.');
+      while (words.length) {
+        let n = Math.min(42,words.length);
+        if (words.length>n) for (let j=n;j>=18;j--) {
+          if (/[.!?,;:]$/.test(words[j-1])) { n=j; break; }
+        }
+        const text = words.splice(0,n).join(' ');
+        if (!localCache.has(text)) {
+          const label = worker ? 'Đọc trên máy' : 'Đang mở Piper · lần đầu tải khoảng 93 MB';
+          status(label+' · cảnh '+(i+1)+'/'+lines.length, .4+.16*i/lines.length);
+          worker ||= new Worker(new URL('./piper-worker.js?v=1',import.meta.url));
+          const pcm = await new Promise((resolve,reject)=>{
+            const timer=setTimeout(()=>reject(Error('Piper tải quá lâu. Kiểm tra mạng và thử lại.')),240000);
+            worker.onmessage=({data})=>{
+              clearTimeout(timer);
+              if (data.pcm?.length) resolve(data.pcm);
+              else reject(Error('Piper: '+(data.error || 'Không tạo được giọng.')));
+            };
+            worker.onerror=e=>{ clearTimeout(timer); reject(Error('Piper: '+(e.message || 'Hãy thử Chrome hoặc Edge bản mới.'))); };
+            worker.postMessage(text);
+          });
+          const buf=audioCtx().createBuffer(1,pcm.length,22050);
+          buf.copyToChannel(pcm,0);
+          localCache.set(text,buf);
+          if (localCache.size>48) localCache.delete(localCache.keys().next().value);
+        }
+        parts.push(localCache.get(text));
+      }
+      buffers.push(parts.length===1 ? parts[0] : concatBuffers(parts,.09).buffer);
+    }
+    const {buffer,marks}=concatBuffers(buffers,.16);
+    return {buffer,raw:{marks}};
+  } finally {worker?.terminate();}
+}
+$('#sampleLocal').onclick=async()=>{
+  if (state.busy) return;
+  busy(true);
+  try {
+    const ac=audioCtx(); await ac.resume();
+    const {buffer}=await localNarration(['Xin chào, hôm nay chúng ta cùng tìm hiểu về thị trường bất động sản Việt Nam.']);
+    const player=ac.createBufferSource(); player.buffer=buffer; player.connect(ac.destination); player.start();
+    status('Piper đã sẵn sàng · không dùng token giọng đọc.',1);
+  } catch(e) {status(e.message,0); alert(e.message);}
+  finally {busy(false);}
+};
+async function voiceOver(scenes, title, local = S.voiceSource==='local') {
+  const v = local ? localVoice : currentVoice();
+  if (!local && !hasKey(v.p)) return alert(`Giọng ${v.name} cần key ${PROVIDERS[v.p].name}. Vào ⚙ Cài đặt, hoặc chọn giọng Gemini.`);
+  if (!local && !paidOk(v, scenes)) return;
   const spoken = scenes.map(s => applyPron(s.text));
   busy(true); state.runUsage = {};
   try {
     status(`Đang tạo giọng ${v.name}…`, 0.3); $('#voInfo').textContent = 'Đang tạo giọng…';
-    const { buffer, raw } = await synthScenes(scenes, spoken, v);
+    const { buffer, raw } = local ? await localNarration(spoken) : await synthScenes(scenes, spoken, v);
     const tl = computeTiming(scenes, buffer, raw), off = tl.voiceStart || 0;
     let out = buffer;
     if ($('#voMusic').checked && S.bgmVol > 0 && S.bgmTrack !== 'none') {
@@ -1302,7 +1358,7 @@ $('#btnVoiceOnly').onclick = async () => {
   const text = $('#voText').value.trim(); if (countWords(text) < 3) return alert('Dán kịch bản cần đọc trước nhé.');
   const scenes = splitScript(text);
   try {
-    const r = await voiceOver(scenes, $('#voTitle').value.trim()); if (!r) return;
+    const r = await voiceOver(scenes, $('#voTitle').value.trim(), $('#voLocal').checked); if (!r) return;
     $('#voAudio').src = r.wav; $('#voWav').href = r.wav; $('#voWav').download = r.name + '.wav'; $('#voSrt').href = r.srt; $('#voSrt').download = r.name + '.srt'; $('#voTxt').href = r.txt; $('#voTxt').download = r.name + '-moc.txt';
     $('#voOut').classList.remove('hidden'); $('#voInfo').textContent = `${r.v.name} · ${r.dur.toFixed(1)}s · ${scenes.length} đoạn${Object.keys(state.runUsage || {}).length ? ' · ' + usageLine(state.runUsage) : ''}`;
     status('Xong giọng đọc. Tải WAV + SRT để ghép bên CapCut.', 1); log(`Voice over: ${r.dur.toFixed(1)}s, ${scenes.length} đoạn.`, 'o');
@@ -2074,10 +2130,12 @@ async function produce(keepVoice) {
     });
     if (missing.length) return alert('Chọn ảnh cho cảnh ' + missing.join(', ') + ' trước khi dựng.');
   }
-  const v = currentVoice(), src = S.voiceSource;
+  const src = S.voiceSource;
+  if (src==='local' && S.lang!=='vi') return alert('Piper chỉ đọc tiếng Việt. Hãy đổi nguồn giọng hoặc ngôn ngữ.');
+  let v = src === 'local' ? localVoice : currentVoice();
   const spoken = sc.scenes.map(s => applyPron(s.text));
-  const key = JSON.stringify([spoken, voiceKey(v), S.lang, S.stylePreset, S.accent, S.ttsMode, S.ttsModel, S.elevenModel, S.fptSpeed]);
-  if (keepVoice && (!state.voice || state.voice.key !== (src === 'ai' ? key : src === 'record' ? 'rec' : 'file')))
+  let key = src === 'local' ? localKey(spoken) : JSON.stringify([spoken, voiceKey(v), S.lang, S.stylePreset, S.accent, S.ttsMode, S.ttsModel, S.elevenModel, S.fptSpeed]);
+  if (keepVoice && (!state.voice || state.voice.key !== (src === 'ai' || src === 'local' ? key : src === 'record' ? 'rec' : 'file')))
     return alert('Giọng hoặc lời đọc đã thay đổi. Đã dừng để tránh tốn token. Hãy khôi phục cài đặt cũ hoặc dựng mới.');
   if (src === 'record' && sc.scenes.some((_, i) => !state.recs[i])) return alert('Còn cảnh chưa thu giọng. Bấm 🎙 ở từng cảnh hoặc “Thu lần lượt tất cả cảnh”.');
   if (src === 'file' && !state.voiceFile) return alert('Chưa chọn file giọng đọc.');
@@ -2097,7 +2155,18 @@ async function produce(keepVoice) {
       log(`Giọng từ file ${state.voiceFile.name}: ${state.voiceFile.buffer.duration.toFixed(1)}s – tự khớp phụ đề theo khoảng lặng.`, 'o');
     } else {
       pipe('tts', 'run'); status(`Đang tạo giọng ${v.name}…`, 0.45);
-      const { buffer, raw } = await synthScenes(sc.scenes, spoken, v);
+      let take;
+      try {
+        take = src === 'local' ? await localNarration(spoken) : await synthScenes(sc.scenes, spoken, v);
+      } catch (err) {
+        if (v.p!=='gemini' || S.lang!=='vi' || state.autoFull ||
+            !/hết lượt|429|chạm giới hạn|quota|resource_exhausted/i.test(err.message) ||
+            !confirm('Gemini đang giới hạn giọng đọc. Chuyển sang Piper tiếng Việt miễn phí và dựng tiếp với kịch bản, ảnh hiện tại? Giọng sẽ khác. Lần đầu tải khoảng 93 MB.')) throw err;
+        S.voiceSource='local'; saveS(); updateVSrc();
+        v=localVoice; key=localKey(spoken);
+        take=await localNarration(spoken);
+      }
+      const { buffer, raw } = take;
       const expect = sc.scenes.reduce((a, s) => a + countWords(s.text), 0) / wps();
       log(`Giọng ${v.name}: ${buffer.duration.toFixed(1)}s (dự kiến ~${expect.toFixed(0)}s).`, 'o');
       if (buffer.duration < expect * 0.5) log('Giọng đọc ngắn bất thường – có thể AI đọc thiếu. Thử “Từng cảnh”.', 'w');
@@ -2955,6 +3024,8 @@ $('#btnUseFileMode').onclick = () => { S.voiceSource = 'file'; saveS(); state.vo
 segInit('#segVSrc', 'voiceSource', v => v, () => { state.voice = null; updateVSrc(); });
 function updateVSrc() {
   $$('#segVSrc button').forEach(b => b.classList.toggle('on', b.dataset.v === S.voiceSource));
+  $('#voLocal').checked = S.voiceSource==='local';
+  $('#vsrcLocal').classList.toggle('hidden', S.voiceSource !== 'local');
   $('#vsrcRecord').classList.toggle('hidden', S.voiceSource !== 'record');
   $('#vsrcFile').classList.toggle('hidden', S.voiceSource !== 'file');
   $$('.recwrap').forEach(x => x.classList.toggle('hidden', S.voiceSource !== 'record'));
@@ -3309,8 +3380,8 @@ async function autoFull(kind) {
   state.autoFull = true; const fail = m => { log('Tự động dừng: ' + m, 'w'); notifyHost({ type: 'tv-fail', post: state.desk?.post || '', msg: m }); state.autoFull = false; };
   try {
     if (!S.geminiKey) return fail('chưa có Gemini key (⚙ Cài đặt).');
-    const v = currentVoice(); if (S.voiceSource !== 'ai' || !hasKey(v.p)) { S.voiceSource = 'ai'; updateVSrc(); }
-    if (!hasKey(currentVoice().p)) return fail(`giọng ${currentVoice().name} thiếu key.`);
+    const v = currentVoice(); if (S.voiceSource !== 'local' && (S.voiceSource !== 'ai' || !hasKey(v.p))) { S.voiceSource = 'ai'; updateVSrc(); }
+    if (S.voiceSource !== 'local' && !hasKey(currentVoice().p)) return fail(`giọng ${currentVoice().name} thiếu key.`);
     if (kind === 'url' && !state.article) await readArticle();
     if (!state.article) return fail('không đọc được bài báo. Dán nội dung vào tab “Dán bài” rồi làm tiếp.');
     if (!state.script) { const ok = await writeScript(); if (!ok || !state.script) return fail('lỗi viết kịch bản.'); }

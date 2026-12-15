@@ -95,3 +95,11 @@ Ba cách viết gồm tự viết, viết theo định hướng và dùng lời 
 **Lưu hồ sơ trên máy** cập nhật theo URL trong IndexedDB, lưu liên kết ảnh nguồn và tệp tự thêm. Mở lại trong Kho dự án. Lịch sử lưu riêng từng bản nháp. Khi làm nhiều video, tạo tối đa 5 bản mỗi đợt, kiểm tra và chỉnh từng bản trong Lịch sử, chọn lại bản muốn xuất. Chọn thư mục bằng Chrome hoặc Edge máy tính trong tab riêng. Tạo giọng có thể phát sinh chi phí. Đối với chiến dịch MKT, nhập một URL vào nguồn và lời đọc trong Phòng MKT, mở video rồi chọn đối chiếu lời chiến dịch ở bước 2. Luồng này giữ mã chiến dịch và không xuất hàng loạt.
 
 Chạy kiểm thử bằng `node --test tests/realty.test.mjs` với Node 24.
+
+### Giọng tiếng Việt trên máy
+
+Chọn **Piper tiếng Việt · miễn phí** trong nguồn giọng video hoặc đánh dấu Piper khi chỉ xuất WAV và SRT. Lần đầu tải khoảng 93 MB, dùng trình duyệt hiện đại có WebAssembly SIMD. Trình duyệt có thể xóa bộ nhớ đệm khi thiếu chỗ. Mỗi tab giữ tối đa 48 đoạn âm thanh gần nhất trong RAM để tái sử dụng.
+
+Piper chạy trên CPU và không gửi lời đọc tới dịch vụ TTS. Viết, kiểm chứng, tra cứu và ghép ảnh bằng AI vẫn có hạn mức riêng. Để tránh các lượt đó, dùng lời tự viết, chia cảnh trên máy và chọn ảnh thủ công. Chế độ xuất nhiều bản vẫn dành cho giọng AI qua API.
+
+Nguồn giọng [Piper vi_VN-vais1000-medium](https://huggingface.co/rhasspy/piper-voices/blob/main/vi/vi_VN/vais1000/medium/MODEL_CARD), dữ liệu [VAIS 1000 Vietnamese Speech Synthesis Corpus](https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus) theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Khi đăng video nên ghi nguồn giọng và dữ liệu trong mô tả. Bộ chạy dùng ONNX Runtime Web 1.18.0 và @diffusionstudio/piper-wasm 1.0.0.
