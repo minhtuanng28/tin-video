@@ -93,6 +93,14 @@ label.ck{display:flex;gap:8px;align-items:center;color:var(--text);font-size:14p
 .scene .th{aspect-ratio:9/12;border-radius:8px;overflow:hidden;background:#000;cursor:pointer;position:relative}
 .scene .th img{width:100%;height:100%;object-fit:contain}
 .scene .th span{position:absolute;bottom:4px;left:4px;right:4px;font-size:10px;background:#000b;border-radius:5px;padding:2px 4px;text-align:center}
+.studio{border:1px solid var(--line);border-radius:12px;margin-top:14px;padding:12px}
+.studio summary{font-weight:700;cursor:pointer;margin:6px 0}
+.studio details,#researchResults>div{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+#researchResults a{display:block;margin:6px 0;color:var(--acc,#77baff)}
+#researchResults input{width:auto;margin-right:8px}
+.scene .pair{margin:7px 0;max-width:100%;min-width:0}
+.scene .pair img{display:block;width:100%;max-height:115px;object-fit:contain}
+.scene .reviewPhoto{color:#ffcd82;font-size:13px;overflow-wrap:anywhere;margin:5px 0}
 #photoAudit>div{display:grid;gap:6px;margin:10px 0;max-height:220px;overflow:auto}
 #photoAudit button{text-align:left;white-space:normal;justify-content:flex-start;line-height:1.5}
 .scene .hl{font-weight:700;margin-bottom:6px}
@@ -322,6 +330,18 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
           <span class="chip" data-t="Giọng điệu: trẻ, nhanh, gần gũi, như người thật kể chuyện.">+ Giọng trẻ</span>
           <span class="chip" data-t="Câu kết: một câu hỏi gợi người xem bình luận.">+ Kết bằng câu hỏi</span>
         </div>
+        <details class="studio" open>
+          <summary>Điều phối công cụ</summary>
+          <label class="ck"><input type="checkbox" id="o_smartTools"> Tự chọn công cụ · giới hạn một lượt AI ghép ảnh khi viết</label>
+          <label class="ck"><input type="checkbox" id="o_strictMatch"> Dừng trước khi dựng nếu ảnh chưa rõ người hoặc sự kiện</label>
+          <div class="hint" id="toolPlan" role="status">Chỉ tìm ảnh web khi thiếu. Tôn trọng các công cụ bạn đã tắt.</div>
+          <details><summary>Bổ sung dữ kiện từ web</summary>
+            <p class="hint">Gửi truy vấn hoặc tiêu đề/chủ đề tới Gemini và Google Search. Có thể tính phí tìm kiếm và token.</p>
+            <div class="row"><input class="grow" id="researchQuery" maxlength="400" placeholder="Để trống để dùng tiêu đề hoặc chủ đề"><button id="researchWeb" type="button">Tra cứu</button></div>
+            <div id="researchStatus" role="status" class="hint"></div>
+            <div id="researchResults"></div>
+          </details>
+        </details>
         <div class="row" style="margin-top:14px">
           <button id="btnScript" class="primary">Viết kịch bản</button>
           <button id="btnScriptLocal" class="hidden">Chia cảnh trên máy</button>
@@ -676,6 +696,6 @@ legend{padding:0 6px;font-weight:700;font-size:13px}
   </div>
 </dialog>
 
-<script type="module" src="app.js?v=34"></script>
+<script type="module" src="app.js?v=35"></script>
 </body>
 </html>
