@@ -1,0 +1,24 @@
+name: Tin Video Chrome regression
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  late-review:
+    name: Late review response
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Run the simulated review submission in Chrome
+        run: node tests/late-review.chrome.mjs
