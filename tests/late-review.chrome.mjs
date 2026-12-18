@@ -58,7 +58,12 @@ chrome.stdio[4].on('error', () => {});
 function cdp(method, params = {}, sessionId) {
   return new Promise((resolve, reject) => {
     const messageId = ++id;
-    const timeout = setTimeout(() => { pending.delete(messageId); reject(launchError || new Error('CDP timeout: ' + method)); }, 6500);
+    // A cold Chrome startup on a hosted runner can take longer than later CDP calls.
+    const timeoutMs = method === 'Browser.getVersion' ? 30_000 : 6_500;
+    const timeout = setTimeout(() => {
+      pending.delete(messageId);
+      reject(launchError || new Error('CDP timeout: ' + method));
+    }, timeoutMs);
     pending.set(messageId, msg => {
       clearTimeout(timeout);
       pending.delete(messageId);
