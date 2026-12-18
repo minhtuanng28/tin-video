@@ -2801,8 +2801,11 @@ async function sendToDesk() {
       kich_ban: sc.scenes.map(x => x.text).join('\n'), caption_goi_y: $('#postCaption').textContent,
       thoi_luong: Math.round(v.duration), ti_le: v.aspect,
     }, 300000);
-    v.sent = true; b.textContent = '✓ Đã gửi';
-    deskMsg('✓ ' + (r.thong_bao || 'Đã gửi') + '. Mở Học viện → phòng MKT → Bàn duyệt để xem.', 'ok');
+    v.sent = true;
+    if (state.lastVideo === v) {
+      b.textContent = '✓ Đã gửi';
+      deskMsg('✓ ' + (r.thong_bao || 'Đã gửi') + '. Mở Học viện → phòng MKT → Bàn duyệt để xem.', 'ok');
+    }
     log('Đã gửi video sang Bàn duyệt (' + r.id + ').', 'o');
     const receipt = mktReviewReceipt(r.id);
     if (isMktProject(v.project) && state.projectId === v.project && receipt) {
@@ -2812,8 +2815,10 @@ async function sendToDesk() {
     notifyHost({ type: 'tv-sent', id: r.id, project: v.project, post: desk?.post || '', title: sc.title });
     return true;
   } catch (e) {
-    b.disabled = false; b.textContent = '📤 Gửi lại';
-    deskMsg('Gửi lỗi: ' + (e.name === 'AbortError' ? 'quá thời gian chờ, kiểm tra lại Bàn duyệt trước khi gửi lại' : e.message), 'err');
+    if (state.lastVideo === v) {
+      b.disabled = false; b.textContent = '📤 Gửi lại';
+      deskMsg('Gửi lỗi: ' + (e.name === 'AbortError' ? 'quá thời gian chờ, kiểm tra lại Bàn duyệt trước khi gửi lại' : e.message), 'err');
+    }
     log('Gửi Bàn duyệt lỗi: ' + e.message, 'e'); return false;
   } finally { v.sending = false; }
 }
