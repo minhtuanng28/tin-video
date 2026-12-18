@@ -223,6 +223,7 @@ try {
   assert.equal(fixtureSubmissions, 1, 'only draft A should be submitted to the mock');
   assert.deepEqual(blockedPosts, [], 'unexpected requests attempting to leave the mock');
   assert.deepEqual(errors, [], 'browser exceptions');
+  assert.fail('Intentional smoke-test failure: verify main rejects a failed Late review response check.');
   console.log(JSON.stringify({
     browser: version.product,
     app: versionMatch[1],
