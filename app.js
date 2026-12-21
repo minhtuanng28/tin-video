@@ -861,6 +861,8 @@ function makeBlur(img) {
 // Hạn mức ngày của Google đặt lại lúc 0 giờ Thái Bình Dương.
 const quotaDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Los_Angeles' });
 const exhausted = new Map();
+// Model đang quá tải (503/500/429 theo phút): tạm bỏ qua 10 phút rồi thử lại, khác hết lượt ngày.
+const busyUntil = new Map(), BUSY_MS = 10 * 60 * 1000;
 function quotaDelay(response, error) {
   const retry = response.headers.get('Retry-After');
   if (retry) {
@@ -880,10 +882,12 @@ async function gemini(model, body, tries = 3) {
   const key = S.geminiKey;
   const models = isText ? textModels() : [...new Set([model, ...(S.ttsFallbackModels || '').split(/[\s,]+/)].filter(Boolean))];
   const canUse = m => exhausted.get(m) !== quotaDay();
+  const idle = m => canUse(m) && !(busyUntil.get(m) > Date.now());
   const quotaMessage = isText
     ? 'Các model chữ đã hết lượt ngày hoặc không khả dụng. Kiểm tra hạn mức trong Google AI Studio.'
     : 'Gemini hết lượt giọng đọc hôm nay. Giữ kịch bản và chọn nguồn giọng khác, tự thu hoặc nhập file.';
-  model = models.find(canUse);
+  // Ưu tiên model không bận; nếu tất cả đều đang bận thì vẫn thử model đầu còn lượt.
+  model = models.find(idle) || models.find(canUse);
   if (!model) throw new Error(quotaMessage);
   for (let a = 1; ; a++) {
     const request = isText ? body : body(model);
@@ -918,7 +922,20 @@ async function gemini(model, body, tries = 3) {
     }
     if (r.status === 429 || r.status >= 500) {
       const sec = Math.ceil(delay || 8 * a);
-      if (sec > 60 || a >= tries) throw new Error(`${model} (${r.status}): thử lại sau ${sec} giây. ${msg}`);
+      // Quá tải: không chờ lâu trên cùng model – đánh dấu bận và chuyển ngay sang model dự phòng.
+      const next = models.slice(models.indexOf(model) + 1).find(idle)
+        || models.find(m => m !== model && idle(m));
+      if (next && (a >= 2 || sec > 20)) {
+        busyUntil.set(model, Date.now() + BUSY_MS);
+        log(`${model} quá tải (${r.status}) → chuyển sang ${next}.`, 'w');
+        model = next;
+        a = 0;
+        continue;
+      }
+      if (sec > 60 || a >= tries) {
+        busyUntil.set(model, Date.now() + BUSY_MS);
+        throw new Error(`${model} (${r.status}): Google đang quá tải, thử lại sau ${sec} giây hoặc thêm model dự phòng trong ⚙ Cài đặt. ${msg}`);
+      }
       log(`${model} bận (${r.status}), thử lại sau ${sec}s…`, 'w');
       await sleep(sec * 1000 + 500);
       continue;
@@ -2187,8 +2204,8 @@ async function produce(keepVoice) {
         take = src === 'local' ? await localNarration(spoken) : await synthScenes(sc.scenes, spoken, v);
       } catch (err) {
         if (v.p!=='gemini' || S.lang!=='vi' || state.autoFull ||
-            !/hết lượt|429|chạm giới hạn|quota|resource_exhausted/i.test(err.message) ||
-            !confirm('Gemini đang giới hạn giọng đọc. Chuyển sang Piper tiếng Việt miễn phí và dựng tiếp với kịch bản, ảnh hiện tại? Giọng sẽ khác. Lần đầu tải khoảng 93 MB.')) throw err;
+            !/hết lượt|429|503|quá tải|overloaded|chạm giới hạn|quota|resource_exhausted/i.test(err.message) ||
+            !confirm('Gemini đang giới hạn hoặc quá tải giọng đọc. Chuyển sang Piper tiếng Việt miễn phí và dựng tiếp với kịch bản, ảnh hiện tại? Giọng sẽ khác. Lần đầu tải khoảng 93 MB.')) throw err;
         S.voiceSource='local'; saveS(); updateVSrc();
         v=localVoice; key=localKey(spoken);
         take=await localNarration(spoken);
