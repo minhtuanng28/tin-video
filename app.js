@@ -29,7 +29,7 @@ const DEFAULTS = {
   stylePreset: 'young', accent: 'Northern (Hanoi)', ttsMode: 'whole',
   theme: 'toi-than-hong', font: 'Be Vietnam Pro', sub: 'karaoke', subPos: 'low', color: '#ff5a1f', hl: '#ffd54a', layout: 'box',
   intro: true, band: true, badge: true, wm: true, outroOn: true, stats: true, sfx: true, progress: true,
-  bgmVol: 0.12, quality: 'high', webImages: true, visionMatch: true, stockClips: true, smartTools: true, strictMatch: false, photoSharp: true, imgFx: true, autoMusic: true, ttsCheck: true, dayCap: 0, brief: '', len: 60, mode: 'check',
+  bgmVol: 0.12, quality: 'high', webImages: true, visionMatch: true, stockClips: true, smartTools: true, strictMatch: false, photoSharp: true, imgFx: true, autoMusic: true, ttsCheck: true, paidTier: false, dayCap: 0, brief: '', len: 60, mode: 'check',
   vbeeAppId: '', vbeeToken: '', myVoices: [], voiceSource: 'ai',
   cta: 'Click follow', bgmTrack: 'news', defaultLogo: true, subOffset: 0,
   vizAmount: 'auto', vizOn: Object.keys(VIZ_TYPES), trans: 'mix', footer: 'wave', autoDesk: false,
@@ -155,7 +155,7 @@ function initStyle() {
   $('#vConsult').checked = S.vConsult; $('#vConsult').onchange = e => { S.vConsult = e.target.checked; saveS(); renderVoices(); };
   ['stylePreset', 'accent', 'ttsMode'].forEach(k => bindOpt(k, k));
   bindOpt('font', 'font', () => ensureFont().then(refreshPreview));
-  ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages', 'visionMatch', 'stockClips', 'imgFx', 'photoMotion', 'photoSharp', 'smartTools', 'strictMatch', 'autoMusic', 'ttsCheck'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
+  ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages', 'visionMatch', 'stockClips', 'imgFx', 'photoMotion', 'photoSharp', 'smartTools', 'strictMatch', 'autoMusic', 'ttsCheck', 'paidTier'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
   bindOpt('bgmVol', 'bgmVol', () => $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%');
   const subOffTxt = () => { const v = +S.subOffset || 0; $('#subOffV').textContent = v === 0 ? '0 (tự khớp)' : (v > 0 ? 'chữ trễ ' : 'chữ sớm ') + Math.abs(v).toFixed(2) + 's'; };
   bindOpt('subOffset', 'subOffset', () => { subOffTxt(); refreshPreview(); }); subOffTxt();
@@ -874,6 +874,20 @@ function quotaDelay(response, error) {
 }
 /** Model chữ dự phòng: dùng model bạn chọn trước, hết lượt thì lần lượt các model Flash khác. */
 const textModels = () => [...new Set([S.textModel, ...(S.fallbackModels || 'gemini-3.7-flash, gemini-3.8-flash, gemini-3.5-flash, gemini-3.5-flash-lite').split(/[\s,]+/)].filter(Boolean))];
+// Gói miễn phí Gemini giới hạn theo phút: model giọng (TTS) 3 lượt/phút, model chữ 5 lượt/phút.
+// Gọi dồn (vd. đọc từng cảnh) sẽ bị 429 ngay – nên tự giãn cách trước khi gọi. Bật "paidTier" khi đã có Billing.
+const callLog = new Map();
+async function pace(model) {
+  if (S.paidTier) return;
+  const rpm = /tts/i.test(model) ? 3 : 5, now = Date.now();
+  const hist = (callLog.get(model) || []).filter(t => now - t < 60000);
+  if (hist.length >= rpm) {
+    const wait = 60000 - (now - hist[0]) + 1000;
+    log(`Gói miễn phí: ${model} tối đa ${rpm} lượt/phút – chờ ${Math.ceil(wait / 1000)}s…`, 'w');
+    await sleep(wait);
+  }
+  callLog.set(model, [...hist.filter(t => Date.now() - t < 60000), Date.now()]);
+}
 async function gemini(model, body, tries = 3) {
   if (!S.geminiKey) { fillSettings(); dlg.showModal(); throw new Error('Cần Gemini API key (⚙ Cài đặt).'); }
   if (S.dayCap > 0 && todayTokens() >= S.dayCap) throw new Error(`Đã chạm giới hạn ${(+S.dayCap).toLocaleString('vi-VN')} token Gemini hôm nay (💰 Kiểm soát chi phí). Tăng giới hạn hoặc để mai làm tiếp.`);
@@ -890,6 +904,7 @@ async function gemini(model, body, tries = 3) {
   model = models.find(idle) || models.find(canUse);
   if (!model) throw new Error(quotaMessage);
   for (let a = 1; ; a++) {
+    await pace(model);
     const request = isText ? body : body(model);
     const ac = new AbortController(), timer = setTimeout(() => ac.abort(), isText ? 150000 : 240000);
     let r;
