@@ -909,12 +909,17 @@ async function gemini(model, body, tries = 3) {
     const daily = r.status === 429 && /per[ _-]?day|daily/i.test(
       [msg, ...violations.map(v => v.quotaId)].join(' ')
     );
-    const unavailable = r.status === 404 || (r.status === 400 && /model.*(?:not found|not available|not supported)/i.test(msg));
+    // 429 "limit: 0": key/dự án KHÔNG có hạn mức cho model này (gói miễn phí bị cắt, chưa bật thanh toán) – không phải quá tải, chờ bao lâu cũng vô ích.
+    const noQuota = r.status === 429 && /limit:\s*0\b/i.test(msg);
+    if (noQuota) log(`${model}: key không có hạn mức (limit 0) – ${violations.map(v => v.quotaId).filter(Boolean).join(', ') || 'kiểm tra Google AI Studio'}.`, 'e');
+    const unavailable = noQuota || r.status === 404 || (r.status === 400 && /model.*(?:not found|not available|not supported)/i.test(msg));
     if (daily || unavailable) {
-      if (daily && key === S.geminiKey) exhausted.set(model, quotaDay());
+      if ((daily || noQuota) && key === S.geminiKey) exhausted.set(model, quotaDay());
       const next = models.slice(models.indexOf(model) + 1).find(canUse);
-      const reason = daily ? 'hết lượt hôm nay' : 'không khả dụng';
-      if (!next) throw new Error(daily ? quotaMessage : `Model “${model}” ${reason}. Đổi model trong ⚙ Cài đặt.`);
+      const reason = daily ? 'hết lượt hôm nay' : noQuota ? 'không có hạn mức với key này (limit 0)' : 'không khả dụng';
+      if (!next) throw new Error(noQuota
+        ? `Key Gemini không có hạn mức cho các model đã chọn (limit 0) – không phải Google quá tải. Vào Google AI Studio → API keys / Usage: kiểm tra dự án của key, bật thanh toán (Billing) hoặc tạo key mới. Chi tiết: ${msg}`
+        : daily ? quotaMessage : `Model “${model}” ${reason}. Đổi model trong ⚙ Cài đặt.`);
       log(`${model} ${reason} → chuyển sang ${next}.`, 'w');
       model = next;
       a = 0;
@@ -927,7 +932,7 @@ async function gemini(model, body, tries = 3) {
         || models.find(m => m !== model && idle(m));
       if (next && (a >= 2 || sec > 20)) {
         busyUntil.set(model, Date.now() + BUSY_MS);
-        log(`${model} quá tải (${r.status}) → chuyển sang ${next}.`, 'w');
+        log(`${model} quá tải (${r.status}: ${msg.slice(0, 120)}) → chuyển sang ${next}.`, 'w');
         model = next;
         a = 0;
         continue;
