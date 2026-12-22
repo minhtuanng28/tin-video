@@ -218,6 +218,7 @@ html:has(#mediaPicker[open]){overflow:hidden}
           <button data-k="paste">Dán chữ bài</button>
           <button data-k="topic">Chủ đề</button>
           <button data-k="own">Tôi tự viết lời</button>
+          <button data-k="claude">Kịch bản Claude</button>
           <button data-k="vo">🎙 Chỉ giọng đọc</button>
         </div>
         <div data-pane="project" class="hidden">
@@ -281,6 +282,11 @@ html:has(#mediaPicker[open]){overflow:hidden}
           <label>Lời đọc của bạn</label>
           <textarea id="ownText" rows="7" placeholder="Dán lời đọc. Dùng dòng trống để ngắt đoạn khi chia cảnh trên máy."></textarea>
           <div class="row" style="margin-top:8px"><button id="btnUseOwn" class="primary sm">Dùng lời này</button></div>
+        </div>
+        <div data-pane="claude" class="hidden">
+          <p class="hint" style="margin-top:0">Nhờ Claude viết kịch bản trong chat rồi dán vào đây. App đọc giọng, dựng và gửi Bàn duyệt, không gọi Gemini để viết chữ. Giọng đọc theo lựa chọn ở phần ★ Giọng đọc; chọn Piper thì không gọi Google lần nào.</p>
+          <textarea id="claudeJson" rows="7" placeholder='{"repos":["chủ/repo"],"title":"…","scenes":[{"headline":"…","text":"…"}]}' aria-label="Kịch bản Claude"></textarea>
+          <div class="row" style="margin-top:8px"><button id="btnClaude" class="primary sm">Nạp kịch bản</button><button id="btnClaudeGo" class="sm">Dựng và gửi duyệt luôn</button></div>
         </div>
         <div data-pane="vo" class="hidden">
           <p class="hint" style="margin-top:0">Chỉ tạo voice over từ kịch bản có sẵn, không dựng video. Đọc nguyên văn từng chữ, dùng giọng đang chọn ở phần ★ Giọng đọc &amp; phong cách. Xuất file WAV và phụ đề SRT để ghép bên CapCut.</p>
@@ -549,6 +555,7 @@ html:has(#mediaPicker[open]){overflow:hidden}
           <h3>📤 Gửi sang Bàn duyệt (Học viện)</h3>
           <p class="sub">Video lên Drive, AI viết caption, thẻ hiện trong Bàn duyệt phòng MKT. Bạn sửa caption rồi Duyệt, đến giờ agent tự đăng Reels lên Page.</p>
           <div class="row"><select id="deskTuyen" class="grow"><option value="">Đang tải tuyến bài…</option></select>
+            <input id="deskNgay" type="date" class="hidden" title="Ngày đăng (bỏ trống = hôm nay)" style="width:auto">
             <input id="deskGio" type="time" title="Giờ đăng (bỏ trống = giờ của tuyến)" style="width:auto">
             <button id="btnSendDesk" class="primary" disabled>📤 Gửi duyệt</button></div>
           <label class="ck"><input type="checkbox" id="o_autoDesk"> Dựng xong là tự gửi sang Bàn duyệt (không cần bấm)</label>
@@ -758,6 +765,6 @@ html:has(#mediaPicker[open]){overflow:hidden}
   <div id="mediaCount" class="muted" role="status"></div>
   <div id="mediaGrid"></div>
 </dialog>
-<script type="module" src="app.js?v=43"></script>
+<script type="module" src="app.js?v=44"></script>
 </body>
 </html>

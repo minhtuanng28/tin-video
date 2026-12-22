@@ -2390,7 +2390,7 @@ for (const k of ['fillText', 'strokeText', 'measureText']) {
 const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 function dims(a) { return ({ '9:16': [1080, 1920], '4:5': [1080, 1350], '1:1': [1080, 1080], '16:9': [1920, 1080] })[a] || [1080, 1920]; }
 function setSize() { [W, H] = dims(S.aspect); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; } canvas.classList.toggle('wide', W > H); }
-const T = () => (state.article?.repo && (THEMES[S.repoTheme] || THEMES['repo-pixel'])) || THEMES[S.theme] || THEMES['toi-than-hong'];
+const T = () => (state.article?.repo && (THEMES[state.article.repo.theme] || THEMES[S.repoTheme] || THEMES['repo-pixel'])) || THEMES[S.theme] || THEMES['toi-than-hong'];
 // Video repo dùng màu của mẫu repo, không đụng tới màu tin tức đã chọn.
 const COL = () => T().skin ? T().accent : S.color;
 const HL = () => T().skin ? T().hl : S.hl;
@@ -2866,7 +2866,7 @@ async function loadDeskTuyen() {
   const sel = $('#deskTuyen');
   if (!LSget('bdb_api_url')) { sel.innerHTML = '<option value="">Chưa kết nối</option>'; deskMsg('Chưa kết nối Bàn duyệt: vào ⚙ Cài đặt → “Bàn duyệt bài”, hoặc mở Bàn duyệt trong Học viện một lần.'); return []; }
   if (!deskTuyenCache) {
-    try { deskTuyenCache = (await deskApi('tuyen', {}, 30000)).tuyen; }
+    try { const j = await deskApi('tuyen', {}, 30000); deskTuyenCache = j.tuyen; const n = $('#deskNgay'); n.classList.toggle('hidden', !j.co_ngay); n.min = new Date().toLocaleDateString('sv-SE'); }
     catch { try { deskTuyenCache = (await deskApi('danh_sach', {}, 45000)).tuyen || []; } catch (e) { sel.innerHTML = '<option value="">Không tải được tuyến</option>'; deskMsg(e.message, 'err'); return []; } }
   }
   const want = state.desk?.tuyen || LSget('tv_desk_tuyen');
@@ -2901,11 +2901,11 @@ async function sendToDesk() {
     let bia = ''; try { bia = await b64((await coverBlob()).blob); } catch {}
     $('#out').classList.remove('hidden'); $('#stage').classList.add('hidden');
     const r = await deskApi('them_video', {
-      tuyen_id: tuyen, gio_dang: $('#deskGio').value || '', thay_bai: desk?.tuyen === tuyen ? desk.post : '',
+      tuyen_id: tuyen, gio_dang: $('#deskGio').value || '', ngay_dang: $('#deskNgay').classList.contains('hidden') ? '' : $('#deskNgay').value, thay_bai: desk?.tuyen === tuyen ? desk.post : '',
       video_b64: await b64(v.blob), ten_file: slug(sc.title || a.title), anh_bia_b64: bia,
       tieu_de: sc.title || a.title, link_nguon: a.url || '', ten_nguon: a.repo ? (a.repo.top ? 'GitHub' : 'github.com/' + a.repo.items[0].name) : a.site || '', // agent bỏ link http, nên ghi sẵn địa chỉ repo
       binh_luan: a.repo ? a.repo.items.map(r => r.url).join('\n') : '',
-      kich_ban: sc.scenes.map(x => x.text).join('\n'), caption_goi_y: $('#postCaption').textContent,
+      kich_ban: sc.scenes.map(x => x.text).join('\n'), giu_caption: !!sc.byClaude, caption_goi_y: sc.byClaude ? claudeCaption(sc, a) : $('#postCaption').textContent,
       thoi_luong: Math.round(v.duration), ti_le: v.aspect,
     }, 300000);
     v.sent = true;
@@ -3537,4 +3537,40 @@ async function autoFull(kind, repos = []) {
   finally { state.autoFull = false; }
 }
 
-window.__tv = { normalizeScript, vizOf, legacyTiming, voiceFeatures, sylCount, analyzeTake, trimSil, mergedSamples, concatBuffers, renderLab, addMyVoice, state, S, computeTiming, estimateTiming, renderMp4, drawFrame, mixAudio, ensureImage, renderScenes, setSize, refreshPreview, makeCover, applyPron, alignToRaw };
+// ---------------------------------------------------------------- kịch bản do Claude viết
+const claudeCaption = (sc, a) => [sc.caption, a.repo ? 'Nguồn: ' + (a.repo.top ? 'GitHub' : 'github.com/' + a.repo.items[0].name) : a.kind === 'article' && a.site ? 'Nguồn: ' + a.site : '', (sc.hashtags || []).join(' ')].filter(Boolean).join('\n\n');
+/**
+ * Nhận kịch bản viết sẵn: { repos:[…] | url | (không nguồn), title, caption, hashtags, music, theme, scenes:[{headline,text,image,stat,viz}], tuyen, ngay, gio }.
+ * send = true thì dựng và gửi Bàn duyệt. Số trên thẻ repo, lệnh cài vẫn lấy từ GitHub như bình thường.
+ */
+async function claudeScript(d, send = false) {
+  if (typeof d === 'string') d = parseJSONLoose(d.replace(/^\s*```(?:json)?|```\s*$/g, ''));
+  const scenes = (d?.scenes || []).filter(s => typeof s.text === 'string' && s.text.trim());
+  if (scenes.length < 2) throw new Error('Kịch bản cần ít nhất 2 cảnh có lời đọc.');
+  if (state.busy) throw new Error('App đang bận, đợi xong rồi thử lại.');
+  state.autoFull = true; // không hiện hộp thoại, không tự gửi hai lần
+  try {
+    state.article = null;
+    const repos = (d.repos || []).map(parseRepo).filter(Boolean);
+    if (repos.length) await openRepos(repos);
+    else if (d.url) { $('#url').value = d.url; await readArticle(); }
+    else setArticle({ kind: 'own', url: '', title: d.title || scenes[0].text.slice(0, 80), text: scenes.map(s => s.text).join('\n\n'), images: [] });
+    if (!state.article) throw new Error('Không đọc được nguồn của kịch bản.');
+    if (state.article.repo && THEMES[d.theme]?.skin) state.article.repo.theme = d.theme;
+    state.runUsage = {}; state.voice = null; state.recs = [];
+    state.script = normalizeScript({ title: String(d.title || state.article.title).slice(0, 150), caption: String(d.caption || ''), hashtags: (d.hashtags || []).map(String).slice(0, 6), music: d.music || '', notes: [], keywords: [], byClaude: true,
+      scenes: scenes.map(s => ({ headline: String(s.headline || ''), text: s.text, image: Number.isInteger(s.image) ? s.image : -1, stat: String(s.stat || ''), viz: s.viz || null })) });
+    pipe('script', 'done'); showScript(); await saveProject(); log(`Nạp kịch bản Claude: ${state.script.scenes.length} cảnh.`, 'o'); status('Đã nạp kịch bản. Kiểm tra rồi bấm dựng.', 0.4);
+    if (!send) return { scenes: state.script.scenes.length };
+    if (!await produce(false)) throw new Error($('#status').textContent || 'Không dựng được video.');
+    await loadDeskTuyen();
+    if (d.tuyen) $('#deskTuyen').value = d.tuyen;
+    if (d.ngay && $('#deskNgay').classList.contains('hidden')) throw new Error('Apps Script chưa cập nhật nên chưa chọn được ngày. Video đã dựng xong, chưa gửi.');
+    $('#deskNgay').value = d.ngay || ''; $('#deskGio').value = d.gio || '';
+    if (!await sendToDesk()) throw new Error($('#deskMsg').textContent || 'Gửi duyệt thất bại.');
+    return { sent: true, duration: state.lastVideo.duration, status: $('#deskMsg').textContent };
+  } finally { state.autoFull = false; }
+}
+for (const [id, send] of [['#btnClaude', false], ['#btnClaudeGo', true]]) $(id).onclick = () => claudeScript($('#claudeJson').value, send).catch(e => { log(e.message, 'e'); alert(e.message); });
+
+window.__tv = { claudeScript, normalizeScript, vizOf, legacyTiming, voiceFeatures, sylCount, analyzeTake, trimSil, mergedSamples, concatBuffers, renderLab, addMyVoice, state, S, computeTiming, estimateTiming, renderMp4, drawFrame, mixAudio, ensureImage, renderScenes, setSize, refreshPreview, makeCover, applyPron, alignToRaw };
