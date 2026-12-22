@@ -47,6 +47,9 @@ export const VIZ_TYPES = {
   flow: { name: 'Sơ đồ', desc: 'nhân quả, các bước vận hành' },
   compare: { name: 'So sánh', desc: 'hai phía cạnh nhau' },
   quote: { name: 'Tô chữ trong bài', desc: 'trích câu trong bài, bút dạ tô theo lời đọc' },
+  repo: { name: 'Thẻ repo GitHub', desc: 'tên, mô tả, số sao thật', repo: true },
+  terminal: { name: 'Dòng lệnh', desc: 'gõ lệnh cài trong README', repo: true },
+  rank: { name: 'Xếp hạng repo', desc: 'top repo theo thứ tự', repo: true },
 };
 export const ICON_NAMES = Object.keys(ICON_PATHS);
 const PATHS = {};
@@ -60,7 +63,7 @@ export function easeBack(progress) {
   return x * (1 + (1 - x) * (3.7 - 2.7 * x));
 }
 function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2))) : c.rect(x, y, w, h); }
-function wrapText(c, text, maxW, maxLines = 2) {
+export function wrapText(c, text, maxW, maxLines = 2) {
   const words = String(text || '').split(/\s+/).filter(Boolean), lines = []; let cur = '';
   for (const w of words) { const t = cur ? cur + ' ' + w : w; if (c.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
   if (cur) lines.push(cur);
@@ -68,7 +71,7 @@ function wrapText(c, text, maxW, maxLines = 2) {
   return lines;
 }
 /** Cỡ chữ lớn nhất ≤ size để text vừa maxW trên tối đa maxLines dòng. */
-function fit(c, text, maxW, size, min, weight, ff, maxLines = 1) {
+export function fit(c, text, maxW, size, min, weight, ff, maxLines = 1) {
   for (let s = size; s >= min; s *= 0.93) { c.font = `${weight} ${s}px ${ff}`; const ls = wrapText(c, text, maxW, 99); if (ls.length <= maxLines) return s; }
   c.font = `${weight} ${min}px ${ff}`; return min;
 }
@@ -104,10 +107,10 @@ export function cleanViz(v, enabled) {
   if (!v || !v.type || v.type === 'none' || !VIZ_TYPES[v.type]) return null;
   if (enabled && !enabled.includes(v.type)) return null;
   const items = (v.items || []).map(x => ({ label: String(x.label || '').trim(), value: x.value === '' || x.value == null || !isFinite(+x.value) ? null : +x.value, display: String(x.display || '').trim(), icon: ICON_PATHS[x.icon] ? x.icon : '' })).filter(x => x.label || x.display);
-  const need = { number: 1, bars: 2, donut: 2, line: 3, list: 2, timeline: 2, flow: 2, compare: 2, quote: 1 }[v.type];
+  const need = { number: 1, bars: 2, donut: 2, line: 3, list: 2, timeline: 2, flow: 2, compare: 2, quote: 1, repo: 1, terminal: 1, rank: 2 }[v.type];
   if (items.length < need) return null;
   if (['bars', 'donut', 'line'].includes(v.type) && items.filter(x => isFinite(valOf(x))).length < need) return null;
-  return { type: v.type, title: String(v.title || '').trim(), unit: String(v.unit || '').trim(), items: items.slice(0, v.type === 'line' ? 8 : v.type === 'quote' ? 1 : 6) };
+  return { type: v.type, title: String(v.title || '').trim(), unit: String(v.unit || '').trim(), items: items.slice(0, v.type === 'line' ? 8 : v.type === 'quote' ? 1 : 6), ...(v.repo ? { repo: v.repo } : {}) };
 }
 
 // ---------------------------------------------------------------- khớp lời đọc
@@ -116,7 +119,7 @@ const norm = s => String(s).toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}
 /** Thời điểm hiện từng ý: tìm chỗ lời đọc nhắc tới ý đó, không thấy thì rải đều trong cảnh. */
 export function revealTimes(viz, words, sv) {
   const n = viz.items.length, t0 = sv.start + 0.35, t1 = Math.max(t0 + 0.5, sv.end - 0.7);
-  if (viz.type === 'quote' || viz.type === 'number' && n === 1) return [t0];
+  if (viz.type === 'quote' || viz.type === 'repo' || viz.type === 'number' && n === 1) return [t0];
   const toks = words.map(w => norm(w.w));
   const found = viz.items.map(() => null); let from = 0;
   viz.items.forEach((it, k) => {
@@ -167,6 +170,7 @@ export function drawViz(c, o) {
   const k = 0.94 + 0.06 * easeBack(tin / 0.45); c.translate(B.x + B.w / 2, B.y + B.h / 2); c.scale(k, k); c.translate(-(B.x + B.w / 2), -(B.y + B.h / 2));
   if (viz.type === 'quote') { drawQuote(g, B, viz, o, sv); c.restore(); return; }
   // nền panel
+  if (o.panel) o.panel(c, B); else {
   c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 40 * s; c.shadowOffsetY = 12 * s;
   c.fillStyle = dark ? 'rgba(20,20,26,0.93)' : 'rgba(255,255,255,0.95)'; rr(c, B.x, B.y, B.w, B.h, 34 * s); c.fill();
   c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
@@ -175,6 +179,7 @@ export function drawViz(c, o) {
   c.fillStyle = dark ? 'rgba(255,255,255,0.045)' : 'rgba(0,0,0,0.04)';
   for (let y = B.y + 30 * s; y < B.y + B.h; y += 44 * s) for (let x = B.x + 30 * s; x < B.x + B.w; x += 44 * s) { c.beginPath(); c.arc(x, y, 2.2 * s, 0, 7); c.fill(); }
   c.restore();
+  }
   // tiêu đề panel
   const P = 52 * u; let y = B.y + P;
   if (viz.title) {

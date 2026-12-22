@@ -9,6 +9,10 @@ export const THEMES = {
   'sang-bao-chi': { name: 'Sáng – báo chí', dark: false, bg: '#f5f1e8', accent: '#c8102e', hl: '#c8102e' },
   'sang-cong-so': { name: 'Sáng – công sở', dark: false, bg: '#eef2f8', accent: '#1d4ed8', hl: '#1d4ed8' },
   'sang-hoang-hon': { name: 'Sáng – hoàng hôn', dark: false, bg: '#fff3ea', accent: '#ea580c', hl: '#c2410c' },
+  // Mẫu riêng cho video repo GitHub (vẽ trong skins.js)
+  'repo-pixel': { name: 'Pixel đêm biển', skin: 'pixel', font: 'Handjet', dark: true, bg: '#160b33', accent: '#ff4f8b', hl: '#ffcf3f' },
+  'repo-neon': { name: 'Lưới neon', skin: 'neon', font: 'Be Vietnam Pro', dark: true, bg: '#04101f', accent: '#2f8bff', hl: '#5fd4ff' },
+  'repo-card': { name: 'Thẻ công nghệ', skin: 'card', font: 'Be Vietnam Pro', dark: true, bg: '#171720', accent: '#e8845c', hl: '#ffd84d' },
 };
 
 // [tên, trọng lượng cần tải] – đều hỗ trợ tiếng Việt
@@ -25,6 +29,8 @@ export const FONTS = [
   ['Chivo', '400;600;800;900', 'báo chí'],
   ['IBM Plex Sans', '400;600;700', 'chững chạc'],
   ['Lora', '500;600;700', 'thanh lịch, serif'],
+  ['Handjet', '400;600;800;900', 'pixel'],
+  ['JetBrains Mono', '500;600;800', 'chữ máy, code'],
 ];
 
 export const SUB_STYLES = {

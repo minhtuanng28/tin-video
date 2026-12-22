@@ -84,6 +84,15 @@ Mẹo: thêm `?url=<link bài>` vào cuối địa chỉ web để điền sẵn
 
 Giấy phép thư viện: `lib/mediabunny.min.mjs` theo MPL-2.0 (xem `lib/MEDIABUNNY-LICENSE`).
 
+## Video repo GitHub
+
+Tab **Repo GitHub**: dán link repo, hoặc chọn trong danh sách đang nổi; tích 2–5 repo để làm video Top. Dán link GitHub vào tab Link bài báo cũng nhận. Từ Học viện: `?url=<link repo>` hoặc `?repos=a/b,c/d`, thêm `auto=1` (viết kịch bản) hay `auto=full` (dựng và gửi Bàn duyệt).
+
+- `github.js`: gọi API công khai của GitHub, không cần key (10 lượt tìm/phút, 60 lượt đọc/giờ mỗi mạng). Danh sách nhớ 3 giờ. Số sao mỗi ngày lưu trên máy (`tv_repo_stars`) để tính tăng thật; ngày đầu là số chia đều, có dấu ≈.
+- Bỏ công cụ tấn công, bẻ khoá, nội dung người lớn; cảnh báo repo chưa rõ giấy phép hoặc sao tăng bất thường. Bộ lọc dựa vào từ khoá, vẫn cần tự xem repo trước khi đăng.
+- Số sao, fork, giấy phép và lệnh cài lấy từ GitHub, AI không tự điền. Bỏ qua lệnh kiểu `curl | bash`.
+- `skins.js`: ba mẫu Pixel đêm biển, Lưới neon, Thẻ công nghệ. Không ảnh hưởng mẫu tin thường.
+
 ## Video bất động sản
 
 Mở `?mode=project`, nhập link công khai, góc và 60, 75 hoặc 90 giây. Tham số `site` chỉ điền sẵn đường dẫn. Bấm **Đọc trang & lấy ảnh** để gửi URL qua Jina hoặc AllOrigins. Ứng dụng đọc một trang, giới hạn 16.000 ký tự và tối đa 24 ảnh. Website chặn truy cập hoặc tải ảnh bằng JavaScript có thể thiếu dữ liệu.
