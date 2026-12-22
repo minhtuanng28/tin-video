@@ -112,3 +112,13 @@ Chọn **Piper tiếng Việt · miễn phí** trong nguồn giọng video hoặ
 Piper chạy trên CPU và không gửi lời đọc tới dịch vụ TTS. Viết, kiểm chứng, tra cứu và ghép ảnh bằng AI vẫn có hạn mức riêng. Để tránh các lượt đó, dùng lời tự viết, chia cảnh trên máy và chọn ảnh thủ công. Chế độ xuất nhiều bản vẫn dành cho giọng AI qua API.
 
 Nguồn giọng [Piper vi_VN-vais1000-medium](https://huggingface.co/rhasspy/piper-voices/blob/main/vi/vi_VN/vais1000/medium/MODEL_CARD), dữ liệu [VAIS 1000 Vietnamese Speech Synthesis Corpus](https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus) theo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Khi đăng video nên ghi nguồn giọng và dữ liệu trong mô tả. Bộ chạy dùng ONNX Runtime Web 1.18.0 và @diffusionstudio/piper-wasm 1.0.0.
+
+## Kịch bản do Claude viết
+
+Tab **Kịch bản Claude** nhận JSON viết sẵn rồi dựng và gửi Bàn duyệt mà không gọi Gemini để viết chữ (giọng đọc vẫn theo nguồn giọng đang chọn; Piper thì không gọi Google). Từ console hoặc trình duyệt tự động: `await __tv.claudeScript({...}, true)`.
+
+```json
+{"repos":["chủ/repo"],"url":"","title":"…","caption":"…","hashtags":["#github"],"theme":"repo-pixel",
+ "tuyen":"MKT","ngay":"2026-12-25","gio":"20:30",
+ "scenes":[{"headline":"…","text":"lời đọc","image":0,"stat":"","viz":null}]}
+```
