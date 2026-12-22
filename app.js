@@ -939,6 +939,8 @@ async function gemini(model, body, tries = 3) {
     try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(request) }); }
     catch (e) {
       clearTimeout(timer);
+      const spare = e.name === 'AbortError' && models.slice(models.indexOf(model) + 1).find(canUse);
+      if (spare) { log(`${model} trả lời quá lâu → chuyển sang ${spare}.`, 'w'); model = spare; a = 0; continue; }
       if (e.name === 'AbortError' && a < tries) { log(`Gemini trả lời quá lâu, gọi lại (lần ${a + 1})…`, 'w'); continue; }
       throw new Error(e.name === 'AbortError' ? 'Gemini không trả lời sau nhiều lần chờ. Thử lại sau ít phút hoặc đổi model trong ⚙ Cài đặt.' : 'Không gọi được Gemini: ' + e.message);
     }
@@ -965,7 +967,13 @@ async function gemini(model, body, tries = 3) {
     }
     if (r.status === 429 || r.status >= 500) {
       const sec = Math.ceil(delay || 8 * a);
-      if (sec > 60 || a >= tries) throw new Error(`${model} (${r.status}): thử lại sau ${sec} giây. ${msg}`);
+      if (sec > 60 || a >= tries) {
+        // Model quá tải: chuyển sang model dự phòng thay vì dừng cả video.
+        const next = models.slice(models.indexOf(model) + 1).find(canUse);
+        if (!next) throw new Error(`${model} (${r.status}): thử lại sau ${sec} giây. ${msg}`);
+        log(`${model} vẫn bận (${r.status}) → chuyển sang ${next}.`, 'w');
+        model = next; a = 0; continue;
+      }
       log(`${model} bận (${r.status}), thử lại sau ${sec}s…`, 'w');
       await sleep(sec * 1000 + 500);
       continue;
@@ -2890,7 +2898,7 @@ async function sendToDesk() {
     const r = await deskApi('them_video', {
       tuyen_id: tuyen, gio_dang: $('#deskGio').value || '', thay_bai: desk?.tuyen === tuyen ? desk.post : '',
       video_b64: await b64(v.blob), ten_file: slug(sc.title || a.title), anh_bia_b64: bia,
-      tieu_de: sc.title || a.title, link_nguon: a.url || '', ten_nguon: a.site || '',
+      tieu_de: sc.title || a.title, link_nguon: a.url || '', ten_nguon: a.repo ? (a.repo.top ? 'GitHub' : 'github.com/' + a.repo.items[0].name) : a.site || '', // agent bỏ link http, nên ghi sẵn địa chỉ repo
       kich_ban: sc.scenes.map(x => x.text).join('\n'), caption_goi_y: $('#postCaption').textContent,
       thoi_luong: Math.round(v.duration), ti_le: v.aspect,
     }, 300000);
