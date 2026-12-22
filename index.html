@@ -602,8 +602,16 @@ html:has(#mediaPicker[open]){overflow:hidden}
         <div><label>Model giọng</label><input id="s_ttsModel" list="ttsModels">
           <datalist id="ttsModels"><option value="gemini-3.8-flash-tts"><option value="gemini-3.8-flash-lite-tts"><option value="gemini-3.1-flash-tts-preview"><option value="gemini-2.5-flash-preview-tts"></datalist></div>
         <div><label for="s_ttsFallbackModels">Model giọng dự phòng <span class="muted">(tuỳ chọn, cách nhau dấu phẩy)</span></label>
-          <input id="s_ttsFallbackModels" placeholder="Để trống để chỉ dùng model đã chọn"></div>
+          <input id="s_ttsFallbackModels" placeholder="gemini-3.8-flash-lite-tts, gemini-3.1-flash-tts-preview"></div>
       </div>
+      <div class="hint">Để trống là dùng danh sách mờ. Mỗi model có hạn mức riêng nên hết lượt model này còn model khác. Gõ “không” nếu chỉ muốn một model giọng.</div>
+      <label style="margin-top:8px"><input type="checkbox" id="o_ttsLocal" style="width:auto"> Hết lượt giọng AI thì tự đọc bằng Piper (miễn phí, giọng khác, lần đầu tải khoảng 93 MB)</label>
+    </fieldset>
+    <fieldset>
+      <legend>Nguồn AI viết chữ (tự chuyển khi lỗi)</legend>
+      <div class="hint" style="margin-top:0">Chạy từ trên xuống. Nguồn nào hết lượt hoặc quá tải thì app tự chuyển sang nguồn kế tiếp và tạm bỏ qua nguồn lỗi. Key chỉ lưu trong trình duyệt này.</div>
+      <div id="aiChain"></div>
+      <div class="row" style="margin-top:8px"><select id="aiKind" class="grow" aria-label="Loại nguồn"></select><button type="button" class="sm" id="btnAiAdd">+ Thêm nguồn</button></div>
     </fieldset>
     <fieldset>
       <legend>Thương hiệu</legend>
@@ -765,6 +773,6 @@ html:has(#mediaPicker[open]){overflow:hidden}
   <div id="mediaCount" class="muted" role="status"></div>
   <div id="mediaGrid"></div>
 </dialog>
-<script type="module" src="app.js?v=45"></script>
+<script type="module" src="app.js?v=46"></script>
 </body>
 </html>
