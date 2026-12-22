@@ -216,7 +216,8 @@ function drawNumber(g, A, viz) {
     c.lineWidth = 16 * u; c.strokeStyle = g.line; c.beginPath(); c.arc(cx, cy, r, 0, 7); c.stroke();
     c.strokeStyle = color; c.lineCap = 'round'; c.beginPath(); c.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p); c.stroke(); c.lineCap = 'butt';
     if (it.icon) drawIcon(g, it.icon, cx, cy - r * 0.52, r * 0.3, color, 2.2);
-    const txt = countUp(shown(it, viz.unit, g.lang), p, g.lang), fs = fit(c, shown(it, viz.unit, g.lang), r * 1.7, 170 * u, 60 * u, 900, ff);
+    const txt = countUp(shown(it, viz.unit, g.lang), p, g.lang), full = shown(it, viz.unit, g.lang); let fs = fit(c, full, r * 1.7, 170 * u, 60 * u, 900, ff);
+    c.font = `900 ${fs}px ${ff}`; fs *= Math.min(1, r * 1.72 / c.measureText(full).width); // số dài không tràn khỏi vòng tròn
     c.font = `900 ${fs}px ${ff}`; c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, cx, cy + (it.icon ? r * 0.08 : 0));
     const ls = fit(c, it.label, A.w * 0.92, 44 * u, 30 * u, 700, ff, 2); c.font = `700 ${ls}px ${ff}`; c.fillStyle = mute;
     wrapText(c, it.label, A.w * 0.92, 2).forEach((ln, i) => c.fillText(ln, cx, cy + r + 50 * u + i * ls * 1.2));

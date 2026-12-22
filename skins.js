@@ -1,6 +1,8 @@
 // Ba mẫu hình cho video repo GitHub: Pixel đêm biển · Lưới neon · Thẻ công nghệ.
 // Hình vẽ riêng cho Mintun bằng canvas, không dùng ảnh hay nhân vật của kênh khác.
-import { wrapText, fit, countUp, easeBack } from './graphics.js?v=3';
+import { wrapText, fit, countUp, easeBack } from './graphics.js?v=4';
+
+import { LOOKS, isLook, lookBg, lookPanel, lookHeadline, lookStatement, lookLabel } from './styles.js?v=1';
 
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = x => 1 - Math.pow(1 - cl(x), 3);
@@ -8,6 +10,7 @@ export const MONO = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace'
 export const REPO_VIZ = ['repo', 'terminal', 'rank'];
 
 const SKIN = {
+  ...LOOKS,
   pixel: { panel: '#120a2b', line: '#4fe0c0', fg: '#f7ecd2', mute: '#b9a6dc', accent: '#ff4f8b', hot: '#ffcf3f', ok: '#4fe0c0', ink: '#1a0f36', r: 0, upper: true, k: 1.28 },
   neon: { panel: '#071831', line: '#2fb8ff', fg: '#ffffff', mute: '#93b4d8', accent: '#2f8bff', hot: '#ffd54a', ok: '#3ddc97', ink: '#04101f', r: 34, upper: false, k: 1 },
   card: { panel: '#12141c', line: '#3d4a78', fg: '#ffffff', mute: '#a5adc4', accent: '#e8845c', hot: '#ffd84d', ok: '#5fd38a', ink: '#17120f', r: 30, upper: false, k: 1 },
@@ -31,6 +34,7 @@ function still(name, W, H, paint) {
 }
 const PALM = ['..#..##...', '.##.#..#..', '#..##.##..', '..##.#..#.', '.#..#...#.', '....#.....', '....#.....', '...##.....', '...#......', '...#......', '..##......', '..#.......'];
 export function skinBg(c, name, t, W, H, s) {
+  if (isLook(name)) return lookBg(c, name, t, W, H, s);
   if (name === 'pixel') {
     const u = Math.max(4, Math.round(12 * s)), sea = Math.round(H * 0.835 / u) * u;
     c.drawImage(still(name, W, H, g => {
@@ -69,6 +73,7 @@ export function skinBg(c, name, t, W, H, s) {
 
 // ---------------------------------------------------------------- khung
 export function skinPanel(c, name, B, s, fill) {
+  if (isLook(name)) return lookPanel(c, name, B, s, fill);
   const k = skinOf(name), lw = (name === 'pixel' ? 7 : 4) * s; c.save();
   if (name === 'pixel') { c.fillStyle = 'rgba(8,4,22,0.75)'; c.fillRect(B.x + 14 * s, B.y + 14 * s, B.w, B.h); }
   else { c.shadowColor = name === 'neon' ? 'rgba(47,184,255,0.75)' : 'rgba(0,0,0,0.45)'; c.shadowBlur = (name === 'neon' ? 34 : 40) * s; }
@@ -77,6 +82,7 @@ export function skinPanel(c, name, B, s, fill) {
 }
 /** Nhãn nhỏ: pixel là miếng dán nghiêng, mẫu khác là viên thuốc. */
 export function skinLabel(c, name, text, x, y, s, { ff, p = 1, center = false, color } = {}) {
+  if (isLook(name)) return lookLabel(c, name, text, x, y, s, { ff, p });
   const k = skinOf(name), size = 36 * k.k * s; c.save(); c.font = `800 ${size}px ${ff}`; const w = c.measureText(up(k, text)).width + 44 * s, h = size * 1.5;
   c.translate(center ? x : x + w / 2, y + h / 2); if (name === 'pixel') c.rotate(-0.045); const e = easeBack(p); c.scale(e, e);
   if (name === 'pixel') { c.fillStyle = 'rgba(8,4,22,0.7)'; c.fillRect(-w / 2 + 7 * s, -h / 2 + 7 * s, w, h); }
@@ -85,7 +91,8 @@ export function skinLabel(c, name, text, x, y, s, { ff, p = 1, center = false, c
 }
 
 /** Tít trên cùng, căn giữa. */
-export function skinHeadline(c, name, text, hook, tin, L, W, ff) {
+export function skinHeadline(c, name, text, hook, tin, L, W, ff, { H = 1920, low = false, t = 0 } = {}) {
+  if (isLook(name)) return lookHeadline(c, name, text, hook, tin, L, W, H, ff, low, t);
   const k = skinOf(name), s = L.s, a = ease(tin / 0.35), txt = up(k, text), maxW = W - 150 * s;
   c.save(); c.globalAlpha *= a; c.textAlign = 'center'; c.textBaseline = 'middle';
   const size = fit(c, txt, maxW, L.hs * (hook ? 1.12 : 1) * k.k, L.hs * 0.7, 900, ff, 2), lines = wrapText(c, txt, maxW, 2), lh = size * 1.16;
@@ -128,7 +135,8 @@ export function browserFrame(c, name, el, B, s, tin, addr) {
 }
 
 /** Cảnh không có ảnh hay đồ hoạ: câu chốt cỡ lớn. */
-export function statement(c, name, text, B, s, tin, ff) {
+export function statement(c, name, text, B, s, tin, ff, t = 0) {
+  if (isLook(name)) return lookStatement(c, name, text, B, s, tin, ff, t);
   const k = skinOf(name), txt = up(k, text), size = fit(c, txt, B.w - 130 * s, 150 * k.k * s, 60 * s, 900, ff, 4), lines = wrapText(c, txt, B.w - 130 * s, 4), lh = size * 1.14, h = lh * lines.length + 130 * s;
   const F = { x: B.x, y: B.y + (B.h - h) / 2, w: B.w, h }; skinPanel(c, name, F, s);
   c.save(); c.font = `900 ${size}px ${ff}`; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -157,9 +165,10 @@ function card(c, { viz, tin, skin, k, ff, lang, B, s }) {
   c.font = `900 ${fs}px ${ff}`; if (px) { c.fillStyle = '#8a5a00'; c.fillText(txt, x + 158 * s, y + 8 * s); } c.fillStyle = k.hot; c.fillText(txt, x + 150 * s, y); y += fs * 0.5 + 34 * s;
   c.font = `700 ${(px ? 42 : 36) * s}px ${ff}`; c.fillStyle = k.mute; c.fillText(lang === 'en' ? 'stars on GitHub' : 'sao trên GitHub', x + 152 * s, y); y += 96 * s;
   const chips = [r.lang && [r.lang, LANG_COLOR[r.lang] || k.line], [r.license || (lang === 'en' ? 'License: check' : 'Giấy phép: cần xem'), r.license ? k.ok : k.hot], r.forks > 0 && [r.forks.toLocaleString('vi-VN') + ' fork', k.accent]].filter(Boolean); let cx = x;
-  chips.forEach(([txt2, col], i) => { const q = ease((tin - 0.9 - i * 0.15) / 0.35); c.font = `700 ${33 * s}px ${ff}`; const w = c.measureText(txt2).width + 74 * s; if (cx + w > F.x + F.w - P * 0.5) return; c.save(); c.globalAlpha *= q; c.fillStyle = 'rgba(255,255,255,0.09)'; box(c, cx, y - 32 * s, w, 64 * s, px ? 0 : 32 * s); c.fill(); c.fillStyle = col; box(c, cx + 22 * s, y - 10 * s, 20 * s, 20 * s, px ? 0 : 10 * s); c.fill(); c.fillStyle = k.fg; c.fillText(txt2, cx + 54 * s, y + 2 * s); c.restore(); cx += w + 18 * s; });
+  chips.forEach(([txt2, col], i) => { const q = ease((tin - 0.9 - i * 0.15) / 0.35); c.font = `700 ${33 * s}px ${ff}`; const w = c.measureText(txt2).width + 74 * s; if (cx + w > F.x + F.w - P * 0.5) return; c.save(); c.globalAlpha *= q; c.fillStyle = k.light ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.09)'; box(c, cx, y - 32 * s, w, 64 * s, px ? 0 : 32 * s); c.fill(); c.fillStyle = col; box(c, cx + 22 * s, y - 10 * s, 20 * s, 20 * s, px ? 0 : 10 * s); c.fill(); c.fillStyle = k.fg; c.fillText(txt2, cx + 54 * s, y + 2 * s); c.restore(); cx += w + 18 * s; });
 }
 function terminal(c, { viz, t, tin, sv, times, skin, k, ff, B, s }) {
+  if (k.light) k = { ...k, fg: '#f5f5f5', mute: '#a9adb8', ok: '#4fd39a', hot: '#ffd54a' }; // cửa sổ lệnh luôn nền tối
   const [cmd, ...out] = viz.items, P = 52 * s, bar = 76 * s, w = B.w - P * 2; let fs = 46 * s; c.font = `800 ${fs}px ${MONO}`;
   const breakCmd = () => { const lines = []; let cur = '$ '; for (const ch of cmd.label) { if (c.measureText(cur + ch).width > w) { const at = cur.lastIndexOf(' '); if (at > 4) { lines.push(cur.slice(0, at)); cur = '  ' + cur.slice(at + 1) + ch; } else { lines.push(cur); cur = '  ' + ch; } } else cur += ch; } return [...lines, cur]; };
   let lines = breakCmd(); if (lines.length > 3) { fs = 36 * s; c.font = `800 ${fs}px ${MONO}`; lines = breakCmd(); }

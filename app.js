@@ -6,11 +6,13 @@ import {extract, realtyPrompt, group, fits, pronounce} from './realty.js?v=1';
 // Tin → Video · bản cá nhân của Mintun
 // đọc bài → ảnh → Gemini viết kịch bản → fact-check → giọng AI → khớp phụ đề → nhạc + SFX → dựng MP4 (canvas + Mediabunny)
 import { VOICES, PROVIDERS, voiceKey, findVoice, SAMPLE, CONSULT_SAMPLE } from './voices.js?v=6';
-import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=9';
+import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=10';
 import { TRACKS, renderTrack } from './music.js?v=9';
-import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox, easeBack } from './graphics.js?v=3';
+import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox, easeBack } from './graphics.js?v=4';
 import { hotRepos, parseRepo, readRepo, readTop, repoPrompt, repoVizRule, fillRepoViz, TOPICS, vn } from './github.js?v=1';
-import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=2';
+import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=3';
+import { isLook, lookPhoto, queRoom, stickman } from './styles.js?v=1';
+import { PRESETS, cleanChain, ready, canServe, callOpenAI, listModels, Rest, runChain } from './models.js?v=1';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -34,7 +36,7 @@ const DEFAULTS = {
   bgmVol: 0.12, quality: 'high', webImages: true, visionMatch: true, stockClips: true, smartTools: true, strictMatch: false, photoSharp: true, imgFx: true, autoMusic: true, ttsCheck: true, dayCap: 0, brief: '', len: 60, mode: 'check',
   vbeeAppId: '', vbeeToken: '', myVoices: [], voiceSource: 'ai',
   cta: 'Click follow', bgmTrack: 'news', defaultLogo: true, subOffset: 0,
-  vizAmount: 'auto', vizOn: Object.keys(VIZ_TYPES).filter(k => !VIZ_TYPES[k].repo), repoTheme: 'repo-pixel', trans: 'mix', footer: 'wave', autoDesk: false,
+  vizAmount: 'auto', vizOn: Object.keys(VIZ_TYPES).filter(k => !VIZ_TYPES[k].repo), repoTheme: 'repo-pixel', trans: 'mix', footer: 'wave', autoDesk: false, aiChain: [], ttsLocal: false,
 };
 PROVIDERS.vbee = { name: 'Vbee', note: 'giọng nhân bản trên Vbee, cần App ID + Token + điểm API' };
 const saved = safeJSON(localStorage.getItem('tv_settings')) || {};
@@ -99,17 +101,51 @@ const LSget = k => { try { return localStorage.getItem(k) || ''; } catch { retur
 const LSset = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
 let chirpKey = '';
 PROVIDERS.chirp = {name:'Google Cloud',note:'Mẫu có sẵn miễn phí. Tạo giọng theo lời riêng cần khóa Cloud TTS.'};
-function fillSettings() { $('#chirpKey').value=chirpKey; FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k] ?? ''; }); $('#s_bdbUrl').value = LSget('bdb_api_url'); $('#s_bdbKey').value = LSget('bdb_key'); try { renderUsage(); } catch {} }
+// ---- bảng nguồn AI trong Cài đặt
+let aiDraft = [];
+function renderChain() {
+  const box = $('#aiChain'); box.innerHTML = '';
+  aiDraft.forEach((p, i) => {
+    const el = document.createElement('div'); el.className = 'take'; el.style.cssText = 'display:block;padding:10px 12px'; const g = p.id === 'gemini', off = p.on === false;
+    el.innerHTML = `<div class="row" style="align-items:center"><b class="grow"></b><button type="button" class="sm ghost" data-a="up" title="Đưa lên trước"${i ? '' : ' disabled'}>↑</button><button type="button" class="sm ghost" data-a="on">${off ? 'Bật' : 'Tắt'}</button><button type="button" class="sm" data-a="test">Kiểm tra</button>${g ? '' : '<button type="button" class="sm ghost" data-a="del">Xoá</button>'}</div>` +
+      (g ? '<div class="hint">Dùng key và danh sách model ở trên. Tra Google và đọc PDF chỉ Gemini làm được.</div>' : `<div class="two"><div><label>Địa chỉ gốc</label><input data-f="base" placeholder="https://…/v1"></div><div><label>Key</label><input data-f="key" type="password" autocomplete="off"></div><div><label>Model</label><div class="row"><input data-f="model" class="grow" list="aiM${i}"><button type="button" class="sm ghost" data-a="list">Tải danh sách</button></div><datalist id="aiM${i}"></datalist></div><div><label>&nbsp;</label><label style="margin:0"><input type="checkbox" data-f="vision" style="width:auto"> Model đọc được ảnh</label></div></div><div class="hint" data-n></div>`) + '<div class="hint" data-r></div>';
+    el.querySelector('b').textContent = `${i + 1}. ${p.name}${off ? ' (đang tắt)' : ''}`; const res = el.querySelector('[data-r]'), note = el.querySelector('[data-n]');
+    if (note) { note.textContent = PRESETS[p.kind]?.note || ''; const u = PRESETS[p.kind]?.page; if (u) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = ' Lấy key'; note.append(a); } }
+    el.querySelectorAll('[data-f]').forEach(f => { const k = f.dataset.f; if (k === 'vision') { f.checked = !!p.vision; f.onchange = () => { p.vision = f.checked; }; } else { f.value = p[k] || ''; f.oninput = () => { p[k] = f.value.trim(); }; } });
+    el.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+      const a = b.dataset.a;
+      if (a === 'up') { aiDraft.splice(i - 1, 0, aiDraft.splice(i, 1)[0]); return renderChain(); }
+      if (a === 'on') { p.on = off; return renderChain(); }
+      if (a === 'del') { aiDraft.splice(i, 1); return renderChain(); }
+      b.disabled = true; res.textContent = 'Đang hỏi…'; const t0 = Date.now();
+      try {
+        if (a === 'list') { const ids = await listModels(p), dl = el.querySelector('datalist'); dl.innerHTML = ''; ids.forEach(id => { const o = document.createElement('option'); o.value = id; dl.append(o); }); res.textContent = `Có ${ids.length} model. Bấm vào ô Model để chọn.`; }
+        else {
+          const ask = { contents: [{ role: 'user', parts: [{ text: 'Trả lời đúng một chữ: OK' }] }], generationConfig: { maxOutputTokens: 400 } };
+          if (g) { const was = S.geminiKey; S.geminiKey = $('#s_geminiKey').value.trim(); try { if (!S.geminiKey) throw new Error('chưa có key'); await geminiDirect(S.textModel, ask, 1); } finally { S.geminiKey = was; } }
+          else { if (!ready(p)) throw new Error('cần đủ địa chỉ https, key và model'); await callOpenAI(p, ask, { ms: 40000 }); }
+          aiRest.clear(p.id); res.textContent = `✓ Dùng được (${((Date.now() - t0) / 1000).toFixed(1)} giây).`;
+        }
+      } catch (e) { res.textContent = '✗ ' + e.message; } finally { b.disabled = false; }
+    });
+    box.append(el);
+  });
+}
+Object.entries(PRESETS).forEach(([k, p]) => { const o = document.createElement('option'); o.value = k; o.textContent = p.name; $('#aiKind').append(o); });
+$('#btnAiAdd').onclick = () => { const k = $('#aiKind').value, p = PRESETS[k]; aiDraft.push({ id: k + '-' + Date.now().toString(36), kind: k, name: p.name, base: p.base, model: p.model, key: '', on: true }); renderChain(); };
+function fillSettings() { aiDraft = cleanChain(S.aiChain).map(x => ({ ...x })); renderChain(); $('#chirpKey').value=chirpKey; FIELDS.forEach(k => { const el = $('#s_' + k); if (el) el.value = S[k] ?? ''; }); $('#s_bdbUrl').value = LSget('bdb_api_url'); $('#s_bdbKey').value = LSget('bdb_key'); try { renderUsage(); } catch {} }
 function readSettings() {
   chirpKey=$('#chirpKey').value.trim();
   $('#chirpKey').value='';
-  if ($('#s_geminiKey').value.trim() !== S.geminiKey) exhausted.clear();
+  if ($('#s_geminiKey').value.trim() !== S.geminiKey) { exhausted.clear(); busyModel.clear(); aiRest.clear(); }
   FIELDS.forEach(k => { const el = $('#s_' + k); if (!el) return; S[k] = (el.type === 'range' || el.type === 'number') ? (parseFloat(el.value) || 0) : (el.tagName === 'TEXTAREA' ? el.value : el.value.trim()); });
+  if (JSON.stringify(aiDraft) !== JSON.stringify(S.aiChain)) { S.aiChain = aiDraft.map(x => ({ ...x })); aiRest.clear(); }
   const u = $('#s_bdbUrl').value.trim(), k = $('#s_bdbKey').value.trim();
   if (u !== LSget('bdb_api_url') || k !== LSget('bdb_key')) { LSset('bdb_api_url', u); LSset('bdb_key', k); deskTuyenCache = null; }
   saveS(); checkKey(); renderVoices(); refreshPreview();
 }
-function checkKey() { $('#needKey').classList.toggle('hidden', !!S.geminiKey); }
+const hasTextAI = () => !!S.geminiKey || cleanChain(S.aiChain).some(p => p.id !== 'gemini' && p.on !== false && ready(p));
+function checkKey() { $('#needKey').classList.toggle('hidden', hasTextAI()); }
 $('#btnSettings').onclick = () => { fillSettings(); dlg.showModal(); };
 $('#btnCloseDlg').onclick = () => { readSettings(); dlg.close(); };
 $('#btnSaveSettings').onclick = () => { readSettings(); dlg.close(); log('Đã lưu cài đặt.', 'o'); };
@@ -170,7 +206,7 @@ function initStyle() {
   };
   $('#btnBgmPrev').onclick = previewBgm;
   $('#o_footer').innerHTML = Object.entries(FOOTERS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-  ['trans', 'footer'].forEach(k => bindOpt(k, k, refreshPreview)); bindOpt('autoDesk', 'autoDesk');
+  ['trans', 'footer'].forEach(k => bindOpt(k, k, refreshPreview)); bindOpt('autoDesk', 'autoDesk'); bindOpt('ttsLocal', 'ttsLocal');
   const tools = $('#vizTools');
   const drawTools = () => { tools.innerHTML = Object.entries(VIZ_TYPES).filter(([, v]) => !v.repo).map(([k, v]) => `<span class="chip${S.vizOn.includes(k) ? ' on' : ''}" data-k="${k}" title="${v.desc}">${S.vizOn.includes(k) ? '✓ ' : ''}${v.name}</span>`).join(''); tools.classList.toggle('off', S.vizAmount === 'off'); };
   tools.onclick = e => { const k = e.target.closest('.chip')?.dataset.k; if (!k) return; S.vizOn = S.vizOn.includes(k) ? S.vizOn.filter(x => x !== k) : [...S.vizOn, k]; saveS(); drawTools(); };
@@ -187,9 +223,9 @@ function initStyle() {
 }
 function renderThemes() {
   const box = $('#themeList'); box.innerHTML = '';
-  Object.entries(THEMES).filter(([, t]) => !t.skin).forEach(([k, t]) => {
+  Object.entries(THEMES).forEach(([k, t]) => {
     const d = document.createElement('div'); d.className = 'theme' + (S.theme === k ? ' on' : '');
-    d.innerHTML = `<div class="sw" style="background:${t.bg};border:1px solid #333"><i style="background:${t.accent}"></i></div>${t.name}`;
+    d.innerHTML = `<div class="sw" style="background:${t.bg};border:1px solid #333"><i style="background:${t.accent}"></i></div>${t.name}${t.skin ? '<small class="muted" style="display:block">mẫu hình riêng</small>' : ''}`;
     d.onclick = () => {
       S.theme = k; S.color = t.accent; S.hl = t.hl; saveS();
       $('#o_color').value = S.color; $('#o_hl').value = S.hl; renderThemes(); refreshPreview();
@@ -918,15 +954,31 @@ function quotaDelay(response, error) {
   return parseFloat(delay || error.message?.match(/retry in ([\d.]+)s/i)?.[1]) || 0;
 }
 /** Model chữ dự phòng: dùng model bạn chọn trước, hết lượt thì lần lượt các model Flash khác. */
+const ttsSpares = () => /^(không|khong|off)$/i.test(S.ttsFallbackModels || '') ? [] : (S.ttsFallbackModels || 'gemini-3.8-flash-lite-tts, gemini-3.1-flash-tts-preview').split(/[\s,]+/);
 const textModels = () => [...new Set([S.textModel, ...(S.fallbackModels || 'gemini-3.7-flash, gemini-3.8-flash, gemini-3.5-flash, gemini-3.5-flash-lite').split(/[\s,]+/)].filter(Boolean))];
+// ---- dây chuyền nguồn AI: Gemini và các nguồn dự phòng, theo thứ tự trong ⚙ Cài đặt
+const aiRest = new Rest(), busyModel = new Rest();
+const aiChain = () => cleanChain(S.aiChain).filter(p => p.on !== false && ready(p));
 async function gemini(model, body, tries = 3) {
+  if (typeof body === 'function') return geminiDirect(model, body, tries);
+  const able = aiChain().filter(p => canServe(p, body)), links = able.filter(p => p.id !== 'gemini' || S.geminiKey), spare = links.length > 1;
+  if (!links.length) return geminiDirect(model, body, tries); // hiện hộp nhập key như cũ
+  const { out, by } = await runChain(links.map(p => ({ id: p.id, name: p.name, run: () => p.id === 'gemini' ? geminiDirect(model, body, spare ? 1 : tries) : callOpenAI(p, body) })), aiRest,
+    (from, to, e) => log(`${from.name} không dùng được (${String(e.message).slice(0, 120)}) → chuyển sang ${to.name}.`, 'w'));
+  if (by.id !== 'gemini') log(`${by.name} đã trả lời (${able.find(p => p.id === by.id).model}).`, 'o');
+  return out;
+}
+async function geminiDirect(model, body, tries = 3) {
   if (!S.geminiKey) { fillSettings(); dlg.showModal(); throw new Error('Cần Gemini API key (⚙ Cài đặt).'); }
   if (S.dayCap > 0 && todayTokens() >= S.dayCap) throw new Error(`Đã chạm giới hạn ${(+S.dayCap).toLocaleString('vi-VN')} token Gemini hôm nay (💰 Kiểm soát chi phí). Tăng giới hạn hoặc để mai làm tiếp.`);
   const isText = typeof body !== 'function';
   if (isText) body.generationConfig = { maxOutputTokens: 12000, ...body.generationConfig };
   const key = S.geminiKey;
-  const models = isText ? textModels() : [...new Set([model, ...(S.ttsFallbackModels || '').split(/[\s,]+/)].filter(Boolean))];
-  const canUse = m => exhausted.get(m) !== quotaDay();
+  const models = isText ? textModels() : [...new Set([model, ...ttsSpares()].filter(Boolean))];
+  const fresh = m => exhausted.get(m) !== quotaDay();
+  // Model vừa quá tải thì để sau cùng, khỏi chờ lại ở mỗi bước.
+  models.sort((a, b) => busyModel.off(a) - busyModel.off(b));
+  const canUse = m => fresh(m);
   const quotaMessage = isText
     ? 'Các model chữ đã hết lượt ngày hoặc không khả dụng. Kiểm tra hạn mức trong Google AI Studio.'
     : 'Gemini hết lượt giọng đọc hôm nay. Giữ kịch bản và chọn nguồn giọng khác, tự thu hoặc nhập file.';
@@ -940,6 +992,7 @@ async function gemini(model, body, tries = 3) {
     catch (e) {
       clearTimeout(timer);
       const spare = e.name === 'AbortError' && models.slice(models.indexOf(model) + 1).find(canUse);
+      busyModel.put(model, 503);
       if (spare) { log(`${model} trả lời quá lâu → chuyển sang ${spare}.`, 'w'); model = spare; a = 0; continue; }
       if (e.name === 'AbortError' && a < tries) { log(`Gemini trả lời quá lâu, gọi lại (lần ${a + 1})…`, 'w'); continue; }
       throw new Error(e.name === 'AbortError' ? 'Gemini không trả lời sau nhiều lần chờ. Thử lại sau ít phút hoặc đổi model trong ⚙ Cài đặt.' : 'Không gọi được Gemini: ' + e.message);
@@ -967,7 +1020,8 @@ async function gemini(model, body, tries = 3) {
     }
     if (r.status === 429 || r.status >= 500) {
       const sec = Math.ceil(delay || 8 * a);
-      if (sec > 60 || a >= tries) {
+      if (sec > 60 || a >= tries || (models.slice(models.indexOf(model) + 1).some(canUse) && a >= 2)) {
+        busyModel.put(model, r.status);
         // Model quá tải: chuyển sang model dự phòng thay vì dừng cả video.
         const next = models.slice(models.indexOf(model) + 1).find(canUse);
         if (!next) throw new Error(`${model} (${r.status}): thử lại sau ${sec} giây. ${msg}`);
@@ -2244,10 +2298,11 @@ async function produce(keepVoice) {
       try {
         take = src === 'local' ? await localNarration(spoken) : await synthScenes(sc.scenes, spoken, v);
       } catch (err) {
-        if (v.p!=='gemini' || S.lang!=='vi' || state.autoFull ||
-            !/hết lượt|429|chạm giới hạn|quota|resource_exhausted/i.test(err.message) ||
-            !confirm('Gemini đang giới hạn giọng đọc. Chuyển sang Piper tiếng Việt miễn phí và dựng tiếp với kịch bản, ảnh hiện tại? Giọng sẽ khác. Lần đầu tải khoảng 93 MB.')) throw err;
-        S.voiceSource='local'; saveS(); updateVSrc();
+        if (v.p!=='gemini' || S.lang!=='vi' || (state.autoFull && !S.ttsLocal) ||
+            !/hết lượt|429|50\d|không trả lời|chạm giới hạn|quota|resource_exhausted/i.test(err.message) ||
+            !(S.ttsLocal || confirm('Gemini đang giới hạn giọng đọc. Chuyển sang Piper tiếng Việt miễn phí và dựng tiếp với kịch bản, ảnh hiện tại? Giọng sẽ khác. Lần đầu tải khoảng 93 MB.'))) throw err;
+        log('Giọng AI không dùng được → đọc bằng Piper (miễn phí).', 'w');
+        if (!S.ttsLocal) { S.voiceSource='local'; saveS(); updateVSrc(); }
         v=localVoice; key=localKey(spoken);
         take=await localNarration(spoken);
       }
@@ -2390,7 +2445,7 @@ for (const k of ['fillText', 'strokeText', 'measureText']) {
 const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 function dims(a) { return ({ '9:16': [1080, 1920], '4:5': [1080, 1350], '1:1': [1080, 1080], '16:9': [1920, 1080] })[a] || [1080, 1920]; }
 function setSize() { [W, H] = dims(S.aspect); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; } canvas.classList.toggle('wide', W > H); }
-const T = () => (state.article?.repo && (THEMES[state.article.repo.theme] || THEMES[S.repoTheme] || THEMES['repo-pixel'])) || THEMES[S.theme] || THEMES['toi-than-hong'];
+const T = () => (state.article?.repo && (THEMES[state.article.repo.theme] || THEMES[S.repoTheme] || THEMES['repo-pixel'])) || THEMES[state.article?.theme] || THEMES[S.theme] || THEMES['toi-than-hong'];
 // Video repo dùng màu của mẫu repo, không đụng tới màu tin tức đã chọn.
 const COL = () => T().skin ? T().accent : S.color;
 const HL = () => T().skin ? T().hl : S.hl;
@@ -2507,15 +2562,22 @@ function vizTimes(tl, si, viz) {
 }
 // ---- video repo: nền vẽ sẵn, nội dung nổi lên trên
 const isStatement = (P, si) => !!T().skin && !vizOf(P.script.scenes[si]) && !skinImage(P, si);
+// Mẫu Tin chữ lớn: có ảnh nền thì tít đặt lớn ở nửa dưới.
+const skinLow = (P, si) => T().skin === 'tin' && H > W && !P.article?.repo && !vizOf(P.script.scenes[si]) && !!skinImage(P, si);
 function skinImage(P, si) { const im = P.images[P.script.scenes[si]?.image]; return im?.el && im.on !== false && !im.bad ? im : null; }
 function skinContent(P, si, t, tl, alpha, L, dy = 0) {
-  const skin = T().skin, sc = P.script.scenes[si], sv = tl.scenes[si], tin = t - sv.start, viz = vizOf(sc), B = vizBox(L, W, H), im = skinImage(P, si);
+  const skin = T().skin, sc = P.script.scenes[si], sv = tl.scenes[si], tin = t - sv.start, viz = vizOf(sc), im = skinImage(P, si), look = isLook(skin); let B = vizBox(L, W, H), que = null;
+  if (look && W > H) B = { ...B, y: B.y + 56 * L.s, h: B.h - 56 * L.s }; // khung ngang: chừa chỗ cho tít
+  if (skin === 'que' && H > W && viz?.type !== 'repo') { que = queRoom(B, L.s); B = que.B; }
+  const V = que || (look && W > H) ? { ...L, full: false, imgTop: B.y, imgBot: B.y + B.h - 40 * L.s, headY: L.headY + (W > H ? 56 * L.s : 0) } : L;
   let F = null; ctx.save(); ctx.globalAlpha = alpha; ctx.translate(0, dy);
   if (viz && REPO_VIZ.includes(viz.type)) drawRepoViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), skin, ff: FF(), lang: S.lang, B, s: L.s });
-  else if (viz) drawViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), th: T(), color: COL(), ff: FF(), lang: S.lang, site: P.article?.site, artTitle: P.article?.title || '', dateText: today(), alpha, L, W, H, panel: (c, box) => skinPanel(c, skin, box, L.s) });
-  else if (im) F = browserFrame(ctx, skin, im.el, B, L.s, tin, 'github.com/' + (P.article?.repo?.items.length === 1 ? P.article.repo.items[0].name : 'trending'));
-  else F = statement(ctx, skin, sc.headline || sc.text.split(' ').slice(0, 8).join(' '), B, L.s, tin, FF());
-  if (si === 0 && S.band && F) skinLabel(ctx, skin, 'Repo hot', F.x + 34 * L.s, F.y + F.h - 30 * L.s, L.s, { ff: FF(), p: cl01((tin - 0.25) / 0.4) });
+  else if (viz) drawViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), th: T(), color: COL(), ff: FF(), lang: S.lang, site: P.article?.site, artTitle: P.article?.title || '', dateText: today(), alpha, L: V, W, H, panel: (c, box) => skinPanel(c, skin, box, L.s) });
+  else if (im && look && !P.article?.repo) F = lookPhoto(ctx, skin, im.el, B, L.s, tin, W, H, im.blur, t);
+  else if (im) F = browserFrame(ctx, skin, im.el, B, L.s, tin, P.article?.repo ? 'github.com/' + (P.article.repo.items.length === 1 ? P.article.repo.items[0].name : 'trending') : P.article?.site || S.channel || '');
+  else F = statement(ctx, skin, sc.headline || sc.text.split(' ').slice(0, 8).join(' '), B, L.s, tin, FF(), t);
+  if (que) stickman(ctx, W * (si % 2 ? 0.76 : 0.24), que.foot, que.h, si, t, L.s, tl.words.some(w => t >= w.start && t < w.end));
+  if (si === 0 && S.band && F && !(F.low && W > H)) skinLabel(ctx, skin, P.article?.repo ? 'Repo hot' : S.bandText || 'TIN NÓNG', F.low ? L.pad : F.x + 34 * L.s, F.low ? 150 * L.s : F.y + F.h - 30 * L.s, L.s, { ff: FF(), p: cl01((tin - 0.25) / 0.4) });
   ctx.restore();
 }
 const cl01 = x => Math.min(1, Math.max(0, x));
@@ -2609,10 +2671,10 @@ function drawFrame(t, tl, P = proj()) {
   if (S.progress) { ctx.fillStyle = th.dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)'; ctx.fillRect(0, 0, W, 8 * L.s); ctx.fillStyle = COL(); ctx.fillRect(0, 0, W * Math.min(1, t / tl.duration), 8 * L.s); }
   drawTopBar(P, L, th);
   const sc = P.script.scenes[si], beforeOutro = !S.outroOn || t < tl.outroStart;
-  if (skin) { if (sc?.headline && beforeOutro && !isStatement(P, si)) skinHeadline(ctx, skin, sc.headline, si === 0, tin, L, W, FF()); }
+  if (skin) { if (sc?.headline && beforeOutro && !isStatement(P, si)) skinHeadline(ctx, skin, sc.headline, si === 0, tin, L, W, FF(), { H, t, low: skinLow(P, si) }); }
   else if (sc?.headline && beforeOutro) drawHeadline(sc.headline, si === 0, tin, L, th);
   if (beforeOutro && si === 0 && S.band && !skin && !vizOf(sc)) drawBand(tin, L);
-  if (beforeOutro && sc?.stat && S.stats && !vizOf(sc) && !(skin && isStatement(P, si))) drawStat(sc.stat, tin, L);
+  if (beforeOutro && sc?.stat && S.stats && !vizOf(sc) && !(skin && (isStatement(P, si) || skinLow(P, si) || skin === 'que'))) drawStat(sc.stat, tin, L);
   if (S.footer && S.footer !== 'off' && beforeOutro && !skin) drawFooter(ctx, S.footer, t, W, H, L.s, COL(), th.dark);
   if (beforeOutro && S.sub !== 'off') drawCaptions(t, tl, L, th);
   if (S.wm) drawWatermark(L);
@@ -2678,9 +2740,10 @@ function drawWatermark(L) {
   const lw = state.logo ? 38 * s * state.logo.naturalWidth / state.logo.naturalHeight : 0, gap = state.logo ? 10 * s : 0;
   const w = ctx.measureText(txt).width + lw + gap, pos = S.wmPos;
   const x = pos.endsWith('r') ? W - L.pad - w : L.pad, y = pos.startsWith('t') ? (L.full ? H * 0.22 : L.imgTop + 50 * s) : H - (L.land ? 50 : 70) * s;
-  ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 8 * s;
+  const onLight = T().skin && !T().dark && T().skin !== 'khoi'; // chữ tối trên mẫu nền sáng
+  ctx.shadowColor = onLight ? 'rgba(255,255,255,0.8)' : 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 8 * s;
   if (state.logo) ctx.drawImage(state.logo, x, y - 19 * s, lw, 38 * s);
-  ctx.fillStyle = '#fff'; ctx.fillText(txt, x + lw + gap, y); ctx.restore();
+  ctx.fillStyle = onLight ? '#1c1a17' : '#fff'; ctx.fillText(txt, x + lw + gap, y); ctx.restore();
 }
 function drawIntro(t, D, L, alpha, P = proj()) {
   const s = L.s, th = T(); ctx.save(); ctx.globalAlpha = alpha;
@@ -2771,7 +2834,7 @@ function drawCaptions(t, tl, L, th) {
   if (!tl._groups || tl._groupsFor !== S.sub + W + T().skin) { tl._groups = captionGroups(words); tl._groupsFor = S.sub + W + T().skin; }
   const grp = tl._groups.find(g => g.includes(wi)); if (!grp || t > words[grp.at(-1)].end + 0.8) return;
   if (th.skin === 'pixel') return skinCaption(ctx, grp.map(i => words[i].w), grp.indexOf(wi), L.capY, W, L.s, FF());
-  const s = L.s, style = th.skin === 'card' ? 'box' : S.sub, dark = th.dark || L.full || style === 'box';
+  const s = L.s, style = th.skin === 'card' ? 'box' : S.sub, dark = th.skin ? th.dark : th.dark || L.full || style === 'box';
   if (style === 'pop') {
     const w = words[wi], k = easeBack((t - w.start) / 0.18), size = 112 * s;
     ctx.save(); ctx.font = `900 ${size}px ${FF()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2830,6 +2893,15 @@ async function coverBlob() {
     drawRepoViz(ctx, { viz, t: 9, sv, times: viz.items.map(() => 0), skin: th.skin, ff: FF(), lang: S.lang, B: vizBox(L, W, H), s });
     if (S.wm) drawWatermark(L);
     return { blob: await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.88)), title };
+  }
+  if (th.skin) { // bìa tin theo mẫu hình riêng
+    const text = P.script.title || P.script.scenes[0].headline, pic = skinImage(P, 0) || im, room = th.skin === 'que' && H > W ? queRoom(vizBox(L, W, H), s) : null, B = room ? room.B : vizBox(L, W, H);
+    skinBg(ctx, th.skin, 1, W, H, s);
+    if (pic && isLook(th.skin)) lookPhoto(ctx, th.skin, pic.el, B, s, 9, W, H, pic.blur, 1); else if (pic) browserFrame(ctx, th.skin, pic.el, B, s, 9, P.article?.site || ''); else statement(ctx, th.skin, text, B, s, 9, FF(), 1);
+    if (room) stickman(ctx, W * 0.24, room.foot, room.h, 0, 1, s, false);
+    drawTopBar(P, L, th); if (pic) skinHeadline(ctx, th.skin, text, true, 9, L, W, FF(), { H, t: 1, low: th.skin === 'tin' && H > W });
+    if (S.wm) drawWatermark(L);
+    return { blob: await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.88)), title: text };
   }
   ctx.fillStyle = th.bg; ctx.fillRect(0, 0, W, H);
   if (im?.clip) coverDraw(ctx, im.el, 0, 0, W, H, 1.05);
@@ -3500,8 +3572,8 @@ async function handleParams() {
   }
   const tab = k => $(`#srcTabs [data-k="${k}"]`).click();
   if (project) { const p = ((await idbGet('projects')) || []).find(x => x.id === project); if (p) openProject(p, P.get('mktReview')); else log('Không tìm thấy video trong lịch sử.', 'w'); }
-  else if (url) { tab('link'); $('#url').value = url; if (auto && !full) { await readArticle(); if (state.article && S.geminiKey) writeScript(); } }
-  else if (repos.length) { tab('repo'); if (!full) { await openRepos(repos); if (auto && state.article && S.geminiKey) writeScript(); } }
+  else if (url) { tab('link'); $('#url').value = url; if (auto && !full) { await readArticle(); if (state.article && hasTextAI()) writeScript(); } }
+  else if (repos.length) { tab('repo'); if (!full) { await openRepos(repos); if (auto && state.article && hasTextAI()) writeScript(); } }
   else if (topic) { tab('topic'); $('#topicText').value = topic; if (auto) { setArticle({ kind: 'topic', url: '', title: topic.slice(0, 100), text: topic, images: [] }); if (S.geminiKey && !full) writeScript(); } }
   else if (P.get('mode') === 'project') {
     tab('project');
@@ -3520,7 +3592,7 @@ async function handleParams() {
 async function autoFull(kind, repos = []) {
   state.autoFull = true; const fail = m => { log('Tự động dừng: ' + m, 'w'); notifyHost({ type: 'tv-fail', post: state.desk?.post || '', msg: m }); state.autoFull = false; };
   try {
-    if (!S.geminiKey) return fail('chưa có Gemini key (⚙ Cài đặt).');
+    if (!hasTextAI()) return fail('chưa có Gemini key (⚙ Cài đặt).');
     const v = currentVoice(); if (S.voiceSource !== 'local' && (S.voiceSource !== 'ai' || !hasKey(v.p))) { S.voiceSource = 'ai'; updateVSrc(); }
     if (S.voiceSource !== 'local' && !hasKey(currentVoice().p)) return fail(`giọng ${currentVoice().name} thiếu key.`);
     if (kind === 'url' && !state.article) await readArticle();
@@ -3556,7 +3628,7 @@ async function claudeScript(d, send = false) {
     else if (d.url) { $('#url').value = d.url; await readArticle(); }
     else setArticle({ kind: 'own', url: '', title: d.title || scenes[0].text.slice(0, 80), text: scenes.map(s => s.text).join('\n\n'), images: [] });
     if (!state.article) throw new Error('Không đọc được nguồn của kịch bản.');
-    if (state.article.repo && THEMES[d.theme]?.skin) state.article.repo.theme = d.theme;
+    if (THEMES[d.theme]) state.article.repo ? (THEMES[d.theme].skin && (state.article.repo.theme = d.theme)) : (state.article.theme = d.theme);
     state.runUsage = {}; state.voice = null; state.recs = [];
     state.script = normalizeScript({ title: String(d.title || state.article.title).slice(0, 150), caption: String(d.caption || ''), hashtags: (d.hashtags || []).map(String).slice(0, 6), music: d.music || '', notes: [], keywords: [], byClaude: true,
       scenes: scenes.map(s => ({ headline: String(s.headline || ''), text: s.text, image: Number.isInteger(s.image) ? s.image : -1, stat: String(s.stat || ''), viz: s.viz || null })) });

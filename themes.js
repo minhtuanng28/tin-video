@@ -9,7 +9,13 @@ export const THEMES = {
   'sang-bao-chi': { name: 'Sáng – báo chí', dark: false, bg: '#f5f1e8', accent: '#c8102e', hl: '#c8102e' },
   'sang-cong-so': { name: 'Sáng – công sở', dark: false, bg: '#eef2f8', accent: '#1d4ed8', hl: '#1d4ed8' },
   'sang-hoang-hon': { name: 'Sáng – hoàng hôn', dark: false, bg: '#fff3ea', accent: '#ea580c', hl: '#c2410c' },
-  // Mẫu riêng cho video repo GitHub (vẽ trong skins.js)
+  // Mẫu hình vẽ riêng, dùng cho mọi loại tin (styles.js)
+  'tin-chu-lon': { name: 'Tin chữ lớn', skin: 'tin', font: 'Be Vietnam Pro', dark: true, bg: '#0c0c0e', accent: '#e5262b', hl: '#ffd400' },
+  'giay-cat': { name: 'Giấy cắt', skin: 'giay', font: 'Lora', dark: false, bg: '#e6d8b8', accent: '#c8281f', hl: '#c8281f' },
+  'so-toi-gian': { name: 'Số tối giản', skin: 'so', font: 'Inter', dark: false, bg: '#fafafa', accent: '#111113', hl: '#2563eb' },
+  'khoi-mau': { name: 'Khối màu', skin: 'khoi', font: 'Lexend', dark: false, bg: '#f6f4ee', accent: '#2036c8', hl: '#2036c8' },
+  'nguoi-que': { name: 'Người que', skin: 'que', font: 'Baloo 2', dark: false, bg: '#f3eee2', accent: '#d9432f', hl: '#d9432f' },
+  // Mẫu làm cho video repo GitHub, dùng được cả cho tin thường (skins.js)
   'repo-pixel': { name: 'Pixel đêm biển', skin: 'pixel', font: 'Handjet', dark: true, bg: '#160b33', accent: '#ff4f8b', hl: '#ffcf3f' },
   'repo-neon': { name: 'Lưới neon', skin: 'neon', font: 'Be Vietnam Pro', dark: true, bg: '#04101f', accent: '#2f8bff', hl: '#5fd4ff' },
   'repo-card': { name: 'Thẻ công nghệ', skin: 'card', font: 'Be Vietnam Pro', dark: true, bg: '#171720', accent: '#e8845c', hl: '#ffd84d' },

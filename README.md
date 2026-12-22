@@ -122,3 +122,11 @@ Tab **Kịch bản Claude** nhận JSON viết sẵn rồi dựng và gửi Bàn
  "tuyen":"MKT","ngay":"2026-12-25","gio":"20:30",
  "scenes":[{"headline":"…","text":"lời đọc","image":0,"stat":"","viz":null}]}
 ```
+
+## Mẫu hình riêng
+
+`styles.js` có 5 mẫu dùng cho mọi loại tin: Tin chữ lớn, Giấy cắt, Số tối giản, Khối màu, Người que. Hình được vẽ mới bằng canvas; ý tưởng bố cục tham khảo từ [lemo-opuscar](https://github.com/lemomo-ai/lemo-opuscar), [claude-animation-skills](https://github.com/artemnovitckii/claude-animation-skills) và [stickman-video-director](https://github.com/doorlessai/stickman-video-director), không chép mã hay ảnh của các bộ này. Chọn ở mục Mẫu giao diện, hoặc truyền `"theme": "tin-chu-lon" | "giay-cat" | "so-toi-gian" | "khoi-mau" | "nguoi-que"` trong kịch bản Claude.
+
+## Nguồn AI dự phòng
+
+⚙ Cài đặt → **Nguồn AI viết chữ**: Gemini và các cổng kiểu OpenAI (OpenRouter, Groq, OpenAI, cổng tự nhập) chạy theo thứ tự. Nguồn lỗi bị tạm bỏ qua (429: 10 phút, quá tải: 3 phút, sai key hoặc sai model: 6 giờ). Tra Google và đọc PDF chỉ dùng được Gemini. Key chỉ nằm trong trình duyệt.
