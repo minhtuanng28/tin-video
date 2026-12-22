@@ -2899,6 +2899,7 @@ async function sendToDesk() {
       tuyen_id: tuyen, gio_dang: $('#deskGio').value || '', thay_bai: desk?.tuyen === tuyen ? desk.post : '',
       video_b64: await b64(v.blob), ten_file: slug(sc.title || a.title), anh_bia_b64: bia,
       tieu_de: sc.title || a.title, link_nguon: a.url || '', ten_nguon: a.repo ? (a.repo.top ? 'GitHub' : 'github.com/' + a.repo.items[0].name) : a.site || '', // agent bỏ link http, nên ghi sẵn địa chỉ repo
+      binh_luan: a.repo ? a.repo.items.map(r => r.url).join('\n') : '',
       kich_ban: sc.scenes.map(x => x.text).join('\n'), caption_goi_y: $('#postCaption').textContent,
       thoi_luong: Math.round(v.duration), ti_le: v.aspect,
     }, 300000);
