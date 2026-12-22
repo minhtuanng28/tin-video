@@ -10,7 +10,7 @@ import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=8
 import { TRACKS, renderTrack } from './music.js?v=9';
 import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox, easeBack } from './graphics.js?v=3';
 import { hotRepos, parseRepo, readRepo, readTop, repoPrompt, repoVizRule, fillRepoViz, TOPICS, vn } from './github.js?v=1';
-import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=1';
+import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=2';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -939,6 +939,8 @@ async function gemini(model, body, tries = 3) {
     try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(request) }); }
     catch (e) {
       clearTimeout(timer);
+      const spare = e.name === 'AbortError' && models.slice(models.indexOf(model) + 1).find(canUse);
+      if (spare) { log(`${model} trả lời quá lâu → chuyển sang ${spare}.`, 'w'); model = spare; a = 0; continue; }
       if (e.name === 'AbortError' && a < tries) { log(`Gemini trả lời quá lâu, gọi lại (lần ${a + 1})…`, 'w'); continue; }
       throw new Error(e.name === 'AbortError' ? 'Gemini không trả lời sau nhiều lần chờ. Thử lại sau ít phút hoặc đổi model trong ⚙ Cài đặt.' : 'Không gọi được Gemini: ' + e.message);
     }
@@ -965,7 +967,13 @@ async function gemini(model, body, tries = 3) {
     }
     if (r.status === 429 || r.status >= 500) {
       const sec = Math.ceil(delay || 8 * a);
-      if (sec > 60 || a >= tries) throw new Error(`${model} (${r.status}): thử lại sau ${sec} giây. ${msg}`);
+      if (sec > 60 || a >= tries) {
+        // Model quá tải: chuyển sang model dự phòng thay vì dừng cả video.
+        const next = models.slice(models.indexOf(model) + 1).find(canUse);
+        if (!next) throw new Error(`${model} (${r.status}): thử lại sau ${sec} giây. ${msg}`);
+        log(`${model} vẫn bận (${r.status}) → chuyển sang ${next}.`, 'w');
+        model = next; a = 0; continue;
+      }
       log(`${model} bận (${r.status}), thử lại sau ${sec}s…`, 'w');
       await sleep(sec * 1000 + 500);
       continue;
@@ -2374,6 +2382,11 @@ async function renderMp4(tl, audio, onProgress) {
 
 // ================================================================ drawing
 const canvas = $('#stage'), ctx = canvas.getContext('2d', { alpha: false });
+// Phông pixel vẽ số 0 có gạch chéo, thu nhỏ trông như số 8. Vẽ bằng chữ O để người xem đọc đúng số.
+for (const k of ['fillText', 'strokeText', 'measureText']) {
+  const draw = CanvasRenderingContext2D.prototype[k];
+  ctx[k] = function (text, ...rest) { return draw.call(this, /Handjet/.test(this.font) ? String(text).replace(/0/g, 'O') : text, ...rest); };
+}
 const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 function dims(a) { return ({ '9:16': [1080, 1920], '4:5': [1080, 1350], '1:1': [1080, 1080], '16:9': [1920, 1080] })[a] || [1080, 1920]; }
 function setSize() { [W, H] = dims(S.aspect); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; } canvas.classList.toggle('wide', W > H); }
@@ -2890,7 +2903,8 @@ async function sendToDesk() {
     const r = await deskApi('them_video', {
       tuyen_id: tuyen, gio_dang: $('#deskGio').value || '', thay_bai: desk?.tuyen === tuyen ? desk.post : '',
       video_b64: await b64(v.blob), ten_file: slug(sc.title || a.title), anh_bia_b64: bia,
-      tieu_de: sc.title || a.title, link_nguon: a.url || '', ten_nguon: a.site || '',
+      tieu_de: sc.title || a.title, link_nguon: a.url || '', ten_nguon: a.repo ? (a.repo.top ? 'GitHub' : 'github.com/' + a.repo.items[0].name) : a.site || '', // agent bỏ link http, nên ghi sẵn địa chỉ repo
+      binh_luan: a.repo ? a.repo.items.map(r => r.url).join('\n') : '',
       kich_ban: sc.scenes.map(x => x.text).join('\n'), caption_goi_y: $('#postCaption').textContent,
       thoi_luong: Math.round(v.duration), ti_le: v.aspect,
     }, 300000);

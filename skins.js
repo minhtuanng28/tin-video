@@ -20,6 +20,9 @@ const up = (k, t) => k.upper ? String(t).toLocaleUpperCase('vi') : String(t);
 /** Cắt chuỗi một dòng cho vừa bề ngang. */
 function clip(c, text, w) { text = String(text); if (c.measureText(text).width <= w) return text; while (text && c.measureText(text + '…').width > w) text = text.slice(0, -1); return text + '…'; }
 
+/** Cỡ chữ để cả dòng vừa bề ngang. Tên repo không có dấu cách nên không thể trông vào ngắt dòng. */
+function fitLine(c, text, w, size, min, weight, ff) { c.font = `${weight} ${size}px ${ff}`; return Math.max(min, Math.min(size, size * w / c.measureText(text).width)); }
+
 // ---------------------------------------------------------------- nền
 const cache = {};
 function still(name, W, H, paint) {
@@ -147,10 +150,10 @@ function card(c, { viz, tin, skin, k, ff, lang, B, s }) {
   const ds = (px ? 46 : 38) * s; c.font = `600 ${ds}px ${ff}`; const desc = wrapText(c, viz.title || r.desc || '', B.w - P * 2, 3), h = 720 * s + desc.length * 54 * s, F = { x: B.x, y: B.y + (B.h - h) / 2 + (1 - ease(tin / 0.45)) * 50 * s, w: B.w, h };
   skinPanel(c, skin, F, s); let y = F.y + 74 * s; const x = F.x + P;
   c.font = `500 ${32 * s}px ${MONO}`; c.fillStyle = k.mute; c.fillText(clip(c, 'github.com/' + (owner ? owner + '/' : ''), B.w - P * 2), x, y); y += 74 * s;
-  const ns = fit(c, name, B.w - P * 2, 92 * k.k * s, 40 * s, 900, ff, 1); c.font = `900 ${ns}px ${ff}`; c.fillStyle = k.fg; c.fillText(clip(c, name, B.w - P * 2), x, y); y += 94 * s;
+  const ns = fitLine(c, name, B.w - P * 2, 92 * k.k * s, 40 * s, 900, ff); c.font = `900 ${ns}px ${ff}`; c.fillStyle = k.fg; c.fillText(clip(c, name, B.w - P * 2), x, y); y += 94 * s;
   c.font = `600 ${ds}px ${ff}`; c.fillStyle = k.mute; desc.forEach(ln => { c.fillText(ln, x, y); y += 54 * s; });
   y += 116 * s; const p = ease((tin - 0.35) / 1.3), txt = countUp(it.display, p, lang), pop = easeBack((tin - 0.3) / 0.45);
-  star(c, x + 62 * s, y, 62 * s * pop, k.hot, px); const fs = fit(c, it.display, B.w - P * 2 - 170 * s, 170 * k.k * s, 70 * s, 900, ff, 1);
+  star(c, x + 62 * s, y, 62 * s * pop, k.hot, px); const fs = fitLine(c, it.display, B.w - P * 2 - 170 * s, 170 * k.k * s, 70 * s, 900, ff);
   c.font = `900 ${fs}px ${ff}`; if (px) { c.fillStyle = '#8a5a00'; c.fillText(txt, x + 158 * s, y + 8 * s); } c.fillStyle = k.hot; c.fillText(txt, x + 150 * s, y); y += fs * 0.5 + 34 * s;
   c.font = `700 ${(px ? 42 : 36) * s}px ${ff}`; c.fillStyle = k.mute; c.fillText(lang === 'en' ? 'stars on GitHub' : 'sao trên GitHub', x + 152 * s, y); y += 96 * s;
   const chips = [r.lang && [r.lang, LANG_COLOR[r.lang] || k.line], [r.license || (lang === 'en' ? 'License: check' : 'Giấy phép: cần xem'), r.license ? k.ok : k.hot], r.forks > 0 && [r.forks.toLocaleString('vi-VN') + ' fork', k.accent]].filter(Boolean); let cx = x;
@@ -177,6 +180,6 @@ function rank(c, { viz, t, times, skin, k, ff, lang, B, s }) {
     c.fillStyle = k.accent; c.globalAlpha *= 0.28; c.fillRect(F.x + 8 * s, F.y + h - 20 * s, (F.w - 16 * s) * Math.max(0.04, (it.value || 0) / max) * ease((t - times[i]) / 1), 12 * s); c.globalAlpha /= 0.28;
     c.font = `900 ${h * 0.5 * (px ? 1.2 : 1)}px ${ff}`; c.textAlign = 'center'; c.fillStyle = i ? k.fg : k.hot; c.fillText(String(i + 1), F.x + 66 * s, F.y + h / 2); c.textAlign = 'right';
     c.font = `900 ${50 * k.k * s}px ${ff}`; c.fillStyle = k.hot; const val = countUp(it.display, ease((t - times[i]) / 1), lang), vw = c.measureText(it.display).width; c.fillText(val, F.x + F.w - 36 * s, F.y + h / 2); star(c, F.x + F.w - 36 * s - vw - 36 * s, F.y + h / 2, 22 * s, k.hot, px); c.textAlign = 'left';
-    const [owner, name] = it.label.split('/'), tw = F.w - 130 * s - vw - 120 * s; c.font = `900 ${50 * k.k * s}px ${ff}`; const ns = fit(c, name || owner, tw, 50 * k.k * s, 26 * s, 900, ff, 1); c.font = `900 ${ns}px ${ff}`; c.fillStyle = k.fg; c.fillText(clip(c, name || owner, tw), F.x + 126 * s, F.y + h * 0.4); if (name) { c.font = `500 ${27 * s}px ${MONO}`; c.fillStyle = k.mute; c.fillText(clip(c, owner, tw), F.x + 126 * s, F.y + h * 0.7); } c.restore();
+    const [owner, name] = it.label.split('/'), tw = F.w - 130 * s - vw - 120 * s; c.font = `900 ${50 * k.k * s}px ${ff}`; const ns = fitLine(c, name || owner, tw, 50 * k.k * s, 26 * s, 900, ff); c.font = `900 ${ns}px ${ff}`; c.fillStyle = k.fg; c.fillText(clip(c, name || owner, tw), F.x + 126 * s, F.y + h * 0.4); if (name) { c.font = `500 ${27 * s}px ${MONO}`; c.fillStyle = k.mute; c.fillText(clip(c, owner, tw), F.x + 126 * s, F.y + h * 0.7); } c.restore();
   });
 }
