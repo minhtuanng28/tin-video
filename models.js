@@ -3,7 +3,7 @@ export const PRESETS = {
   openrouter: { name: 'OpenRouter', base: 'https://openrouter.ai/api/v1', model: 'openrouter/free', page: 'https://openrouter.ai/keys', note: 'Nhiều model miễn phí trong một key.' },
   groq: { name: 'Groq', base: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', page: 'https://console.groq.com/keys', note: 'Nhanh, miễn phí mỗi ngày. Bài quá dài có thể vượt hạn mức mỗi phút.' },
   openai: { name: 'OpenAI', base: 'https://api.openai.com/v1', model: 'gpt-6.2-sol', page: 'https://platform.openai.com/api-keys', note: 'Trả phí theo token.' },
-  custom: { name: 'Cổng khác', base: '', model: '', page: '', note: 'Dán địa chỉ gốc (kết thúc bằng /v1). Cổng trung gian đọc được nội dung bạn gửi, chỉ nên dùng cho tin công khai.' },
+  custom: { name: 'Cổng khác', base: '', model: '', page: '', note: 'Dán địa chỉ gốc (kết thúc bằng /v1). Cổng trung gian đọc được mọi nội dung bạn gửi và có thể trả model khác với tên ghi. Nên xếp cuối.' },
 };
 export const GEMINI = { id: 'gemini', name: 'Gemini', on: true };
 
@@ -14,9 +14,12 @@ export function cleanChain(list) {
 }
 export const ready = p => p.id === 'gemini' || (/^https:\/\/[^\s?#]+$/.test(p.base || '') && !!p.key && !!p.model);
 export const hasImages = body => (body.contents || []).some(c => (c.parts || []).some(p => p.inlineData));
+/** Cổng trung gian: mặc định chỉ được nhận tin công khai, trừ khi người dùng tự tắt. */
+export const publicOnly = p => p.kind === 'custom' && p.publicOnly !== false;
 /** Nguồn này làm được yêu cầu này không? Tra Google và đọc PDF chỉ Gemini làm được. */
-export function canServe(p, body) {
+export function canServe(p, body, isPrivate = false) {
   if (p.id === 'gemini') return true;
+  if (isPrivate && publicOnly(p)) return false;
   if (body.tools?.length) return false;
   const files = (body.contents || []).flatMap(c => c.parts || []).filter(x => x.inlineData);
   return files.every(f => /^image\//.test(f.inlineData.mimeType || '')) && (!files.length || !!p.vision);
