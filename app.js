@@ -10,7 +10,7 @@ import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=8
 import { TRACKS, renderTrack } from './music.js?v=9';
 import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox, easeBack } from './graphics.js?v=3';
 import { hotRepos, parseRepo, readRepo, readTop, repoPrompt, repoVizRule, fillRepoViz, TOPICS, vn } from './github.js?v=1';
-import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=1';
+import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=2';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -2382,6 +2382,11 @@ async function renderMp4(tl, audio, onProgress) {
 
 // ================================================================ drawing
 const canvas = $('#stage'), ctx = canvas.getContext('2d', { alpha: false });
+// Phông pixel vẽ số 0 có gạch chéo, thu nhỏ trông như số 8. Vẽ bằng chữ O để người xem đọc đúng số.
+for (const k of ['fillText', 'strokeText', 'measureText']) {
+  const draw = CanvasRenderingContext2D.prototype[k];
+  ctx[k] = function (text, ...rest) { return draw.call(this, /Handjet/.test(this.font) ? String(text).replace(/0/g, 'O') : text, ...rest); };
+}
 const ease = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 function dims(a) { return ({ '9:16': [1080, 1920], '4:5': [1080, 1350], '1:1': [1080, 1080], '16:9': [1920, 1080] })[a] || [1080, 1920]; }
 function setSize() { [W, H] = dims(S.aspect); if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; } canvas.classList.toggle('wide', W > H); }
