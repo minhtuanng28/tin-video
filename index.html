@@ -213,6 +213,7 @@ html:has(#mediaPicker[open]){overflow:hidden}
         <h2><span class="n">1</span>Nguồn nội dung</h2>
         <div class="tabs" id="srcTabs">
           <button data-k="link" class="on">Link bài báo</button>
+          <button data-k="repo">Repo GitHub</button>
           <button data-k="project">Website dự án</button>
           <button data-k="paste">Dán chữ bài</button>
           <button data-k="topic">Chủ đề</button>
@@ -244,6 +245,24 @@ html:has(#mediaPicker[open]){overflow:hidden}
               <button id="btnFeed" class="sm ghost">Tải</button>
             </div>
             <ul id="feedList"><li class="muted" style="cursor:default">Chọn nguồn rồi bấm Tải để xem tin mới.</li></ul>
+          </div>
+        </div>
+        <div data-pane="repo" class="hidden">
+          <div class="row">
+            <input id="repoUrl" class="grow" type="url" placeholder="https://github.com/chủ/tên-repo" aria-label="Link repo GitHub">
+            <button id="btnRepoRead" class="primary">Đọc repo</button>
+          </div>
+          <label>Mẫu hình</label>
+          <div class="chips tools" id="repoSkins"></div>
+          <div class="news">
+            <div class="row">
+              <b style="font-size:14px">Repo đang nổi</b>
+              <select id="repoTopic" style="width:auto;padding:6px 10px;font-size:13px" aria-label="Nhóm repo"></select>
+              <button id="btnRepos" class="sm ghost">Làm mới</button>
+            </div>
+            <ul id="repoList"></ul>
+            <p class="hint" id="repoNote"></p>
+            <button id="btnRepoTop" class="sm"></button>
           </div>
         </div>
         <div data-pane="paste" class="hidden">
@@ -739,6 +758,6 @@ html:has(#mediaPicker[open]){overflow:hidden}
   <div id="mediaCount" class="muted" role="status"></div>
   <div id="mediaGrid"></div>
 </dialog>
-<script type="module" src="app.js?v=40"></script>
+<script type="module" src="app.js?v=41"></script>
 </body>
 </html>
