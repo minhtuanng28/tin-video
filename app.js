@@ -12,6 +12,7 @@ import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOT
 import { hotRepos, parseRepo, readRepo, readTop, repoPrompt, repoVizRule, fillRepoViz, TOPICS, vn } from './github.js?v=1';
 import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=3';
 import { isLook, lookPhoto, queRoom, stickman } from './styles.js?v=1';
+import { FACES, loadFaces, hasFaces, faceOf, drawFace } from './face.js?v=1';
 import { PRESETS, cleanChain, ready, canServe, callOpenAI, listModels, publicOnly, Rest, runChain } from './models.js?v=2';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -32,7 +33,7 @@ const DEFAULTS = {
   lang: 'vi', aspect: '9:16', voiceVi: 'gemini:Puck', voiceEn: 'gemini:Puck', voiceZh: 'gemini:Charon', vGender: 'all', vProvider: 'all', vAge: 'all', vConsult: false,
   stylePreset: 'young', accent: 'Northern (Hanoi)', ttsMode: 'whole',
   theme: 'toi-than-hong', font: 'Be Vietnam Pro', sub: 'karaoke', subPos: 'low', color: '#ff5a1f', hl: '#ffd54a', layout: 'box',
-  intro: true, band: true, badge: true, wm: true, outroOn: true, stats: true, sfx: true, progress: true,
+  intro: true, band: true, badge: true, wm: true, face: true, outroOn: true, stats: true, sfx: true, progress: true,
   bgmVol: 0.12, quality: 'high', webImages: true, visionMatch: true, stockClips: true, smartTools: true, strictMatch: false, photoSharp: true, imgFx: true, autoMusic: true, ttsCheck: true, dayCap: 0, brief: '', len: 60, mode: 'check',
   vbeeAppId: '', vbeeToken: '', myVoices: [], voiceSource: 'ai',
   cta: 'Click follow', bgmTrack: 'news', defaultLogo: true, subOffset: 0,
@@ -193,7 +194,7 @@ function initStyle() {
   $('#vConsult').checked = S.vConsult; $('#vConsult').onchange = e => { S.vConsult = e.target.checked; saveS(); renderVoices(); };
   ['stylePreset', 'accent', 'ttsMode'].forEach(k => bindOpt(k, k));
   bindOpt('font', 'font', () => ensureFont().then(refreshPreview));
-  ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages', 'visionMatch', 'stockClips', 'imgFx', 'photoMotion', 'photoSharp', 'smartTools', 'strictMatch', 'autoMusic', 'ttsCheck'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
+  ['sub', 'subPos', 'color', 'hl', 'layout', 'intro', 'band', 'badge', 'wm', 'face', 'outroOn', 'stats', 'sfx', 'progress', 'quality', 'webImages', 'visionMatch', 'stockClips', 'imgFx', 'photoMotion', 'photoSharp', 'smartTools', 'strictMatch', 'autoMusic', 'ttsCheck'].forEach(k => bindOpt(k === 'outroOn' ? 'outro' : k, k, refreshPreview));
   bindOpt('bgmVol', 'bgmVol', () => $('#bgmVolV').textContent = Math.round(S.bgmVol * 100) + '%');
   const subOffTxt = () => { const v = +S.subOffset || 0; $('#subOffV').textContent = v === 0 ? '0 (tự khớp)' : (v > 0 ? 'chữ trễ ' : 'chữ sớm ') + Math.abs(v).toFixed(2) + 's'; };
   bindOpt('subOffset', 'subOffset', () => { subOffTxt(); refreshPreview(); }); subOffTxt();
@@ -1163,7 +1164,7 @@ function normalizeScript(sc) {
   sc.scenes = (sc.scenes || []).filter(s => s.text && s.text.trim()).map((s, i) => {
     let viz = cleanViz(fillRepoViz(s.viz, state.article?.repo), on);
     if (viz && !vizNumbersOk(viz)) { log(`Bỏ đồ hoạ cảnh ${i + 1}: có số không thấy trong bài.`, 'w'); viz = null; }
-    return { text: s.text.trim(), headline: (s.headline || '').trim(), image: Number.isInteger(s.image) && s.image >= 0 && s.image < nImg ? s.image : -1, stat: (s.stat || '').trim(), viz };
+    return { text: s.text.trim(), headline: (s.headline || '').trim(), image: Number.isInteger(s.image) && s.image >= 0 && s.image < nImg ? s.image : -1, stat: (s.stat || '').trim(), viz, ...(s.mat in FACES ? { mat: s.mat } : {}) };
   });
   return sc;
 }
@@ -2411,6 +2412,7 @@ function encodeWav(buf) {
 }
 let MB = null;
 async function renderMp4(tl, audio, onProgress) {
+  if (S.face) await loadFaces(loadImg);
   MB = MB || await import('./lib/mediabunny.min.mjs');
   if (!('VideoEncoder' in window)) throw new Error('Trình duyệt chưa hỗ trợ WebCodecs. Hãy dùng Chrome/Edge bản mới trên máy tính.');
   setSize();
@@ -2571,7 +2573,8 @@ function skinContent(P, si, t, tl, alpha, L, dy = 0) {
   const skin = T().skin, sc = P.script.scenes[si], sv = tl.scenes[si], tin = t - sv.start, viz = vizOf(sc), im = skinImage(P, si), look = isLook(skin); let B = vizBox(L, W, H), que = null;
   if (look && W > H) B = { ...B, y: B.y + 56 * L.s, h: B.h - 56 * L.s }; // khung ngang: chừa chỗ cho tít
   if (skin === 'que' && H > W && viz?.type !== 'repo') { que = queRoom(B, L.s); B = que.B; }
-  const V = que || (look && W > H) ? { ...L, full: false, imgTop: B.y, imgBot: B.y + B.h - 40 * L.s, headY: L.headY + (W > H ? 56 * L.s : 0) } : L;
+  const face = !que && faceOn(P), fh = 340 * L.s; if (face && viz?.type !== 'repo') B = { ...B, h: B.h - fh * 0.62 };
+  const V = que || face && viz?.type !== 'repo' || (look && W > H) ? { ...L, full: false, imgTop: B.y, imgBot: B.y + B.h - 40 * L.s, headY: L.headY + (W > H ? 56 * L.s : 0) } : L;
   let F = null; ctx.save(); ctx.globalAlpha = alpha; ctx.translate(0, dy);
   if (viz && REPO_VIZ.includes(viz.type)) drawRepoViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), skin, ff: FF(), lang: S.lang, B, s: L.s });
   else if (viz) drawViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), th: T(), color: COL(), ff: FF(), lang: S.lang, site: P.article?.site, artTitle: P.article?.title || '', dateText: dateOf(P), alpha, L: V, W, H, panel: (c, box) => skinPanel(c, skin, box, L.s) });
@@ -2579,9 +2582,12 @@ function skinContent(P, si, t, tl, alpha, L, dy = 0) {
   else if (im) F = browserFrame(ctx, skin, im.el, B, L.s, tin, P.article?.repo ? 'github.com/' + (P.article.repo.items.length === 1 ? P.article.repo.items[0].name : 'trending') : P.article?.site || S.channel || '');
   else F = statement(ctx, skin, sc.headline || sc.text.split(' ').slice(0, 8).join(' '), B, L.s, tin, FF(), t);
   if (que) stickman(ctx, W * (si % 2 ? 0.76 : 0.24), que.foot, que.h, si, t, L.s, tl.words.some(w => t >= w.start && t < w.end));
+  if (face) { const b0 = vizBox(L, W, H); drawFace(ctx, faceOf(sc, si, tl.scenes.length), si % 2 && viz?.type !== 'repo' ? L.pad + fh * 0.4 : W - L.pad - fh * 0.4, b0.y + b0.h + 40 * L.s, fh, tin, t, tl.words.some(w => t >= w.start && t < w.end)); }
   if (si === 0 && S.band && F && !(F.low && W > H)) skinLabel(ctx, skin, P.article?.repo ? 'Repo hot' : S.bandText || 'TIN NÓNG', F.low ? L.pad : F.x + 34 * L.s, F.low ? 150 * L.s : F.y + F.h - 30 * L.s, L.s, { ff: FF(), p: cl01((tin - 0.25) / 0.4) });
   ctx.restore();
 }
+/** Nhân vật chỉ có trong video repo khổ đứng hoặc vuông; mẫu Người que đã có nhân vật riêng. */
+const faceOn = P => S.face && hasFaces() && !!P.article?.repo && H >= W && T().skin !== 'que';
 const cl01 = x => Math.min(1, Math.max(0, x));
 function drawSkinFrame(P, si, t, tl, L) {
   const tin = t - tl.scenes[si].start, X = 0.3; skinBg(ctx, T().skin, t, W, H, L.s);
@@ -3538,7 +3544,7 @@ function bindMix(key) {
   if (todayUsage) LSset('tv_cost', JSON.stringify({day, tokens:todayTokens(), ...costOf(todayUsage, day)}));
   for (const key of ['bgmVol', 'subOffset']) bindMix(key);
   const b = await idbGet('bgm'); if (b?.data) { state.bgm = b.data; state.bgmName = b.name; if (!saved.bgmTrack) { S.bgmTrack = 'mine'; saveS(); } } updateBgmUI();
-  await loadLogo(); refreshPreview(); updateVSrc(); loadLabTakes();
+  await loadLogo(); loadFaces(loadImg).then(refreshPreview); refreshPreview(); updateVSrc(); loadLabTakes();
   await handleParams();
   if (new URLSearchParams(location.search).get('settings') === 'ai') $('#btnSettings').click();
   log('Sẵn sàng. Dùng Chrome/Edge bản mới trên máy tính để dựng MP4.');
@@ -3634,7 +3640,7 @@ async function claudeScript(d, send = false) {
     if (THEMES[d.theme]) state.article.repo ? (THEMES[d.theme].skin && (state.article.repo.theme = d.theme)) : (state.article.theme = d.theme);
     state.runUsage = {}; state.voice = null; state.recs = [];
     state.script = normalizeScript({ title: String(d.title || state.article.title).slice(0, 150), caption: String(d.caption || ''), hashtags: (d.hashtags || []).map(String).slice(0, 6), music: d.music || '', notes: [], keywords: [], byClaude: true,
-      scenes: scenes.map(s => ({ headline: String(s.headline || ''), text: s.text, image: Number.isInteger(s.image) ? s.image : -1, stat: String(s.stat || ''), viz: s.viz || null })) });
+      scenes: scenes.map(s => ({ headline: String(s.headline || ''), text: s.text, image: Number.isInteger(s.image) ? s.image : -1, stat: String(s.stat || ''), viz: s.viz || null, mat: s.mat })) });
     pipe('script', 'done'); showScript(); await saveProject(); log(`Nạp kịch bản Claude: ${state.script.scenes.length} cảnh.`, 'o'); status('Đã nạp kịch bản. Kiểm tra rồi bấm dựng.', 0.4);
     if (!send) return { scenes: state.script.scenes.length };
     if (!await produce(false)) throw new Error($('#status').textContent || 'Không dựng được video.');
