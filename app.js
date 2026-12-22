@@ -10,7 +10,7 @@ import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=1
 import { TRACKS, renderTrack } from './music.js?v=9';
 import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox, easeBack } from './graphics.js?v=4';
 import { hotRepos, parseRepo, readRepo, readTop, repoPrompt, repoVizRule, fillRepoViz, TOPICS, vn } from './github.js?v=1';
-import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=3';
+import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=4';
 import { isLook, lookPhoto, queRoom, stickman } from './styles.js?v=1';
 import { FACES, loadFaces, hasFaces, faceOf, drawFace } from './face.js?v=1';
 import { PRESETS, cleanChain, ready, canServe, callOpenAI, listModels, publicOnly, Rest, runChain } from './models.js?v=2';
@@ -48,7 +48,16 @@ if (!saved.v3) {
   Object.assign(S, { voiceVi: DEFAULTS.voiceVi, voiceEn: DEFAULTS.voiceEn, stylePreset: 'young', accent: 'Northern (Hanoi)', v3: 1 });
   saveS();
 }
-function saveS() { try { localStorage.setItem('tv_settings', JSON.stringify(S)); } catch {} }
+// Kênh khác (vd kênh tiếng Anh) mượn cài đặt trong lúc dựng một video; bản lưu trên máy luôn là cài đặt gốc.
+const BRANDS = { repocrush: { logo: 'assets/logo-repocrush.png?v=1', set: { lang: 'en', channel: 'Repo Crush', handle: '@repocrush', introTag: 'GITHUB REPO', bandText: 'HOT REPO', outro: 'A new repo to crush on, every week', cta: 'Subscribe for more', accent: '' } } };
+let brandKeep = null;
+function saveS() { try { localStorage.setItem('tv_settings', JSON.stringify({ ...S, ...brandKeep })); } catch {} }
+async function useBrand(name) {
+  if (brandKeep) { Object.assign(S, brandKeep); brandKeep = null; if (!name) await loadLogo(); }
+  const b = BRANDS[name]; if (!b) return;
+  brandKeep = Object.fromEntries(Object.keys(b.set).map(k => [k, S[k]])); Object.assign(S, b.set);
+  try { state.logo = await loadImg(b.logo); } catch { state.logo = null; }
+}
 function safeJSON(t) { try { return JSON.parse(t); } catch { return null; } }
 
 // ================================================================ state
@@ -2583,7 +2592,7 @@ function skinContent(P, si, t, tl, alpha, L, dy = 0) {
   else F = statement(ctx, skin, sc.headline || sc.text.split(' ').slice(0, 8).join(' '), B, L.s, tin, FF(), t);
   if (que) stickman(ctx, W * (si % 2 ? 0.76 : 0.24), que.foot, que.h, si, t, L.s, tl.words.some(w => t >= w.start && t < w.end));
   if (face) { const b0 = vizBox(L, W, H); drawFace(ctx, faceOf(sc, si, tl.scenes.length), si % 2 && viz?.type !== 'repo' ? L.pad + fh * 0.4 : W - L.pad - fh * 0.4, b0.y + b0.h + 40 * L.s, fh, tin, t, tl.words.some(w => t >= w.start && t < w.end)); }
-  if (si === 0 && S.band && F && !(F.low && W > H)) skinLabel(ctx, skin, P.article?.repo ? 'Repo hot' : S.bandText || 'TIN NÓNG', F.low ? L.pad : F.x + 34 * L.s, F.low ? 150 * L.s : F.y + F.h - 30 * L.s, L.s, { ff: FF(), p: cl01((tin - 0.25) / 0.4) });
+  if (si === 0 && S.band && F && !(F.low && W > H)) skinLabel(ctx, skin, P.article?.repo ? (S.lang === 'en' ? 'Hot repo' : 'Repo hot') : S.bandText || 'TIN NÓNG', F.low ? L.pad : F.x + 34 * L.s, F.low ? 150 * L.s : F.y + F.h - 30 * L.s, L.s, { ff: FF(), p: cl01((tin - 0.25) / 0.4) });
   ctx.restore();
 }
 /** Nhân vật chỉ có trong video repo khổ đứng hoặc vuông; mẫu Người que đã có nhân vật riêng. */
@@ -2768,7 +2777,7 @@ function drawIntro(t, D, L, alpha, P = proj()) {
   ctx.restore();
   const a2 = ease((t - 0.25) / 0.4); ctx.globalAlpha = alpha * a2;
   ctx.fillStyle = '#fff'; ctx.font = `900 ${92 * s}px ${FF()}`; ctx.fillText(S.channel || '', W / 2, cy + size / 2 + 90 * s + (1 - a2) * 30 * s);
-  const kicker = P?.article?.repo ? 'REPO GITHUB' : S.introTag || '', tag = [kicker, dateOf(P)].filter(Boolean).join('  ·  '); // video repo không phải tin trong ngày nên không ghi ngày
+  const kicker = P?.article?.repo ? (S.lang === 'en' ? 'GITHUB REPO' : 'REPO GITHUB') : S.introTag || '', tag = [kicker, dateOf(P)].filter(Boolean).join('  ·  '); // video repo không phải tin trong ngày nên không ghi ngày
   ctx.font = `700 ${36 * s}px ${FF()}`; const tw = ctx.measureText(tag).width + 50 * s, ty = cy + size / 2 + 180 * s;
   ctx.fillStyle = 'rgba(255,255,255,0.95)'; rr(ctx, W / 2 - tw / 2, ty - 32 * s, tw, 64 * s, 32 * s); ctx.fill();
   ctx.fillStyle = COL(); ctx.fillText(tag, W / 2, ty + 2 * s);
@@ -2810,7 +2819,7 @@ function drawOutro(dt, L, th) {
   ctx.shadowColor = `rgba(${hexRgb(COL())},0.6)`; ctx.shadowBlur = followed ? 0 : 30 * s;
   ctx.fillStyle = followed ? '#ffffff' : COL(); rr(ctx, -bw / 2, -bh / 2, bw, bh, bh / 2); ctx.fill(); ctx.shadowBlur = 0;
   ctx.fillStyle = followed ? COL() : '#fff'; ctx.font = `900 ${54 * s}px ${FF()}`;
-  ctx.fillText(followed ? (en ? '✓ Following' : '✓ Đã follow') : '+ Follow', 0, 3 * s);
+  ctx.fillText(brandKeep ? (followed ? '✓ Subscribed' : 'Subscribe') : followed ? (en ? '✓ Following' : '✓ Đã follow') : '+ Follow', 0, 3 * s);
   ctx.restore();
   // gợn sóng + tim bay lên khi bấm
   if (dt >= tc && dt < tc + 0.7) { const p = (dt - tc) / 0.7; ctx.globalAlpha = a * (1 - p); ctx.strokeStyle = '#fff'; ctx.lineWidth = 6 * s; ctx.beginPath(); ctx.arc(W / 2 + bw * 0.18, by + 10 * s, (30 + 160 * p) * s, 0, 7); ctx.stroke(); }
@@ -2987,7 +2996,7 @@ async function sendToDesk() {
       tieu_de: sc.title || a.title, link_nguon: a.url || '', ten_nguon: a.repo ? (a.repo.top ? 'GitHub' : 'github.com/' + a.repo.items[0].name) : a.site || '', // agent bỏ link http, nên ghi sẵn địa chỉ repo
       binh_luan: a.repo ? a.repo.items.map(r => r.url).join('\n') : '',
       kich_ban: sc.scenes.map(x => x.text).join('\n'), giu_caption: !!sc.byClaude, caption_goi_y: sc.byClaude ? claudeCaption(sc, a) : $('#postCaption').textContent,
-      thoi_luong: Math.round(v.duration), ti_le: v.aspect,
+      thoi_luong: Math.round(v.duration), ti_le: v.aspect, che_do: state.cheDo || '',
     }, 300000);
     v.sent = true;
     if (state.lastVideo === v) {
@@ -3619,7 +3628,7 @@ async function autoFull(kind, repos = []) {
 }
 
 // ---------------------------------------------------------------- kịch bản do Claude viết
-const claudeCaption = (sc, a) => [sc.caption, a.repo ? 'Nguồn: ' + (a.repo.top ? 'GitHub' : 'github.com/' + a.repo.items[0].name) : a.kind === 'article' && a.site ? 'Nguồn: ' + a.site : '', (sc.hashtags || []).join(' ')].filter(Boolean).join('\n\n');
+const claudeCaption = (sc, a) => [sc.caption, S.lang === 'en' ? '' : a.repo ? 'Nguồn: ' + (a.repo.top ? 'GitHub' : 'github.com/' + a.repo.items[0].name) : a.kind === 'article' && a.site ? 'Nguồn: ' + a.site : '', (sc.hashtags || []).join(' ')].filter(Boolean).join('\n\n');
 /**
  * Nhận kịch bản viết sẵn: { repos:[…] | url | (không nguồn), title, caption, hashtags, music, theme, scenes:[{headline,text,image,stat,viz}], tuyen, ngay, gio, thay }. thay = id thẻ đang chờ duyệt cần thay.
  * send = true thì dựng và gửi Bàn duyệt. Số trên thẻ repo, lệnh cài vẫn lấy từ GitHub như bình thường.
@@ -3631,6 +3640,7 @@ async function claudeScript(d, send = false) {
   if (state.busy) throw new Error('App đang bận, đợi xong rồi thử lại.');
   state.autoFull = true; // không hiện hộp thoại, không tự gửi hai lần
   try {
+    await useBrand(d.kenh);
     state.article = null; state.desk = d.thay ? { post: String(d.thay), tuyen: d.tuyen || '' } : null;
     const repos = (d.repos || []).map(parseRepo).filter(Boolean);
     if (repos.length) await openRepos(repos);
@@ -3641,6 +3651,8 @@ async function claudeScript(d, send = false) {
     state.runUsage = {}; state.voice = null; state.recs = [];
     state.script = normalizeScript({ title: String(d.title || state.article.title).slice(0, 150), caption: String(d.caption || ''), hashtags: (d.hashtags || []).map(String).slice(0, 6), music: d.music || '', notes: [], keywords: [], byClaude: true,
       scenes: scenes.map(s => ({ headline: String(s.headline || ''), text: s.text, image: Number.isInteger(s.image) ? s.image : -1, stat: String(s.stat || ''), viz: s.viz || null, mat: s.mat })) });
+    if (S.lang === 'en') state.script.scenes.forEach(x => x.viz && ['repo', 'rank'].includes(x.viz.type) && x.viz.items.forEach(it => { if (it.value) it.display = Number(it.value).toLocaleString('en-US'); }));
+    state.cheDo = d.che_do || '';
     pipe('script', 'done'); showScript(); await saveProject(); log(`Nạp kịch bản Claude: ${state.script.scenes.length} cảnh.`, 'o'); status('Đã nạp kịch bản. Kiểm tra rồi bấm dựng.', 0.4);
     if (!send) return { scenes: state.script.scenes.length };
     if (!await produce(false)) throw new Error($('#status').textContent || 'Không dựng được video.');
@@ -3650,7 +3662,7 @@ async function claudeScript(d, send = false) {
     $('#deskNgay').value = d.ngay || ''; $('#deskGio').value = d.gio || '';
     if (!await sendToDesk()) throw new Error($('#deskMsg').textContent || 'Gửi duyệt thất bại.');
     return { sent: true, duration: state.lastVideo.duration, status: $('#deskMsg').textContent };
-  } finally { state.autoFull = false; }
+  } finally { state.autoFull = false; if (send) await useBrand(''); } // bản xem trước giữ nhận diện kênh tới lần nạp sau
 }
 for (const [id, send] of [['#btnClaude', false], ['#btnClaudeGo', true]]) $(id).onclick = () => claudeScript($('#claudeJson').value, send).catch(e => { log(e.message, 'e'); alert(e.message); });
 
