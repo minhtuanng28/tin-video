@@ -2574,7 +2574,7 @@ function skinContent(P, si, t, tl, alpha, L, dy = 0) {
   const V = que || (look && W > H) ? { ...L, full: false, imgTop: B.y, imgBot: B.y + B.h - 40 * L.s, headY: L.headY + (W > H ? 56 * L.s : 0) } : L;
   let F = null; ctx.save(); ctx.globalAlpha = alpha; ctx.translate(0, dy);
   if (viz && REPO_VIZ.includes(viz.type)) drawRepoViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), skin, ff: FF(), lang: S.lang, B, s: L.s });
-  else if (viz) drawViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), th: T(), color: COL(), ff: FF(), lang: S.lang, site: P.article?.site, artTitle: P.article?.title || '', dateText: today(), alpha, L: V, W, H, panel: (c, box) => skinPanel(c, skin, box, L.s) });
+  else if (viz) drawViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), th: T(), color: COL(), ff: FF(), lang: S.lang, site: P.article?.site, artTitle: P.article?.title || '', dateText: dateOf(P), alpha, L: V, W, H, panel: (c, box) => skinPanel(c, skin, box, L.s) });
   else if (im && look && !P.article?.repo) F = lookPhoto(ctx, skin, im.el, B, L.s, tin, W, H, im.blur, t);
   else if (im) F = browserFrame(ctx, skin, im.el, B, L.s, tin, P.article?.repo ? 'github.com/' + (P.article.repo.items.length === 1 ? P.article.repo.items[0].name : 'trending') : P.article?.site || S.channel || '');
   else F = statement(ctx, skin, sc.headline || sc.text.split(' ').slice(0, 8).join(' '), B, L.s, tin, FF(), t);
@@ -2594,7 +2594,7 @@ function drawVizScene(P, si, t, tl, alpha, L) {
   if (im?.blur) { ctx.drawImage(im.blur, 0, 0, W, H); ctx.fillStyle = th.dark ? 'rgba(0,0,0,0.62)' : `rgba(${hexRgb(th.bg)},0.78)`; ctx.fillRect(0, 0, W, H); }
   else { const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, th.dark ? th.bg : '#ffffff'); g.addColorStop(1, th.dark ? '#000' : th.bg); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   ctx.restore();
-  drawViz(ctx, { viz, t, sv: tl.scenes[si], times: vizTimes(tl, si, viz), th, color: COL(), ff: FF(), lang: S.lang, site: P.article?.site, artTitle: P.article?.kind === 'article' ? P.article.title : '', dateText: today(), alpha, L, W, H });
+  drawViz(ctx, { viz, t, sv: tl.scenes[si], times: vizTimes(tl, si, viz), th, color: COL(), ff: FF(), lang: S.lang, site: P.article?.site, artTitle: P.article?.kind === 'article' ? P.article.title : '', dateText: dateOf(P), alpha, L, W, H });
 }
 function drawVisual(P, si, t, tl, alpha, L) {
   if (vizOf(P.script.scenes[si])) return drawVizScene(P, si, t, tl, alpha, L);
@@ -2747,6 +2747,7 @@ function drawWatermark(L) {
   if (state.logo) ctx.drawImage(state.logo, x, y - 19 * s, lw, 38 * s);
   ctx.fillStyle = onLight ? '#1c1a17' : '#fff'; ctx.fillText(txt, x + lw + gap, y); ctx.restore();
 }
+const dateOf = P => P?.article?.repo ? '' : today();
 function drawIntro(t, D, L, alpha, P = proj()) {
   const s = L.s, th = T(); ctx.save(); ctx.globalAlpha = alpha;
   const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, COL()); g.addColorStop(1, th.dark ? th.bg : '#111');
@@ -2761,7 +2762,7 @@ function drawIntro(t, D, L, alpha, P = proj()) {
   ctx.restore();
   const a2 = ease((t - 0.25) / 0.4); ctx.globalAlpha = alpha * a2;
   ctx.fillStyle = '#fff'; ctx.font = `900 ${92 * s}px ${FF()}`; ctx.fillText(S.channel || '', W / 2, cy + size / 2 + 90 * s + (1 - a2) * 30 * s);
-  const kicker = P?.article?.repo ? 'REPO GITHUB' : S.introTag || '', tag = `${kicker}${kicker ? '  ·  ' : ''}${today()}`;
+  const kicker = P?.article?.repo ? 'REPO GITHUB' : S.introTag || '', tag = [kicker, dateOf(P)].filter(Boolean).join('  ·  '); // video repo không phải tin trong ngày nên không ghi ngày
   ctx.font = `700 ${36 * s}px ${FF()}`; const tw = ctx.measureText(tag).width + 50 * s, ty = cy + size / 2 + 180 * s;
   ctx.fillStyle = 'rgba(255,255,255,0.95)'; rr(ctx, W / 2 - tw / 2, ty - 32 * s, tw, 64 * s, 32 * s); ctx.fill();
   ctx.fillStyle = COL(); ctx.fillText(tag, W / 2, ty + 2 * s);
@@ -2891,7 +2892,7 @@ async function coverBlob() {
   if (th.skin && P.article?.repo) { // bìa repo: tên video + thẻ số sao hoặc bảng xếp hạng thật
     const repo = P.article.repo, title = P.script.title || P.script.scenes[0].headline, sv = { start: 0, end: 9 };
     skinBg(ctx, th.skin, 1, W, H, s); drawTopBar(P, L, th); skinHeadline(ctx, th.skin, title, true, 9, L, W, FF());
-    const viz = fillRepoViz({ type: repo.top ? 'rank' : 'repo', items: [] }, repo);
+    const viz = fillRepoViz({ type: repo.top ? 'rank' : 'repo', items: [], title: repo.top ? '' : P.script.scenes.find(x => x.viz?.type === 'repo')?.viz.title || '' }, repo); // bìa dùng câu mô tả tiếng Việt trong kịch bản
     drawRepoViz(ctx, { viz, t: 9, sv, times: viz.items.map(() => 0), skin: th.skin, ff: FF(), lang: S.lang, B: vizBox(L, W, H), s });
     if (S.wm) drawWatermark(L);
     return { blob: await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.88)), title };
@@ -3614,7 +3615,7 @@ async function autoFull(kind, repos = []) {
 // ---------------------------------------------------------------- kịch bản do Claude viết
 const claudeCaption = (sc, a) => [sc.caption, a.repo ? 'Nguồn: ' + (a.repo.top ? 'GitHub' : 'github.com/' + a.repo.items[0].name) : a.kind === 'article' && a.site ? 'Nguồn: ' + a.site : '', (sc.hashtags || []).join(' ')].filter(Boolean).join('\n\n');
 /**
- * Nhận kịch bản viết sẵn: { repos:[…] | url | (không nguồn), title, caption, hashtags, music, theme, scenes:[{headline,text,image,stat,viz}], tuyen, ngay, gio }.
+ * Nhận kịch bản viết sẵn: { repos:[…] | url | (không nguồn), title, caption, hashtags, music, theme, scenes:[{headline,text,image,stat,viz}], tuyen, ngay, gio, thay }. thay = id thẻ đang chờ duyệt cần thay.
  * send = true thì dựng và gửi Bàn duyệt. Số trên thẻ repo, lệnh cài vẫn lấy từ GitHub như bình thường.
  */
 async function claudeScript(d, send = false) {
@@ -3624,7 +3625,7 @@ async function claudeScript(d, send = false) {
   if (state.busy) throw new Error('App đang bận, đợi xong rồi thử lại.');
   state.autoFull = true; // không hiện hộp thoại, không tự gửi hai lần
   try {
-    state.article = null;
+    state.article = null; state.desk = d.thay ? { post: String(d.thay), tuyen: d.tuyen || '' } : null;
     const repos = (d.repos || []).map(parseRepo).filter(Boolean);
     if (repos.length) await openRepos(repos);
     else if (d.url) { $('#url').value = d.url; await readArticle(); }
