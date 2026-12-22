@@ -12,7 +12,7 @@ import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOT
 import { hotRepos, parseRepo, readRepo, readTop, repoPrompt, repoVizRule, fillRepoViz, TOPICS, vn } from './github.js?v=1';
 import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=3';
 import { isLook, lookPhoto, queRoom, stickman } from './styles.js?v=1';
-import { PRESETS, cleanChain, ready, canServe, callOpenAI, listModels, Rest, runChain } from './models.js?v=1';
+import { PRESETS, cleanChain, ready, canServe, callOpenAI, listModels, publicOnly, Rest, runChain } from './models.js?v=2';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -108,10 +108,10 @@ function renderChain() {
   aiDraft.forEach((p, i) => {
     const el = document.createElement('div'); el.className = 'take'; el.style.cssText = 'display:block;padding:10px 12px'; const g = p.id === 'gemini', off = p.on === false;
     el.innerHTML = `<div class="row" style="align-items:center"><b class="grow"></b><button type="button" class="sm ghost" data-a="up" title="Đưa lên trước"${i ? '' : ' disabled'}>↑</button><button type="button" class="sm ghost" data-a="on">${off ? 'Bật' : 'Tắt'}</button><button type="button" class="sm" data-a="test">Kiểm tra</button>${g ? '' : '<button type="button" class="sm ghost" data-a="del">Xoá</button>'}</div>` +
-      (g ? '<div class="hint">Dùng key và danh sách model ở trên. Tra Google và đọc PDF chỉ Gemini làm được.</div>' : `<div class="two"><div><label>Địa chỉ gốc</label><input data-f="base" placeholder="https://…/v1"></div><div><label>Key</label><input data-f="key" type="password" autocomplete="off"></div><div><label>Model</label><div class="row"><input data-f="model" class="grow" list="aiM${i}"><button type="button" class="sm ghost" data-a="list">Tải danh sách</button></div><datalist id="aiM${i}"></datalist></div><div><label>&nbsp;</label><label style="margin:0"><input type="checkbox" data-f="vision" style="width:auto"> Model đọc được ảnh</label></div></div><div class="hint" data-n></div>`) + '<div class="hint" data-r></div>';
+      (g ? '<div class="hint">Dùng key và danh sách model ở trên. Tra Google và đọc PDF chỉ Gemini làm được.</div>' : `<div class="two"><div><label>Địa chỉ gốc</label><input data-f="base" placeholder="https://…/v1"></div><div><label>Key</label><input data-f="key" type="password" autocomplete="off"></div><div><label>Model</label><div class="row"><input data-f="model" class="grow" list="aiM${i}"><button type="button" class="sm ghost" data-a="list">Tải danh sách</button></div><datalist id="aiM${i}"></datalist></div><div><label>&nbsp;</label><label style="margin:0"><input type="checkbox" data-f="vision" style="width:auto"> Model đọc được ảnh</label>${p.kind === 'custom' ? '<label style="margin:4px 0 0"><input type="checkbox" data-f="publicOnly" style="width:auto"> Chỉ gửi tin công khai (không gửi kịch bản tự viết, dự án)</label>' : ''}</div></div><div class="hint" data-n></div>`) + '<div class="hint" data-r></div>';
     el.querySelector('b').textContent = `${i + 1}. ${p.name}${off ? ' (đang tắt)' : ''}`; const res = el.querySelector('[data-r]'), note = el.querySelector('[data-n]');
     if (note) { note.textContent = PRESETS[p.kind]?.note || ''; const u = PRESETS[p.kind]?.page; if (u) { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; a.textContent = ' Lấy key'; note.append(a); } }
-    el.querySelectorAll('[data-f]').forEach(f => { const k = f.dataset.f; if (k === 'vision') { f.checked = !!p.vision; f.onchange = () => { p.vision = f.checked; }; } else { f.value = p[k] || ''; f.oninput = () => { p[k] = f.value.trim(); }; } });
+    el.querySelectorAll('[data-f]').forEach(f => { const k = f.dataset.f; if (k === 'publicOnly') { f.checked = publicOnly(p); f.onchange = () => { p.publicOnly = f.checked; }; } else if (k === 'vision') { f.checked = !!p.vision; f.onchange = () => { p.vision = f.checked; }; } else { f.value = p[k] || ''; f.oninput = () => { p[k] = f.value.trim(); }; } });
     el.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
       const a = b.dataset.a;
       if (a === 'up') { aiDraft.splice(i - 1, 0, aiDraft.splice(i, 1)[0]); return renderChain(); }
@@ -961,7 +961,9 @@ const aiRest = new Rest(), busyModel = new Rest();
 const aiChain = () => cleanChain(S.aiChain).filter(p => p.on !== false && ready(p));
 async function gemini(model, body, tries = 3) {
   if (typeof body === 'function') return geminiDirect(model, body, tries);
-  const able = aiChain().filter(p => canServe(p, body)), links = able.filter(p => p.id !== 'gemini' || S.geminiKey), spare = links.length > 1;
+  // Kịch bản tự viết, dự án BĐS và nội dung không rõ nguồn được coi là riêng tư.
+  const secret = !['article', 'topic'].includes(state.article?.kind) || !!state.article?.project;
+  const able = aiChain().filter(p => canServe(p, body, secret)), links = able.filter(p => p.id !== 'gemini' || S.geminiKey), spare = links.length > 1;
   if (!links.length) return geminiDirect(model, body, tries); // hiện hộp nhập key như cũ
   const { out, by } = await runChain(links.map(p => ({ id: p.id, name: p.name, run: () => p.id === 'gemini' ? geminiDirect(model, body, spare ? 1 : tries) : callOpenAI(p, body) })), aiRest,
     (from, to, e) => log(`${from.name} không dùng được (${String(e.message).slice(0, 120)}) → chuyển sang ${to.name}.`, 'w'));

@@ -21,3 +21,5 @@ test('chuyển nguồn khi lỗi và nhớ nguồn lỗi', async () => {
   assert.equal((await runChain(links, rest)).out, 'ok'); await runChain(links, rest); assert.equal(a, 1); now = 4 * 6e4; await runChain(links, rest); assert.equal(a, 2);
 });
 test('mọi nguồn hỏng thì báo đủ lý do', async () => { const bad = id => ({ id, name: id, run: async () => { throw new Error('hỏng ' + id); } }); await assert.rejects(runChain([bad('a'), bad('b')], new Rest()), /hỏng a.*hỏng b/); });
+
+test('cổng trung gian không nhận nội dung riêng', () => { const c = { ...P, kind: 'custom' }; assert.equal(canServe(c, body, true), false); assert.equal(canServe(c, body, false), true); assert.equal(canServe({ ...c, publicOnly: false }, body, true), true); assert.equal(canServe({ ...P, kind: 'groq' }, body, true), true); });
