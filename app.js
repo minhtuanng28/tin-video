@@ -207,7 +207,8 @@ async function ensureFont(name = T().font || S.font) {
     document.head.appendChild(l); FONT_LOADED.add(name);
     await new Promise(r => { l.onload = r; l.onerror = r; setTimeout(r, 4000); });
   }
-  await Promise.all([document.fonts.load(`800 60px "${name}"`), document.fonts.load(`600 40px "${name}"`)]).catch(() => {});
+  // Nạp đủ độ đậm và cả bộ chữ tiếng Việt, tránh khung hình đầu rơi về phông khác.
+  await Promise.all([500, 600, 700, 800, 900].map(w => document.fonts.load(`${w} 60px "${name}"`, 'Aa09 ĐđƠơƯư Ệệ ử'))).catch(() => {});
 }
 const FF = () => `"${T().font || S.font}", "Be Vietnam Pro", system-ui, sans-serif`;
 function approvedSources() {
@@ -2472,7 +2473,14 @@ const DEMO = {
     { text: 'Đổi mẫu, phông chữ, kiểu phụ đề, khổ video để thấy ngay kết quả.', headline: 'Tuỳ chỉnh thoải mái', image: -1, stat: '' },
   ] },
 };
-const proj = () => state.script ? state : DEMO;
+const proj = () => state.script ? state : state.article?.repo ? repoDemo() : DEMO;
+function repoDemo() { // xem trước mẫu hình bằng chính repo vừa đọc, trước khi có kịch bản
+  const repo = state.article.repo, viz = fillRepoViz({ type: repo.top ? 'rank' : 'repo', items: [] }, repo);
+  return { article: state.article, images: state.images, script: { title: state.article.title, scenes: [
+    { text: 'Bản xem trước mẫu hình cho video repo của bạn.', headline: repo.top ? `Top ${repo.items.length} repo đang nổi` : 'Repo đáng thử tuần này', image: -1, stat: '', viz },
+    { text: 'Bấm viết kịch bản để AI kể chuyện về repo này.', headline: 'Viết kịch bản để bắt đầu', image: 0, stat: '', viz: null },
+  ] } };
+}
 function sceneImage(P, si) {
   const sc = P.script.scenes[si]; let im = P.images[sc?.image];
   if (!im?.el || im.on === false) { if (state.article?.project) return null; const ok = P.images.filter(x => x.el && x.on !== false); im = ok.length ? ok[si % ok.length] : null; }
