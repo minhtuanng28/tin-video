@@ -6,7 +6,7 @@ import {extract, realtyPrompt, group, fits, pronounce} from './realty.js?v=1';
 // Tin → Video · bản cá nhân của Mintun
 // đọc bài → ảnh → Gemini viết kịch bản → fact-check → giọng AI → khớp phụ đề → nhạc + SFX → dựng MP4 (canvas + Mediabunny)
 import { VOICES, PROVIDERS, voiceKey, findVoice, SAMPLE, CONSULT_SAMPLE } from './voices.js?v=6';
-import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=8';
+import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=9';
 import { TRACKS, renderTrack } from './music.js?v=9';
 import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox, easeBack } from './graphics.js?v=3';
 import { hotRepos, parseRepo, readRepo, readTop, repoPrompt, repoVizRule, fillRepoViz, TOPICS, vn } from './github.js?v=1';

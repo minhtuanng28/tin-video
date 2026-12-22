@@ -58,6 +58,7 @@ export const STYLE_PRESETS = {
   cinema: {name:'Điện ảnh',vi:'cinematic documentary narrator with subtle dramatic pauses',en:'cinematic documentary narrator'},
   sale: {name:'Quảng cáo bán hàng',vi:'energetic presenter, highlight key benefits without shouting',en:'energetic sales presenter'},
   young: { name: 'Trẻ, năng động (tin MKT)', vi: 'young, energetic Vietnamese social-media presenter in their mid-20s, upbeat and natural, fairly fast pace', en: 'young, energetic American social-media creator in their mid-20s, upbeat and natural, fairly fast pace' },
+  heart: { name: 'Truyền cảm, năng lượng (kể chuyện trẻ)', vi: 'young energetic Vietnamese storyteller, heartfelt and enthusiastic, vivid emotional range: curious hook, building excitement, warm sincere ending', en: 'young energetic American storyteller, heartfelt and enthusiastic, vivid emotional range: curious hook, building excitement, warm sincere ending' },
   news: { name: 'Chững chạc, đọc tin (~30 tuổi)', vi: 'mature, confident presenter in their early 30s, warm voice, natural and fairly brisk news-reading pace with short pauses', en: 'confident American news anchor in their early 30s, warm, clear, brisk pace' },
   friendly: { name: 'Gần gũi, kể chuyện', vi: 'friendly storyteller talking to a friend, relaxed and warm, natural pace', en: 'friendly storyteller talking to a friend, relaxed and warm, natural pace' },
 };
