@@ -8,11 +8,11 @@ import {extract, realtyPrompt, group, fits, pronounce} from './realty.js?v=1';
 import { VOICES, PROVIDERS, voiceKey, findVoice, SAMPLE, CONSULT_SAMPLE } from './voices.js?v=6';
 import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=10';
 import { TRACKS, renderTrack } from './music.js?v=9';
-import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox, easeBack } from './graphics.js?v=4';
+import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox, easeBack } from './graphics.js?v=5';
 import { hotRepos, parseRepo, readRepo, readTop, repoPrompt, repoVizRule, fillRepoViz, TOPICS, vn } from './github.js?v=1';
-import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=4';
-import { isLook, lookPhoto, queRoom, stickman } from './styles.js?v=1';
-import { FACES, loadFaces, hasFaces, faceOf, drawFace } from './face.js?v=1';
+import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=5';
+import { isLook, lookPhoto, queRoom, stickman } from './styles.js?v=2';
+import { FACES, loadFaces, hasFaces, faceOf, drawFace } from './face.js?v=2';
 import { PRESETS, cleanChain, ready, canServe, callOpenAI, listModels, publicOnly, Rest, runChain } from './models.js?v=2';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -49,7 +49,7 @@ if (!saved.v3) {
   saveS();
 }
 // Kênh khác (vd kênh tiếng Anh) mượn cài đặt trong lúc dựng một video; bản lưu trên máy luôn là cài đặt gốc.
-const BRANDS = { repocrush: { logo: 'assets/logo-repocrush.png?v=1', set: { lang: 'en', channel: 'Repo Crush', handle: '@repocrush', introTag: 'GITHUB REPO', bandText: 'HOT REPO', outro: 'A new repo to crush on, every week', cta: 'Subscribe for more', accent: '' } } };
+const BRANDS = { repocrush: { logo: 'assets/logo-repocrush.png?v=1', set: { lang: 'en', channel: 'Repo Crush', handle: '@repocrush', introTag: 'AI NEWS', bandText: 'AI NEWS', outro: 'AI news and hot repos, every day', cta: 'Follow for more', intro: false, accent: '' } } };
 let brandKeep = null;
 function saveS() { try { localStorage.setItem('tv_settings', JSON.stringify({ ...S, ...brandKeep })); } catch {} }
 async function useBrand(name) {
@@ -2596,7 +2596,7 @@ function skinContent(P, si, t, tl, alpha, L, dy = 0) {
   ctx.restore();
 }
 /** Nhân vật chỉ có trong video repo khổ đứng hoặc vuông; mẫu Người que đã có nhân vật riêng. */
-const faceOn = P => S.face && hasFaces() && !!P.article?.repo && H >= W && T().skin !== 'que';
+const faceOn = P => S.face && hasFaces() && !!(P.article?.repo || brandKeep) && H >= W && T().skin !== 'que';
 const cl01 = x => Math.min(1, Math.max(0, x));
 function drawSkinFrame(P, si, t, tl, L) {
   const tin = t - tl.scenes[si].start, X = 0.3; skinBg(ctx, T().skin, t, W, H, L.s);
@@ -2762,7 +2762,7 @@ function drawWatermark(L) {
   if (state.logo) ctx.drawImage(state.logo, x, y - 19 * s, lw, 38 * s);
   ctx.fillStyle = onLight ? '#1c1a17' : '#fff'; ctx.fillText(txt, x + lw + gap, y); ctx.restore();
 }
-const dateOf = P => P?.article?.repo ? '' : today();
+const dateOf = P => P?.article?.repo || brandKeep ? '' : today(); // kênh Repo Crush lên lịch trước vài ngày nên không ghi ngày dựng
 function drawIntro(t, D, L, alpha, P = proj()) {
   const s = L.s, th = T(); ctx.save(); ctx.globalAlpha = alpha;
   const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, COL()); g.addColorStop(1, th.dark ? th.bg : '#111');
@@ -2819,7 +2819,7 @@ function drawOutro(dt, L, th) {
   ctx.shadowColor = `rgba(${hexRgb(COL())},0.6)`; ctx.shadowBlur = followed ? 0 : 30 * s;
   ctx.fillStyle = followed ? '#ffffff' : COL(); rr(ctx, -bw / 2, -bh / 2, bw, bh, bh / 2); ctx.fill(); ctx.shadowBlur = 0;
   ctx.fillStyle = followed ? COL() : '#fff'; ctx.font = `900 ${54 * s}px ${FF()}`;
-  ctx.fillText(brandKeep ? (followed ? '✓ Subscribed' : 'Subscribe') : followed ? (en ? '✓ Following' : '✓ Đã follow') : '+ Follow', 0, 3 * s);
+  ctx.fillText(followed ? (en ? '✓ Following' : '✓ Đã follow') : '+ Follow', 0, 3 * s);
   ctx.restore();
   // gợn sóng + tim bay lên khi bấm
   if (dt >= tc && dt < tc + 0.7) { const p = (dt - tc) / 0.7; ctx.globalAlpha = a * (1 - p); ctx.strokeStyle = '#fff'; ctx.lineWidth = 6 * s; ctx.beginPath(); ctx.arc(W / 2 + bw * 0.18, by + 10 * s, (30 + 160 * p) * s, 0, 7); ctx.stroke(); }
@@ -3633,6 +3633,7 @@ const claudeCaption = (sc, a) => [sc.caption, S.lang === 'en' ? '' : a.repo ? 'N
  * Nhận kịch bản viết sẵn: { repos:[…] | url | (không nguồn), title, caption, hashtags, music, theme, scenes:[{headline,text,image,stat,viz}], tuyen, ngay, gio, thay }. thay = id thẻ đang chờ duyệt cần thay.
  * send = true thì dựng và gửi Bàn duyệt. Số trên thẻ repo, lệnh cài vẫn lấy từ GitHub như bình thường.
  */
+const laLink = u => /^https:\/\/[\w.-]+\.[a-z]{2,}(\/|$)/i.test(u || '');
 async function claudeScript(d, send = false) {
   if (typeof d === 'string') d = parseJSONLoose(d.replace(/^\s*```(?:json)?|```\s*$/g, ''));
   const scenes = (d?.scenes || []).filter(s => typeof s.text === 'string' && s.text.trim());
@@ -3645,8 +3646,10 @@ async function claudeScript(d, send = false) {
     const repos = (d.repos || []).map(parseRepo).filter(Boolean);
     if (repos.length) await openRepos(repos);
     else if (d.url) { $('#url').value = d.url; await readArticle(); }
+    else if (laLink(d.nguon?.url)) setArticle({ kind: 'article', url: d.nguon.url, title: d.title || scenes[0].text.slice(0, 80), text: [...scenes.map(s => s.text), d.nguon.trich || ''].join('\n\n'), images: [] }); // tin Claude đã đọc: chỉ ghi nguồn, không lấy ảnh của báo
     else setArticle({ kind: 'own', url: '', title: d.title || scenes[0].text.slice(0, 80), text: scenes.map(s => s.text).join('\n\n'), images: [] });
     if (!state.article) throw new Error('Không đọc được nguồn của kịch bản.');
+    for (const s of scenes) if (typeof s.image === 'string') { const k = state.images.findIndex(i => i.src.includes(s.image)); if (k < 0) throw new Error('Không thấy ảnh ' + s.image); s.image = k; } // chọn ảnh theo tên file, không phụ thuộc thứ tự
     if (THEMES[d.theme]) state.article.repo ? (THEMES[d.theme].skin && (state.article.repo.theme = d.theme)) : (state.article.theme = d.theme);
     state.runUsage = {}; state.voice = null; state.recs = [];
     state.script = normalizeScript({ title: String(d.title || state.article.title).slice(0, 150), caption: String(d.caption || ''), hashtags: (d.hashtags || []).map(String).slice(0, 6), music: d.music || '', notes: [], keywords: [], byClaude: true,
