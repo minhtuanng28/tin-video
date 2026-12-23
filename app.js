@@ -17,7 +17,7 @@ import { PRESETS, cleanChain, ready, canServe, callOpenAI, listModels, publicOnl
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
-const FPS = 30, OUTRO = 3.3, INTRO = 1.4, VPAD = 0.25;
+const FPS = 30, OUTRO = 3.3, OUTRO_NGAN = 1.6, INTRO = 1.4, VPAD = 0.25;
 let W = 1080, H = 1920;
 const WPS = { vi: 3.4, en: 2.6, zh: 4.5 };
 const LOCALES = { vi: 'vi-VN', en: 'en-US', zh: 'zh-CN' };
@@ -940,7 +940,38 @@ async function ensureImage(im) {
     if (await initClip(im)) return im.el; im.bad = true; return null;
   }
   try { im.el = await loadImg(proxied(im.src)); } catch { try { im.el = await loadImg(im.src); } catch { im.bad = true; return null; } }
-  im.blur = makeBlur(im.el); return im.el;
+  im.blur = makeBlur(im.el);
+  if (state.article?.repo && /\.(gif|webp)([?#]|$)/i.test(im.src)) await initAnim(im);
+  return im.el;
+}
+/** Ảnh demo động trong README: giải mã sẵn tối đa 90 khung (10 giây đầu) để chạy trong video. Lỗi thì giữ ảnh tĩnh. */
+async function initAnim(im) {
+  if (!window.ImageDecoder) return;
+  const frames = [];
+  try {
+    const res = await fetch(im.src, { credentials: 'omit', referrerPolicy: 'no-referrer' }), data = await res.arrayBuffer();
+    if (!res.ok || data.byteLength > 25e6) return;
+    const dec = new ImageDecoder({ data, type: /\.gif/i.test(im.src) ? 'image/gif' : 'image/webp' }); await dec.tracks.ready;
+    const n = dec.tracks.selectedTrack.frameCount; if (n < 4) return;
+    const nhay = Math.ceil(Math.min(n, 300) / 90), thu = document.createElement('canvas'); thu.width = 48; thu.height = 32;
+    const tc = thu.getContext('2d', { willReadFrequently: true }); let at = 0;
+    for (let i = 0; i < n && at < 10; i++) {
+      const { image } = await dec.decode({ frameIndex: i });
+      if (i % nhay === 0) {
+        const k = Math.min(1, 800 / image.displayWidth), bmp = await createImageBitmap(image, { resizeWidth: Math.max(2, Math.round(image.displayWidth * k)), resizeHeight: Math.max(2, Math.round(image.displayHeight * k)), resizeQuality: 'high' });
+        tc.drawImage(bmp, 0, 0, 48, 32); const px = tc.getImageData(0, 0, 48, 32).data; let net = 0;
+        for (let q = 4; q < px.length; q += 4) net += Math.abs(px[q] - px[q - 4]) + Math.abs(px[q + 1] - px[q - 3]);
+        frames.push({ at, bmp, net });
+      }
+      at += (image.duration || 1e5) / 1e6; image.close();
+    }
+    dec.close(); if (frames.length < 4) return;
+    const cv = document.createElement('canvas'); cv.width = frames[0].bmp.width; cv.height = frames[0].bmp.height; const cc = cv.getContext('2d');
+    // Khung đầu của GIF thường trống: bắt đầu từ khung sớm nhất đã có gần đủ chi tiết.
+    const dinh = Math.max(...frames.map(f => f.net)), dau = frames.find(f => f.net >= dinh * 0.8).at;
+    im.seek = t => { const x = (dau + Math.max(0, t)) % at; let f = frames[0]; for (const g of frames) { if (g.at > x) break; f = g; } if (im.khung !== f) { im.khung = f; cc.drawImage(f.bmp, 0, 0); } };
+    im.seek(0); im.el = cv; im.blur = makeBlur(cv);
+  } catch { frames.forEach(f => f.bmp.close()); }
 }
 function preloadImages() { state.images.forEach(im => ensureImage(im).catch(() => {})); }
 function makeBlur(img) {
@@ -2202,7 +2233,7 @@ function computeTiming(scenes, buffer, raw = {}) {
   words.forEach(w => { w.start += off + so; w.end += off + so; });
   vis.forEach(v => { v.start += off; v.end += off; });
   const voiceEnd = off + buffer.duration;
-  return { words: subtitleWords(words, scenes, S.lang), scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? OUTRO : 0.4) };
+  return { words: subtitleWords(words, scenes, S.lang), scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? outroDur() : 0.4) };
 }
 function legacyTiming(scenes, buffer, raw = {}) {
   const { words } = tokenize(scenes), nS = scenes.length;
@@ -2235,7 +2266,7 @@ function legacyTiming(scenes, buffer, raw = {}) {
   words.forEach(w => { w.start += off; w.end += off; });
   vis.forEach(v => { v.start += off; v.end += off; });
   const voiceEnd = off + buffer.duration;
-  return { words: subtitleWords(words, scenes, S.lang), scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? OUTRO : 0.4) };
+  return { words: subtitleWords(words, scenes, S.lang), scenes: vis, voiceStart: off, voiceEnd, intro: introDur(), outroStart: voiceEnd + 0.35, duration: voiceEnd + 0.35 + (S.outroOn ? outroDur() : 0.4) };
 }
 function estimateTiming(scenes) {
   let t = introDur() + VPAD; const words = [], vis = [];
@@ -2244,7 +2275,7 @@ function estimateTiming(scenes) {
     vis.push({ start: si === 0 ? introDur() : st, end: t + 0.2 }); t += 0.2;
   });
   for (const word of words) { word.start += +S.subOffset || 0; word.end += +S.subOffset || 0; }
-  return { words: subtitleWords(words, scenes, S.lang), scenes: vis, voiceStart: introDur() + VPAD, voiceEnd: t, intro: introDur(), outroStart: t + 0.35, duration: t + 0.35 + (S.outroOn ? OUTRO : 0.4) };
+  return { words: subtitleWords(words, scenes, S.lang), scenes: vis, voiceStart: introDur() + VPAD, voiceEnd: t, intro: introDur(), outroStart: t + 0.35, duration: t + 0.35 + (S.outroOn ? outroDur() : 0.4) };
 }
 
 // ================================================================ produce
@@ -2584,7 +2615,7 @@ function skinContent(P, si, t, tl, alpha, L, dy = 0) {
   if (skin === 'que' && H > W && viz?.type !== 'repo') { que = queRoom(B, L.s); B = que.B; }
   const face = !que && faceOn(P), fh = 340 * L.s; if (face && viz?.type !== 'repo') B = { ...B, h: B.h - fh * 0.62 };
   const V = que || face && viz?.type !== 'repo' || (look && W > H) ? { ...L, full: false, imgTop: B.y, imgBot: B.y + B.h - 40 * L.s, headY: L.headY + (W > H ? 56 * L.s : 0) } : L;
-  let F = null; ctx.save(); ctx.globalAlpha = alpha; ctx.translate(0, dy);
+  let F = null; ctx.save(); ctx.globalAlpha = alpha; ctx.translate(0, dy); if (im?.seek) im.seek(tin);
   if (viz && REPO_VIZ.includes(viz.type)) drawRepoViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), skin, ff: FF(), lang: S.lang, B, s: L.s });
   else if (viz) drawViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), th: T(), color: COL(), ff: FF(), lang: S.lang, site: P.article?.site, artTitle: P.article?.title || '', dateText: dateOf(P), alpha, L: V, W, H, panel: (c, box) => skinPanel(c, skin, box, L.s) });
   else if (im && look && !P.article?.repo) F = lookPhoto(ctx, skin, im.el, B, L.s, tin, W, H, im.blur, t);
@@ -2652,6 +2683,7 @@ function imgFx(tin, x, y, w, h, si) {
   }
   if (si % 3 === 1) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha *= 0.35; ctx.fillStyle = COL(); ctx.fillRect(x, y, w, h); ctx.restore(); }
 }
+const DU_CHU = 0.6;
 function drawFrame(t, tl, P = proj()) {
   if (!P.script?.scenes?.length || !tl.scenes.length) return;
   const L = lay(), th = T(), n = tl.scenes.length;
@@ -2662,6 +2694,8 @@ function drawFrame(t, tl, P = proj()) {
   }
   ctx.fillStyle = th.dark ? '#000' : th.bg; ctx.fillRect(0, 0, W, H);
   let si = tl.scenes.findIndex(s => t >= s.start && t < s.end); if (si < 0) si = t < tl.scenes[0].start ? 0 : n - 1;
+  // Trên Shorts, khung hình đầu là ảnh bìa: không có intro thì cảnh 1 hiện đủ chữ ngay từ khung đầu.
+  if (!tl.intro && si === 0 && t < DU_CHU) t = DU_CHU;
   const tin = t - tl.scenes[si].start, X = 0.4, skin = T().skin;
   if (skin) drawSkinFrame(P, si, t, tl, L);
   else if (si > 0 && tin < X) {
@@ -2695,7 +2729,7 @@ function drawFrame(t, tl, P = proj()) {
   if (S.footer && S.footer !== 'off' && beforeOutro && !skin) drawFooter(ctx, S.footer, t, W, H, L.s, COL(), th.dark);
   if (beforeOutro && S.sub !== 'off') drawCaptions(t, tl, L, th);
   if (S.wm) drawWatermark(L);
-  if (S.outroOn && t >= tl.outroStart) drawOutro(t - tl.outroStart, L, th);
+  if (S.outroOn && t >= tl.outroStart) drawOutro((t - tl.outroStart) * OUTRO / outroDur(), L, th);
 }
 function hexRgb(h) { const m = h.replace('#', ''); const n = parseInt(m.length === 3 ? m.split('').map(c => c + c).join('') : m, 16); return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`; }
 function drawTopBar(P, L, th) {
@@ -2790,6 +2824,8 @@ function drawCursor(x, y, k, s) {
   ctx.restore();
 }
 function heart(x, y, r) { ctx.beginPath(); ctx.moveTo(x, y + r * 0.35); ctx.bezierCurveTo(x, y - r * 0.3, x - r, y - r * 0.3, x - r, y + r * 0.25); ctx.bezierCurveTo(x - r, y + r * 0.7, x, y + r * 1.05, x, y + r * 1.3); ctx.bezierCurveTo(x, y + r * 1.05, x + r, y + r * 0.7, x + r, y + r * 0.25); ctx.bezierCurveTo(x + r, y - r * 0.3, x, y - r * 0.3, x, y + r * 0.35); ctx.fill(); }
+/** Kênh Repo Crush kết ngắn: người xem Shorts lướt ngay khi thấy màn kết. */
+const outroDur = () => brandKeep ? OUTRO_NGAN : OUTRO;
 function drawOutro(dt, L, th) {
   const s = L.s, a = ease(dt / 0.45), land = W > H, en = S.lang === 'en';
   ctx.fillStyle = `rgba(0,0,0,${0.82 * a})`; ctx.fillRect(0, 0, W, H);
