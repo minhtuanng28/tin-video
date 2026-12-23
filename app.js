@@ -3411,8 +3411,9 @@ async function unpackVal(v) {
   return v;
 }
 $('#btnBackup').onclick = async () => {
-  const st = { ...S }; if (!$('#bkKeys').checked) SECRET.forEach(k => delete st[k]);
-  const data = { app: 'tin-video', ver: 1, at: new Date().toISOString(), settings: st, presets: presets(), usage: safeJSON(localStorage.getItem('tv_usage')) || {}, idb: {} };
+  const st = { ...S, ...brandKeep }, kem = $('#bkKeys').checked;
+  if (!kem) { SECRET.forEach(k => delete st[k]); st.aiChain = cleanChain(st.aiChain).map(x => ({ ...x, key: '' })); }
+  const data = { nhom: safeJSON(localStorage.getItem('csn_v1')), ...(kem ? { desk: { url: LSget('bdb_api_url') || '', key: LSget('bdb_key') || '' } } : {}), app: 'tin-video', ver: 1, at: new Date().toISOString(), settings: st, presets: presets(), usage: safeJSON(localStorage.getItem('tv_usage')) || {}, idb: {} };
   for (const k of ['projects', 'logo', 'labTakes', 'bgm','estates']) { const v = await idbGet(k); if (v != null) data.idb[k] = await packVal(v); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
   a.download = `tin-video-sao-luu-${dayKey()}.json`; document.body.appendChild(a); a.click(); a.remove();
@@ -3425,7 +3426,11 @@ $('#fileRestore').onchange = async e => {
     const d = JSON.parse(await f.text()); if (d.app !== 'tin-video') throw new Error('Không phải file sao lưu của Tin → Video');
     if (!confirm('Khôi phục sẽ ghi đè cài đặt và lịch sử hiện tại trên trình duyệt này. Tiếp tục?')) return;
     const keep = {}; SECRET.forEach(k => { if (S[k]) keep[k] = S[k]; });
-    localStorage.setItem('tv_settings', JSON.stringify({ ...keep, ...d.settings }));
+    const moi = { ...keep, ...d.settings };
+    if (moi.aiChain) moi.aiChain = moi.aiChain.map(x => x.key ? x : { ...x, key: cleanChain(S.aiChain).find(y => y.id === x.id)?.key || '' }); // file không kèm key thì giữ key đang có trên máy
+    localStorage.setItem('tv_settings', JSON.stringify(moi));
+    if (d.desk?.url && d.desk.key) { LSset('bdb_api_url', d.desk.url); LSset('bdb_key', d.desk.key); }
+    if (d.nhom && !localStorage.getItem('csn_v1')) LSset('csn_v1', JSON.stringify(d.nhom)); // danh sách hội nhóm: máy đã có thì không ghi đè
     localStorage.setItem('tv_presets', JSON.stringify(d.presets || {})); if (d.usage) localStorage.setItem('tv_usage', JSON.stringify(d.usage));
     for (const [k, v] of Object.entries(d.idb || {})) await idbSet(k, await unpackVal(v));
     alert('Đã khôi phục. Trang sẽ tải lại.'); location.reload();

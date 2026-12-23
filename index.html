@@ -695,7 +695,7 @@ html:has(#mediaPicker[open]){overflow:hidden}
     <fieldset>
       <legend>Sao lưu &amp; khôi phục</legend>
       <div class="hint" style="margin-top:0">Toàn bộ dữ liệu (cài đặt, bộ cấu hình, lịch sử dự án, logo, giọng của tôi) chỉ nằm trong trình duyệt này. Sao lưu ra file để đổi máy hoặc phòng khi xoá dữ liệu trình duyệt.</div>
-      <label class="ck"><input type="checkbox" id="bkKeys"> Kèm các API key (file chứa key: giữ kín, đừng gửi cho ai)</label>
+      <label class="ck"><input type="checkbox" id="bkKeys"> Kèm các khoá API và kết nối Bàn duyệt, để chuyển sang máy khác (giữ kín file, dùng xong thì xoá)</label>
       <div class="row" style="margin-top:6px"><button id="btnBackup" class="sm">⬇ Sao lưu ra file</button><button id="btnRestore" class="sm">⬆ Khôi phục từ file</button><input type="file" id="fileRestore" accept=".json,application/json" class="hidden"></div>
     </fieldset>
     <div class="row" style="margin-top:16px"><button class="primary" id="btnSaveSettings">Lưu cài đặt</button></div>
@@ -774,6 +774,6 @@ html:has(#mediaPicker[open]){overflow:hidden}
   <div id="mediaCount" class="muted" role="status"></div>
   <div id="mediaGrid"></div>
 </dialog>
-<script type="module" src="app.js?v=51"></script>
+<script type="module" src="app.js?v=52"></script>
 </body>
 </html>
