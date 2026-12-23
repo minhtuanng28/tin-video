@@ -145,10 +145,10 @@ Repo: wrong-nebula/sculta
 What would you 3D print first?`,
  hashtags:['#3dprinting','#opensource','#github','#aitools'],
  scenes:[
- {headline:'AI makes 3D. No Blender.',text:"Your AI agent can now build 3D models, without installing Blender.",mat:'bat-ngo'},
+ {headline:'No Blender. Just code.',text:"Every one of these 3D parts was built with a few lines of code. No Blender.",image:'readme_hero',mat:'bat-ngo'},
  {headline:'Meet Sculta',text:"It's called Sculta. A tiny 3D engine made for AI agents, and it's free and open source.",viz:{type:'repo',title:'A tiny 3D modeling engine for AI agents',items:[{label:'wrong-nebula/sculta'}]},mat:'thich'},
  {headline:'Tiny against huge',text:"The whole thing is under two megabytes. The makers measured Blender at more than nine hundred.",viz:{type:'compare',title:'Install size, measured by the makers',items:[{label:'Blender',display:'953 MB'},{label:'Sculta',display:'1.7 MB'}]},mat:'bat-ngo'},
- {headline:'Real parts, real files',text:"You describe a part, the agent writes a few lines, and you get a file you can 3D print.",image:'readme_hero',mat:'cuoi'},
+ {headline:'Real parts, real files',text:"You describe a part, the agent writes a few lines, and you get a file you can 3D print.",image:'readme_quad',mat:'cuoi'},
  {headline:'Your agent sets it up',text:"The page has one line to paste into Claude Code, Codex or Cursor. Then the agent sets it up for you.",viz:{type:'list',title:'Works with',items:[{label:'Claude Code',icon:'bot'},{label:'Codex',icon:'bot'},{label:'Cursor',icon:'bot'}]},mat:'ranh'},
  {headline:'Not for animation',text:"Watch out: it's for modeling, not for animation or movies. So, what would you print first?",mat:'nghi'}]},
 
@@ -164,10 +164,10 @@ Repo: microsoft/FreeHand
 Would you give an AI that much freedom?`,
  hashtags:['#microsoft','#github','#aicoding','#opensource'],
  scenes:[
- {headline:'Less is more?',text:"Microsoft made an AI coding agent better, by deleting almost everything.",mat:'bat-ngo'},
+ {headline:'One tool. Beat Claude Code.',text:"This AI coding agent has just one tool, and in Microsoft's tests, it beat Claude Code.",image:'desktop-demo',mat:'bat-ngo'},
  {headline:'Meet Freehand',text:"It's called Freehand. It's open source, and the idea is simple: stop micromanaging the model.",viz:{type:'repo',title:'An agent that leaves decisions to the model',items:[{label:'microsoft/FreeHand'}]},mat:'cuoi'},
  {headline:'What is left',text:"It gets about two hundred words of instructions, one tool, and control of its own memory. That's it.",viz:{type:'list',title:'Everything it gets',items:[{label:'About 200 words of instructions',icon:'lightbulb'},{label:'One bash tool',icon:'zap'},{label:'Control of its own context',icon:'brain'}]},mat:'thich'},
- {headline:'And it still won',text:"In Microsoft's own tests, it beat Claude Code, Codex and Gemini CLI on score and on cost.",image:'header-benchmarks',mat:'bat-ngo'},
+ {headline:'And it still won',text:"It also beat Codex and Gemini CLI, on score and on cost. Those are Microsoft's own numbers.",image:'header-benchmarks',mat:'bat-ngo'},
  {headline:'Read this first',text:"Watch out: there's no sandbox. Commands run without asking you, so use a container for code you don't trust.",mat:'nghi'},
  {headline:'Would you let go?',text:"Would you give an AI that much freedom? Tell me below.",mat:'ranh'}]}
 ].map(v=>({kenh:'repocrush',tuyen:'RC',che_do:'public',...v}));
