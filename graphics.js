@@ -409,7 +409,7 @@ function drawCompare(g, A, viz) {
     const hs = fit(c, it.label, cw - 40 * u, 44 * u, 28 * u, 800, ff, 3); c.font = `800 ${hs}px ${ff}`; c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'top';
     const ls = wrapText(c, it.label, cw - 40 * u, 3); ls.forEach((ln, i) => c.fillText(ln, x + cw / 2, y + i * hs * 1.18)); y += ls.length * hs * 1.18 + 30 * u;
     const val = shown(it, viz.unit, g.lang);
-    if (val) { const vs = fit(c, val, cw - 40 * u, 96 * u, 36 * u, 900, ff, 1); c.font = `900 ${vs}px ${ff}`; c.fillStyle = cols[k]; c.fillText(countUp(val, ease(p * 0.9), g.lang), x + cw / 2, y); y += vs * 1.2 + 20 * u; }
+    if (val) { const vs = fit(c, val, cw - 40 * u, 96 * u, 36 * u, 900, ff, 1); c.font = `900 ${vs}px ${ff}`; c.fillStyle = cols[k]; c.fillText(countUp(val, ease(p / 0.9), g.lang), x + cw / 2, y); y += vs * 1.2 + 20 * u; }
     if (num) { const bh = Math.max(40 * u, A.y + A.h - y - 40 * u), h = bh * cl(vals[k] / Math.max(...vals)) * ease(p * 0.8), bw = cw * 0.38;
       c.fillStyle = g.line; rr(c, x + (cw - bw) / 2, y, bw, bh, 14 * u); c.fill(); c.fillStyle = cols[k]; rr(c, x + (cw - bw) / 2, y + bh - h, bw, h, 14 * u); c.fill(); }
     c.textAlign = 'left'; c.restore();

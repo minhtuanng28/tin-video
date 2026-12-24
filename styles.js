@@ -1,6 +1,6 @@
 // Năm mẫu hình cho mọi loại tin. Tự vẽ bằng canvas cho Mintun, lấy cảm hứng bố cục từ các bộ mã nguồn mở:
 // lemomo-ai/lemo-opuscar (tin chữ lớn, khối màu), artemnovitckii/claude-animation-skills (giấy cắt, số tối giản), doorlessai/stickman-video-director (người que).
-import { wrapText, fit, easeBack } from './graphics.js?v=5';
+import { wrapText, fit, easeBack } from './graphics.js?v=6';
 
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = x => 1 - Math.pow(1 - cl(x), 3);

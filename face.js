@@ -1,5 +1,5 @@
 // Nhân vật nhận diện của Mintun: 6 biểu cảm dẫn chuyện trong video repo (ảnh trong assets/mat).
-import { easeBack } from './graphics.js?v=5';
+import { easeBack } from './graphics.js?v=6';
 export const FACES = { cuoi: 'Cười', ranh: 'Ranh mãnh', ngan: 'Ngán ngẩm', thich: 'Cười to', 'bat-ngo': 'Bất ngờ', nghi: 'Nghi ngờ' };
 const img = {}; let wait = null;
 /** Tải cả bộ một lần; lỗi mạng thì video vẫn dựng, chỉ thiếu nhân vật. */

@@ -1,8 +1,8 @@
 // Ba mẫu hình cho video repo GitHub: Pixel đêm biển · Lưới neon · Thẻ công nghệ.
 // Hình vẽ riêng cho Mintun bằng canvas, không dùng ảnh hay nhân vật của kênh khác.
-import { wrapText, fit, countUp, easeBack } from './graphics.js?v=5';
+import { wrapText, fit, countUp, easeBack } from './graphics.js?v=6';
 
-import { LOOKS, isLook, lookBg, lookPanel, lookHeadline, lookStatement, lookLabel } from './styles.js?v=2';
+import { LOOKS, isLook, lookBg, lookPanel, lookHeadline, lookStatement, lookLabel } from './styles.js?v=3';
 
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = x => 1 - Math.pow(1 - cl(x), 3);

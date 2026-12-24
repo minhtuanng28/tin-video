@@ -8,11 +8,11 @@ import {extract, realtyPrompt, group, fits, pronounce} from './realty.js?v=1';
 import { VOICES, PROVIDERS, voiceKey, findVoice, SAMPLE, CONSULT_SAMPLE } from './voices.js?v=6';
 import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=10';
 import { TRACKS, renderTrack } from './music.js?v=9';
-import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox, easeBack } from './graphics.js?v=5';
+import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox, easeBack } from './graphics.js?v=6';
 import { hotRepos, parseRepo, readRepo, readTop, repoPrompt, repoVizRule, fillRepoViz, TOPICS, vn } from './github.js?v=1';
-import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=5';
-import { isLook, lookPhoto, queRoom, stickman } from './styles.js?v=2';
-import { FACES, loadFaces, hasFaces, faceOf, drawFace } from './face.js?v=2';
+import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=6';
+import { isLook, lookPhoto, queRoom, stickman } from './styles.js?v=3';
+import { FACES, loadFaces, hasFaces, faceOf, drawFace } from './face.js?v=3';
 import { PRESETS, cleanChain, ready, canServe, callOpenAI, listModels, publicOnly, Rest, runChain } from './models.js?v=2';
 
 const $ = (s, el = document) => el.querySelector(s);
