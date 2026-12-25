@@ -22,7 +22,7 @@ function drawGrain(c, f, a) {
 
 // ---------------------------------------------------------------- chữ
 /** Xếp chữ của cảnh: cụm nhấn đứng riêng một dòng thật to, phần còn lại nét mảnh. */
-export function typeset(c, words, key, { maxW = 930, small = 76, big = 236, minBig = 118, solo = false } = {}) {
+export function typeset(c, words, key, { maxW = 930, small = 76, big = 236, minBig = 118, solo = false, maxH = 480 } = {}) {
   const lines = [], keys = new Set(key), sp = 0.24;
   const measure = (w, s, b) => { c.font = `${b ? 900 : 300} ${s}px ${FF}`; return c.measureText(w).width; };
   let i = 0;
@@ -43,6 +43,8 @@ export function typeset(c, words, key, { maxW = 930, small = 76, big = 236, minB
   }
   let y = 0;
   for (const l of lines) { l.lh = l.size * (l.key ? 1.16 : 1.3); l.y = y + l.lh / 2; y += l.lh; let x = 0; for (const it of l.items) { it.x = x; x += (it.width + sp) * l.size; } l.w = x - sp * l.size; }
+  // Khối chữ quá cao sẽ đè lên hình, nên thu cỡ chữ nhấn rồi xếp lại.
+  if (y > maxH && big > minBig * 0.75) return typeset(c, words, key, { maxW, small, big: big * 0.86, minBig: Math.min(minBig, big * 0.86), solo, maxH });
   return { lines: solo ? lines.filter(l => l.key) : lines, h: y };
 }
 function drawType(c, set, t, { x, y, align = 'left', color, keyColor, last = null, glow = false }) {
@@ -124,7 +126,7 @@ const SCENE = {
   tron(c, s, t, e) {
     dark(c, e.pal, 0.5, 0.56); ghost(c, s.keyText, t, '#fff', 0.09); const r = 330 * back(t / 0.4), x = W / 2, y = 1130, set = s.set ||= typeset(c, s.words, s.key, { big: 190 });
     if (r > 1) { c.save(); c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = '#8b8b8b'; c.fill(); c.clip(); const b = e.p.box, z = 1 + 0.05 * cl(t / 3);
-      if (e.cut) { const q = Math.max(660 * 1.0 / ((b.y1 - b.y0) * e.p.h), 660 * 0.95 / (b.w * e.p.w)) * z; c.drawImage(e.p.img, x - (b.x0 + b.w / 2) * e.p.w * q, y - 255 - b.y0 * e.p.h * q, e.p.w * q, e.p.h * q); } else cover(c, e.p.img, e.p.w, e.p.h, x - 330, y - 330, 660, 660, 0.2, z);
+      if (e.cut) { const q = Math.max(660 * 1.0 / ((b.y1 - b.y0) * e.p.h), 660 * 0.8 / (b.w * e.p.w)) * z; c.drawImage(e.p.img, x - (b.x0 + b.w / 2) * e.p.w * q, y - 255 - b.y0 * e.p.h * q, e.p.w * q, e.p.h * q); } else cover(c, e.p.img, e.p.w, e.p.h, x - 330, y - 330, 660, 660, 0.2, z);
       c.restore(); c.lineWidth = 5; c.strokeStyle = '#fff'; c.beginPath(); c.arc(x, y, r + 20, -1.57, -1.57 + 6.283 * cl(t / Math.max(0.6, s.end - s.start))); c.stroke(); }
     drawType(c, set, s.t0 + t, { x: W / 2, y: Math.max(190, 700 - set.h), align: 'center', color: '#dcdcdc', keyColor: '#fff' });
   },
@@ -141,19 +143,19 @@ const SCENE = {
   },
   mua(c, s, t, e) {
     flat(c, e.pal.accent); const im = prop({ nguoi: 'motnguoi', tien: 'motxu' }[s.prop] || s.prop || 'bong', '#fff', 380), n = 46, set = s.set ||= typeset(c, s.words, s.key, { big: 250 });
-    for (let i = 0; i < n; i++) { const born = i * 0.026, d = t - born; if (d < 0) continue; const z = 190 + hash(i) * 190, col = i % 6, row = Math.floor(i / 6), x = (col + 0.5 + (hash(i + 90) - 0.5) * 0.9) * W / 6, end = H + 40 - row * 262 - hash(i + 40) * 90, y0 = -260, T = Math.sqrt(2 * (end - y0) / 7600), y = d < T ? y0 + 3800 * d * d : end - Math.abs(Math.sin((d - T) * 11)) * 60 * Math.exp(-(d - T) * 7); c.save(); c.translate(x, y); c.rotate((hash(i + 7) - 0.5) * 1.1 + d * 0.05); c.drawImage(im, -z / 2, -z / 2, z, z); c.restore(); }
+    for (let i = 0; i < n; i++) { const born = i * Math.min(0.026, (s.end - s.start) * 0.4 / n), d = t - born; if (d < 0) continue; const z = 190 + hash(i) * 190, col = i % 6, row = Math.floor(i / 6), x = (col + 0.5 + (hash(i + 90) - 0.5) * 0.9) * W / 6, end = H + 40 - row * 262 - hash(i + 40) * 90, y0 = -260, T = Math.sqrt(2 * (end - y0) / 7600), y = d < T ? y0 + 3800 * d * d : end - Math.abs(Math.sin((d - T) * 11)) * 60 * Math.exp(-(d - T) * 7); c.save(); c.translate(x, y); c.rotate((hash(i + 7) - 0.5) * 1.1 + d * 0.05); c.drawImage(im, -z / 2, -z / 2, z, z); c.restore(); }
     const v = c.createRadialGradient(W / 2, 900, 60, W / 2, 900, 760); v.addColorStop(0, 'rgba(0,0,0,.74)'); v.addColorStop(0.55, 'rgba(0,0,0,.5)'); v.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
     drawType(c, set, s.t0 + t, { x: W / 2, y: 900 - set.h / 2, align: 'center', color: '#fff', keyColor: '#fff' });
   },
   gach(c, s, t, e) {
-    dark(c, e.pal, 0.5, 0.5, 'rgba(255,255,255,.16)'); const k = back(t / 0.36), size = 900, set = s.set ||= typeset(c, s.words, s.key, { big: 200, small: 80 }), top = 960 - set.h / 2;
+    dark(c, e.pal, 0.5, 0.5, 'rgba(255,255,255,.16)'); const k = back(t / 0.36), size = 900, set = s.set ||= typeset(c, s.words, s.key, { big: 200, small: 80, maxH: 700 }), top = 960 - set.h / 2;
     c.save(); c.translate(W / 2, 960); c.rotate(-0.1 + 0.05 * t); c.scale(k, k); c.globalAlpha = 0.72; c.drawImage(prop('giay', e.pal.accent, 900), -size / 2, -size / 2, size, size); c.restore();
     const v = c.createRadialGradient(W / 2, 960, 40, W / 2, 960, 520); v.addColorStop(0, 'rgba(0,0,0,.62)'); v.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = v; c.fillRect(0, 0, W, H);
     drawType(c, set, s.t0 + t, { x: W / 2, y: top, align: 'center', color: '#f0f0f0', keyColor: '#fff', glow: true });
     for (const l of set.lines.filter(l => l.key)) { const d = s.t0 + t - strikeAt(s); if (d <= 0) continue; c.fillStyle = e.pal.accent; c.fillRect(W / 2 - l.w / 2 - 36, top + l.y - l.size * 0.02, (l.w + 72) * out3(d / 0.2), Math.max(12, l.size * 0.1)); }
   },
   chu(c, s, t, e) {
-    const m = s.i % 3; if (m === 0) flat(c, e.pal.accent); else if (m === 1) paper(c, e.pal, e.meta); else dark(c, e.pal); const set = s.set ||= typeset(c, s.words, s.key, { big: 330, small: 92, maxW: 940 }), ink = m === 1 ? e.pal.ink : '#fff', z = 1 + 0.04 * cl(t / 3);
+    const m = s.i % 3; if (m === 0) flat(c, e.pal.accent); else if (m === 1) paper(c, e.pal, e.meta); else dark(c, e.pal); const set = s.set ||= typeset(c, s.words, s.key, { big: 330, small: 92, maxW: 940, maxH: 1000 }), ink = m === 1 ? e.pal.ink : '#fff', z = 1 + 0.04 * cl(t / 3);
     c.save(); c.translate(80, 900); c.scale(z, z); drawType(c, set, s.t0 + t, { x: 0, y: -set.h / 2, color: ink, keyColor: ink, glow: m === 2 }); c.fillStyle = m === 0 ? '#fff' : e.pal.accent; c.fillRect(0, set.h / 2 + 34, 210 * out3(t / 0.5), 12); c.restore();
   },
   anh(c, s, t, e) {
