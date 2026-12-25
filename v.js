@@ -1,136 +1,156 @@
 window.__V=[
-{k:'opensky',ngay:'2026-12-26',gio:'17:00',theme:'repo-neon',music:'upbeat',repos:['saadkamal/opensky'],
- title:'Opensky: Free Skydive Alternative for Mac, Windows, Linux',
- caption:`Control your computer by voice, without paying for Skydive 🎙️
+{k:'tailremote',ngay:'2026-12-30',gio:'10:00',theme:'repo-neon',music:'upbeat',repos:['LewisOrton/tailremote'],
+ title:'TailRemote: Free Remote Desktop You Open in a Browser',
+ caption:`Control your computer from any browser, with nothing to install on the other device 🖥️
 
-Opensky is a free, open-source desktop agent for Mac, Windows and Linux. Ask it to open apps, point at buttons, click, scroll or type. You can sign in with ChatGPT, use your own API key, or keep everything on your computer after one 1.9 GB download.
+TailRemote is a free, open-source remote desktop. The app on your computer is about half a megabyte, for Mac, Windows and Linux. Scan a QR code on your phone or tablet, and your screen is there, straight from one device to the other.
 
-Good to know: with ChatGPT, requests count toward your plan. With an API key, you pay that company. On Linux you add voice yourself.
+The catch: both devices need to share a private network, like Tailscale, or the same Wi-Fi. So it is great for your own machines, not for helping a stranger.
 
-Repo: saadkamal/opensky
-What would you ask it to do first?`,
- hashtags:['#aitools','#opensource','#github','#productivity'],
+Repo: LewisOrton/tailremote
+What do you use for remote access today?`,
+ hashtags:['#remotedesktop','#opensource','#github','#productivity'],
  scenes:[
- {headline:'Talk. It clicks.',text:"You talk, and your computer does it. Free, on Mac, Windows and Linux.",image:'opensky.gif',mat:'bat-ngo'},
- {headline:'Meet Opensky',text:"It's called Opensky. An open source answer to OpenAI's Skydive.",viz:{type:'repo',title:'Your computer, by voice',items:[{label:'saadkamal/opensky'}]},mat:'thich'},
- {headline:'What it can do',text:"It can open apps, point at the right button, click, scroll, and type for you.",viz:{type:'list',title:'Just ask it to',items:[{label:'Open an app',icon:'rocket'},{label:'Show you which button',icon:'target'},{label:'Click, scroll and type',icon:'zap'}]},mat:'cuoi'},
- {headline:'Pick your AI',text:"Use your ChatGPT plan, your own key, or keep it all on your computer.",image:'setup-ai',mat:'thich'},
- {headline:'Is it really free?',text:"The app is free. But ChatGPT requests count toward your plan, and an API key costs money. The local mode is the free one.",mat:'nghi'},
- {headline:'First command?',text:"What's the first thing you'd ask it to do?",mat:'ranh'}]},
+ {headline:'Your PC, in a browser',text:"Open a link on your phone, and your computer is right there. No app on the phone.",mat:'bat-ngo'},
+ {headline:'Meet TailRemote',text:"It's called TailRemote. Free, open source, and no account with them.",viz:{type:'repo',title:'Remote desktop in any browser',items:[{label:'LewisOrton/tailremote'}]},mat:'thich'},
+ {headline:'Half a megabyte',text:"The app on your computer is about half a megabyte. That's smaller than one photo.",viz:{type:'number',title:'',items:[{label:'Windows installer',value:0.53,display:'0.53 MB'}]},mat:'bat-ngo'},
+ {headline:'Three steps',text:"Install it, scan the QR code, and take control. The picture goes straight between your devices.",viz:{type:'flow',title:'How to start',items:[{label:'Install it on your PC',icon:'rocket'},{label:'Scan the QR code',icon:'smartphone'},{label:'Take control',icon:'circle_check'}]},mat:'cuoi'},
+ {headline:'The catch',text:"Both devices need the same private network, like Tailscale, or the same Wi-Fi. So it's for your own machines, not for helping strangers.",mat:'nghi'},
+ {headline:'What do you use?',text:"What do you use for remote access now? Would you switch?",mat:'ranh'}]},
 
-{k:'scams',ngay:'2026-12-27',gio:'10:00',theme:'tin-chu-lon',music:'news',nguon:{url:'https://blog.google/innovation-and-ai/technology/safety-security/fraud-scams-advisory-december-2026/',trich:'five December 10 2026 5'},
- title:"Google's Scam Warning: Even the Video Call Can Be Fake",
- caption:`A video call no longer proves someone is real 🎭
+{k:'wasmdroid',ngay:'2026-12-30',gio:'17:00',theme:'repo-card',music:'upbeat',repos:['Aditya1404Sal/wasmdroid'],
+ title:'Wasmdroid: Run Real Android Inside a Browser Tab',
+ caption:`A full Android phone, inside a browser tab 📱
 
-In its December 10 advisory, Google lists five scam trends. One is romance scams where AI helps write the messages, then swaps the face on a live video call. Another is fake support numbers planted on real websites. A third is texts with QR codes about unpaid tolls.
+Wasmdroid runs Android 15, 16 or 17 in your browser. Drop in an app file and it installs. You can save the phone, run several, or let an AI agent use one while you watch.
 
-Simple habits that help: hang up and call back on a number you already trust, don't scan codes from surprise texts, and turn on passkeys.
+Good to know: it needs a good amount of memory, and it is built for testing. Don't sign in with your main Google account or your bank on a project this new.
 
-Send this to someone who picks up every call.
-
-Source: Google, December 10, 2026`,
- hashtags:['#scamalert','#cybersecurity','#deepfake','#ainews'],
+Repo: Aditya1404Sal/wasmdroid
+What would you test first?`,
+ hashtags:['#android','#webdev','#opensource','#github'],
  scenes:[
- {headline:'That face can be fake',text:"You see their face on a live video call. It can still be fake.",mat:'bat-ngo'},
- {headline:'Google\'s warning',text:"Google says scammers now use AI to write the love messages, then swap their face on the video call.",viz:{type:'flow',title:'How it works',items:[{label:'AI writes sweet messages',icon:'heart'},{label:'Live call, swapped face',icon:'users'},{label:'Then they ask for money',icon:'wallet'}]},mat:'ngan'},
- {headline:'Fake help numbers',text:"Another trick. Fake support numbers, planted on real websites. You search for help, and you call the scammer.",mat:'bat-ngo'},
- {headline:'The toll text',text:"And a text about an unpaid toll, with a QR code. Do not scan it.",mat:'nghi'},
- {headline:'Three habits',text:"Hang up and call back on a number you trust. Don't scan codes from surprise texts. And turn on passkeys.",viz:{type:'list',title:'Do this instead',items:[{label:'Call back on a trusted number',icon:'smartphone'},{label:'Skip surprise QR codes',icon:'triangle_alert'},{label:'Turn on passkeys',icon:'key'}]},mat:'thich'},
- {headline:'Who needs to see this?',text:"Send this to the person who always picks up.",mat:'cuoi'}]},
+ {headline:'Android. In a tab.',text:"This is a real Android phone. And it's running inside a browser tab.",image:'page-light',mat:'bat-ngo'},
+ {headline:'Meet wasmdroid',text:"It's called wasmdroid. Free, open source, and nothing to install.",viz:{type:'repo',title:'Android 15, 16 and 17 in your browser',items:[{label:'Aditya1404Sal/wasmdroid'}]},mat:'thich'},
+ {headline:'Drop in an app',text:"Drop an app file on the phone, and it installs. You can even watch it crash, live.",image:'apps-light',mat:'cuoi'},
+ {headline:'Give your AI a phone',text:"You can also let an AI agent use the phone. You approve it first, and one touch takes it back.",image:'ai-panel',mat:'bat-ngo'},
+ {headline:'Keep it for testing',text:"It's very new, so keep it for testing. Don't use your main Google account, and never your bank.",mat:'nghi'},
+ {headline:'What would you test?',text:"Your own app? An old game? What goes in first?",mat:'ranh'}]},
 
-{k:'sleepytoken',ngay:'2026-12-27',gio:'17:00',theme:'repo-pixel',music:'upbeat',repos:['erkamyaman/sleepytoken'],
- title:'Sleepytoken: Use Your Leftover AI Limits While You Sleep',
- caption:`Your AI plan resets tonight, used or not 😴
+{k:'carbuy',ngay:'2026-12-31',gio:'10:00',theme:'khoi-mau',music:'upbeat',repos:['IdentityCop/car-negotiation-skill'],
+ title:'Buying a Car? This Free AI Skill Negotiates by Email',
+ caption:`Never talk monthly payments with a car dealer 🚗
 
-Sleepytoken reads your notes and past AI chats, picks ideas you never got to, and lets the coding agents you already have build them overnight. In the morning you get one report.
+This free, open-source skill for Claude turns buying a car into email. It looks up factory incentives, writes to 8 to 15 dealers, compares their full prices, and points out sales tricks. You make the final call.
 
-Before you try it: agents run without asking you, and how much is blocked depends on the agent. Turn paid overage off, start with one small project, and read the changes before you merge. There is no crypto token, and the author warns about fakes.
+Three rules work even without AI: email only, ask for the out-the-door price, and get everything in writing. Offers change every month and by region, so check them on the maker's site.
 
-Repo: erkamyaman/sleepytoken
-What would you let it build tonight?`,
- hashtags:['#aicoding','#github','#opensource','#productivity'],
+Repo: IdentityCop/car-negotiation-skill
+What's the worst dealer trick you've seen?`,
+ hashtags:['#carbuying','#moneytips','#aitools','#github'],
  scenes:[
- {headline:'AI works. You sleep.',text:"Your AI plan resets tonight. This tool uses what's left, while you sleep.",mat:'bat-ngo'},
- {headline:'Meet Sleepytoken',text:"It's called Sleepytoken. It's free, and it runs the coding agents you already have.",viz:{type:'repo',title:'Spends your leftover AI tokens overnight',items:[{label:'erkamyaman/sleepytoken'}]},mat:'thich'},
- {headline:'Your forgotten ideas',text:"It reads your notes and old AI chats, finds ideas you never started, and picks tonight's work.",viz:{type:'flow',title:'One night',items:[{label:'Reads your notes'},{label:'Picks an idea'},{label:'Agents build it'}]},mat:'cuoi'},
- {headline:'Morning report',text:"You wake up to one report. What it picked, what got done, and where to find it.",mat:'thich'},
- {headline:'Read this first',text:"But the agents don't stop to ask you. So turn paid overage off, start small, and check everything before you merge.",viz:{type:'list',title:'Before the first night',items:[{label:'Paid overage: off',icon:'wallet'},{label:'Start with a small project',icon:'target'},{label:'Check it before you merge',icon:'search'}]},mat:'nghi'},
- {headline:'What would it build?',text:"Which forgotten idea would you give it tonight?",mat:'ranh'}]},
+ {headline:'Never discuss monthly',text:"Buying a car? Never talk about the monthly payment. Ask for the full price.",mat:'bat-ngo'},
+ {headline:'An AI that haggles',text:"That's one rule inside this free skill for Claude. It runs the whole deal by email.",viz:{type:'repo',title:'Buy a car by email, not in a showroom',items:[{label:'IdentityCop/car-negotiation-skill'}]},mat:'thich'},
+ {headline:'Make dealers compete',text:"It writes to eight to fifteen dealers at once, compares their prices, and keeps asking until they stop dropping.",viz:{type:'flow',title:'How it works',items:[{label:'Email 8 to 15 dealers',icon:'globe'},{label:'Compare full prices',icon:'scale'},{label:'Ask again until it stops',icon:'trending_down'}]},mat:'cuoi'},
+ {headline:'3 rules without AI',text:"No AI? Keep these three rules. Email only. The full out the door price. And everything in writing.",viz:{type:'list',title:'Works for anyone',items:[{label:'Email only, no calls',icon:'circle_check'},{label:'Full out-the-door price',icon:'wallet'},{label:'Everything in writing',icon:'shield_check'}]},mat:'thich'},
+ {headline:'Check before you sign',text:"Offers change every month, and AI can get them wrong. So check the maker's site before you sign.",mat:'nghi'},
+ {headline:'Worst dealer trick?',text:"What's the worst trick a dealer tried on you?",mat:'ranh'}]},
 
-{k:'framerust',ngay:'2026-12-28',gio:'10:00',theme:'repo-card',music:'upbeat',repos:['aliumutidiz/frame-rust'],
- title:'Free Live Wallpapers for Windows 11: frame-rust',
- caption:`Your desktop, but alive 🌲
+{k:'admt',ngay:'2026-12-31',gio:'17:00',theme:'tin-chu-lon',music:'news',nguon:{url:'https://noverica.com/california-ai-opt-out-right-admt/',trich:'January 1 2027 five 5 two 2'},
+ title:'AI Rejected You? California Gives You New Rights Jan 1',
+ caption:`Did software turn you down for a job, a loan or a home? From January 1, 2027, businesses covered by California's privacy law must tell you first ⚖️
 
-frame-rust is a free, open-source live wallpaper app for Windows, with early Linux support. Use videos, web pages, 3D scenes, or a wallpaper that shows the song you're playing. It pauses when a full-screen app covers it, and on battery saver.
+You can then opt out, or the business can offer an appeal to a person who can overturn the decision. It covers five areas: credit, housing, school, work and health care.
 
-Good to know: the installer isn't code signed yet, so Windows may show a warning. Download it only from the official GitHub releases page.
+The limits: it is for Californians, smaller businesses are often not covered, there are exceptions, and it applies when software replaces the human decision. This is general information, not legal advice.
 
-Repo: aliumutidiz/frame-rust
-Forest, city or your own video?`,
+Should every state do this?
+
+Sources: Noverica, Silverton Publishing, on the California Privacy Protection Agency rules`,
+ hashtags:['#ainews','#jobsearch','#california','#knowyourrights'],
+ scenes:[
+ {headline:'Rejected by software?',text:"You got rejected for a job. Maybe no human ever looked.",mat:'ngan'},
+ {headline:'New from January 1',text:"From January first, some businesses in California must tell you before software makes that call.",viz:{type:'flow',title:'Your new rights',items:[{label:'They tell you first',icon:'search'},{label:'You can say no to it',icon:'circle_check'},{label:'Or appeal to a human',icon:'users'}]},mat:'thich'},
+ {headline:'Five big decisions',text:"It covers five things. Credit, housing, school, work, and health care.",viz:{type:'number',title:'',items:[{label:'areas: credit, housing, school, work, health care',value:5,display:'5'}]},mat:'bat-ngo'},
+ {headline:'What to look for',text:"Look for a link about opting out of automated decisions. A cookie banner doesn't count.",mat:'nghi'},
+ {headline:'The fine print',text:"It only covers Californians, and there are exceptions. If a person really decides, these rules may not apply.",mat:'nghi'},
+ {headline:'Should all states do it?',text:"Should every state do this? Yes or no?",mat:'ranh'}]},
+
+{k:'human15',ngay:'2027-01-01',gio:'10:00',theme:'tin-chu-lon',music:'news',nguon:{url:'https://applescoop.org/story/california-ab-1609-right-to-human-customer-service-law-january-2027',trich:'15 minutes $500 million 500 one business day 1 January 1 2027 AB 1609'},
+ title:'Stuck With a Chatbot? You Can Ask for a Human in 15 Minutes',
+ caption:`"Let me talk to a human." In California, big companies now have to try ☎️
+
+From January 1, 2027, a law called AB 1609 covers companies with more than $500 million in US revenue. When a California customer asks for a person during business hours, they must make a good-faith effort to connect one within 15 minutes, or give a set time within one business day. And they can't pretend a chatbot is a person.
+
+They don't have to add a phone line, and it is for California customers only.
+
+Which company needs this most?
+
+Sources: AppleScoop, Law Commentary, on California AB 1609`,
+ hashtags:['#customerservice','#ainews','#california','#chatbot'],
+ scenes:[
+ {headline:'"Get me a human!"',text:"Stuck with a chatbot? In California, you can now ask for a real person, and big companies have to try.",mat:'bat-ngo'},
+ {headline:'15 minutes',text:"They should connect you within fifteen minutes. Or book you a time within one business day.",viz:{type:'number',title:'',items:[{label:'minutes to reach a person, or a booked time',value:15,display:'15 min'}]},mat:'thich'},
+ {headline:'No more fake people',text:"And they can't pretend the chatbot is a person. That's part of the same law.",mat:'cuoi'},
+ {headline:'Who has to do it?',text:"It covers companies with more than five hundred million dollars in US revenue, and customers in California.",viz:{type:'list',title:'The rule covers',items:[{label:'Over $500 million in revenue',icon:'building'},{label:'Customers in California',icon:'map_pin'},{label:'During business hours',icon:'clock'}]},mat:'nghi'},
+ {headline:'Not a magic button',text:"It's a good faith effort, not a guarantee. So write down when you asked.",mat:'nghi'},
+ {headline:'Name one company',text:"Which company needs this the most? Name one.",mat:'ranh'}]},
+
+{k:'smooth',ngay:'2027-01-01',gio:'17:00',theme:'repo-card',music:'upbeat',repos:['fursonek/smooth'],
+ title:'Smooth: A Free New Taskbar and Start Menu for Windows 11',
+ caption:`New year, new Windows 11 desktop ✨
+
+Smooth is a free, open-source app that replaces the taskbar, Start menu, Alt+Tab and quick settings. There's a music player with a live sound wave, a clipboard you can search, and colors that follow your wallpaper.
+
+It is early, version 0.4, and few people have used it so far. Start it with "smooth --try" first: it runs next to your normal taskbar and changes nothing.
+
+Repo: fursonek/smooth
+Keep the Windows taskbar, or replace it?`,
  hashtags:['#windows11','#desksetup','#opensource','#github'],
  scenes:[
- {headline:'Your desktop, alive',text:"These wallpapers move. They run on your desktop, and they're free.",image:'hero.webp',mat:'bat-ngo'},
- {headline:'Meet frame-rust',text:"The app is called frame rust. Open source, no account, no tracking.",viz:{type:'repo',title:'Live wallpapers for Windows and Linux',items:[{label:'aliumutidiz/frame-rust'}]},mat:'thich'},
- {headline:'It shows your music',text:"Play a song, and your wallpaper shows the cover, and moves with the sound.",image:'now-playing',mat:'thich'},
- {headline:'Will it slow my PC?',text:"It pauses when a full screen app covers it, and when you're on battery saver.",viz:{type:'list',title:'It pauses by itself',items:[{label:'Full-screen apps',icon:'rocket'},{label:'Battery saver',icon:'zap'},{label:'Lock screen',icon:'key'}]},mat:'cuoi'},
- {headline:'One warning',text:"The installer isn't signed yet, so Windows may complain. Only download it from the official GitHub page.",mat:'nghi'},
- {headline:'Show me yours',text:"Forest, city, or your own video? What's going on your desktop?",mat:'ranh'}]},
+ {headline:'This is Windows 11',text:"This is still Windows eleven. Just without the old taskbar.",image:'dark.jpg',mat:'bat-ngo'},
+ {headline:'Meet Smooth',text:"The app is called Smooth. It's free, with no account.",viz:{type:'repo',title:'A new bar, Start and Alt+Tab for Windows 11',items:[{label:'fursonek/smooth'}]},mat:'thich'},
+ {headline:'One little pill',text:"The pill in the middle shows your music, your timer, or your next event. Click it, and it opens up.",image:'light.jpg',mat:'thich'},
+ {headline:'Better copy and paste',text:"Everything you copied, in one list. Texts, links, and pictures you can actually see.",image:'clipboard',mat:'cuoi'},
+ {headline:'Try it safely',text:"It's early, so start it in try mode. It runs next to your normal taskbar, and changes nothing.",viz:{type:'list',title:'Try mode',items:[{label:'Your normal taskbar stays',icon:'shield_check'},{label:'Nothing is changed',icon:'circle_check'}]},mat:'nghi'},
+ {headline:'Keep or replace?',text:"Keep the Windows taskbar, or replace it?",mat:'ranh'}]},
 
-{k:'scrap',ngay:'2026-12-28',gio:'17:00',theme:'giay-cat',music:'news',nguon:{url:'https://www.tomshardware.com/tech-industry/data-centers/nvidia-servers-that-were-destroyed-in-a-fire-reportedly-turn-up-in-china-in-great-condition-smugglers-may-have-found-a-way-to-bypass-export-controls',trich:'50% 50 five 5 23 $500 million 2023 2026'},
- title:'"Burned" Nvidia Servers Reportedly Turned Up Working in China',
- caption:`On paper, they burned in a fire. In China, they reportedly worked fine 🔥
+{k:'aitoys',ngay:'2027-01-01',gio:'20:00',theme:'giay-cat',music:'news',nguon:{url:'https://www.fenwick.com/insights/publications/california-enacts-comprehensive-child-safety-laws-targeting-ai-chatbots',trich:'16 four 4 January 1 2027 2031'},
+ title:'California Just Banned AI Chatbot Toys. Here Is Why It Matters',
+ caption:`Talking AI toys are now banned from sale in California, for four years 🧸
 
-The Information spoke with five smugglers. Two described Nvidia AI servers in South Korea that were written off as destroyed, certified as scrap, and shipped to China, where they sold for about 50% more.
+From January 1, 2027 to January 1, 2031, a law called SB 867 stops companies from making or selling toys for children under 16 with a companion chatbot inside. That means AI that chats like a friend and builds a relationship over time.
 
-Big caveat: these are claims from anonymous smugglers. The fire could not be verified.
+It does not ban every smart toy. Toys with fixed, recorded phrases are likely not covered, and the rule is about making and selling.
 
-It's one reason US lawmakers want tighter chip rules. Can rules like that ever work?
+Would you give a child an AI toy?
 
-Source: The Information, via Tom's Hardware`,
- hashtags:['#nvidia','#ainews','#technews','#economy'],
+Sources: Fenwick, AI Laws by State, on California SB 867`,
+ hashtags:['#ainews','#parenting','#toys','#california'],
  scenes:[
- {headline:'Burned. Then it worked.',text:"On paper, these Nvidia servers burned in a fire. Then they reportedly turned up in China, working fine.",mat:'bat-ngo'},
- {headline:'Five smugglers talked',text:"Five smugglers spoke to The Information. Two of them described this story, about servers in South Korea.",mat:'nghi'},
- {headline:'From AI server to scrap',text:"The servers get written off, labeled as scrap, and shipped out. But they're not scrap at all.",viz:{type:'flow',title:'The claim',items:[{label:'Reported destroyed',icon:'triangle_alert'},{label:'Certified as scrap',icon:'scale'},{label:'Working in China',icon:'bot'}]},mat:'ngan'},
- {headline:'Sold for 50% more',text:"Why bother? Because in China, they reportedly sold for fifty percent more.",viz:{type:'number',title:'',items:[{label:'reported markup in China',value:50,display:'+50%'}]},mat:'bat-ngo'},
- {headline:'Is it true?',text:"Careful, though. This comes from anonymous smugglers, and nobody could verify the fire.",mat:'nghi'},
- {headline:'Can rules stop this?',text:"The US is about to tighten its chip rules. Will that stop it, or just raise the price?",mat:'ranh'}]},
+ {headline:'This toy is now banned',text:"A teddy bear that chats with your child like a friend. California just banned selling it.",mat:'bat-ngo'},
+ {headline:'Four years',text:"The ban started January first, and runs for four years, until twenty thirty one.",viz:{type:'timeline',title:'The ban',items:[{label:'Jan 1, 2027: starts',icon:'clock'},{label:'Jan 1, 2031: ends',icon:'circle_check'}]},mat:'nghi'},
+ {headline:'What counts?',text:"It covers toys for kids under sixteen, with an AI inside that acts like a companion.",viz:{type:'list',title:'Banned if it has both',items:[{label:'Made for kids under 16',icon:'users'},{label:'An AI companion inside',icon:'bot'}]},mat:'nghi'},
+ {headline:'What does not?',text:"Not every smart toy is banned. Toys with fixed, recorded phrases are likely fine.",mat:'cuoi'},
+ {headline:'How to spot one',text:"Check the box. If it talks freely, remembers your child, and acts like a friend, that's the kind they mean.",mat:'thich'},
+ {headline:'Yes or no?',text:"Would you give a child an AI toy? Yes or no?",mat:'ranh'}]},
 
-{k:'pectin',ngay:'2026-12-29',gio:'10:00',theme:'khoi-mau',music:'upbeat',repos:['Cosmo/pectin'],
- title:'Pectin: macOS on a Raspberry Pi 5, No Virtual Machine',
- caption:`macOS, running on a Raspberry Pi 5 🍎
+{k:'freeapis',ngay:'2027-01-01',gio:'23:00',theme:'repo-pixel',music:'upbeat',repos:['RitOnchain/awesome-free-ai-apis'],
+ title:'89 Free AI APIs in One List, Most Need No Credit Card',
+ caption:`Stop paying to test AI ideas 🆓
 
-Pectin boots macOS directly on a Pi 5. No virtual machine. The project lists Wi-Fi, two displays, USB and SSD boot as working. It runs from its own drive, so you can go back by unplugging it.
+This open-source list tracks 89 places that give free access to AI models: chat, coding, images, voice and more. It says 82 of them need no credit card. Each one has its own page with the real limits and code you can copy.
 
-It's experimental: HDMI audio can go missing, Bluetooth can take a few tries, and some apps won't work well. It is also not an Apple project, and Apple's license limits where macOS may run, so read it first.
+Before you use one: free tiers change often, and some may use what you send to train their models. Check the privacy guide in the repo, and keep client data out.
 
-Repo: Cosmo/pectin
-Would you try this on your Pi?`,
- hashtags:['#raspberrypi','#macos','#opensource','#github'],
+Repo: RitOnchain/awesome-free-ai-apis
+What would you build for free?`,
+ hashtags:['#freeai','#api','#opensource','#github'],
  scenes:[
- {headline:'macOS on a Pi?',text:"This tiny board is running macOS. No Mac. No virtual machine.",image:'overview.webp',mat:'bat-ngo'},
- {headline:'Meet Pectin',text:"The project is called Pectin. That's the stuff you find inside an apple.",viz:{type:'repo',title:'Run macOS directly on a Raspberry Pi 5',items:[{label:'Cosmo/pectin'}]},mat:'cuoi'},
- {headline:'Two screens, even',text:"It can drive two screens, get on Wi-Fi, and start from an SSD.",image:'displays.webp',mat:'thich'},
- {headline:'Easy to undo',text:"And it lives on its own drive. Want your old Pi back? Just unplug it.",mat:'thich'},
- {headline:'Still experimental',text:"But it's an experiment. Sound can go missing, some apps struggle, and Apple's license limits where macOS can run.",viz:{type:'list',title:'Know before you try',items:[{label:'HDMI audio can go missing',icon:'triangle_alert'},{label:'Some apps struggle',icon:'clock'},{label:'Read Apple\'s license',icon:'scale'}]},mat:'nghi'},
- {headline:'Cool or pointless?',text:"So, is this genius, or totally pointless? Tell me.",mat:'ranh'}]},
-
-{k:'nomodem',ngay:'2026-12-29',gio:'17:00',theme:'repo-neon',music:'news',repos:['jonathanmuller/NoModem'],
- title:'NoModem: 4G on a $5 Chip With No SIM Card',
- caption:`4G on a $5 chip, with no modem and no SIM card 📡
-
-NoModem turns the Wi-Fi radio of an ESP32-S3 into a 4G phone in software. In the author's lab it signs in, gets an IP address and goes online. No calls or SMS yet.
-
-Important: connecting transmits on licensed frequencies, so that part is for a shielded lab only. The cell scanner just listens, and it is the safe way to try it. Check your local rules, and hide your cell IDs before you post a scan.
-
-Repo: jonathanmuller/NoModem
-What would you build with it?`,
- hashtags:['#esp32','#electronics','#opensource','#github'],
- scenes:[
- {headline:'4G on a $5 chip',text:"This five dollar chip can join a 4G network. No modem. No SIM card.",image:'devkitc',mat:'bat-ngo'},
- {headline:'Meet NoModem',text:"The project is NoModem. It takes a chip made for Wi-Fi, and turns it into a 4G phone, in software.",viz:{type:'repo',title:'LTE in software on an ESP32-S3',items:[{label:'jonathanmuller/NoModem'}]},mat:'thich'},
- {headline:'What works today',text:"In the lab, it signs in, gets an address, and goes online. Calls and texts don't work yet.",viz:{type:'compare',title:'4G phone mode',items:[{label:'Internet data',display:'Works'},{label:'Calls, SMS',display:'Not yet'}]},mat:'nghi'},
- {headline:'Do not just plug it in',text:"But careful. Connecting sends signals on licensed frequencies. The author does that only in a shielded lab.",mat:'ngan'},
- {headline:'The safe way to try',text:"You can still try the scanner. It only listens, and shows the cell towers around you.",viz:{type:'list',title:'Cell scanner',items:[{label:'Only listens, never sends',icon:'shield_check'},{label:'Shows nearby cell towers',icon:'map_pin'},{label:'Installs from Chrome or Edge',icon:'globe'}]},mat:'cuoi'},
- {headline:'What would you build?',text:"A tracker? A sensor? Tell me what you'd build with it.",mat:'ranh'}]}
+ {headline:'89 free AI services',text:"Still paying just to test an idea? Here are eighty nine places with free AI.",mat:'bat-ngo'},
+ {headline:'One free list',text:"It's one list on GitHub, checked by hand. Chat, code, images, even voice.",viz:{type:'repo',title:'Free AI APIs, with real limits',items:[{label:'RitOnchain/awesome-free-ai-apis'}]},mat:'thich'},
+ {headline:'No credit card',text:"The list says eighty two of them don't ask for a credit card.",viz:{type:'compare',title:'Free AI providers',items:[{label:'In the list',display:'89'},{label:'No card needed',display:'82'}]},mat:'thich'},
+ {headline:'Start like this',text:"Pick one, read its limits, copy the sample code, and run it.",viz:{type:'flow',title:'Your first free call',items:[{label:'Pick a provider'},{label:'Read the limits'},{label:'Copy the code'}]},mat:'cuoi'},
+ {headline:'Free has a price',text:"But some free tiers can train on what you send. So never paste client data or passwords.",mat:'ngan'},
+ {headline:'What will you build?',text:"It's a new year. What will you build for free?",mat:'ranh'}]}
 ].map(v=>({kenh:'repocrush',tuyen:'RC',che_do:'private',...v}));
