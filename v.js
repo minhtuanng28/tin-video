@@ -133,4 +133,4 @@ What would you build with it?`,
  {headline:'Do not just plug it in',text:"But careful. Connecting sends signals on licensed frequencies. The author does that only in a shielded lab.",mat:'ngan'},
  {headline:'The safe way to try',text:"You can still try the scanner. It only listens, and shows the cell towers around you.",viz:{type:'list',title:'Cell scanner',items:[{label:'Only listens, never sends',icon:'shield_check'},{label:'Shows nearby cell towers',icon:'map_pin'},{label:'Installs from Chrome or Edge',icon:'globe'}]},mat:'cuoi'},
  {headline:'What would you build?',text:"A tracker? A sensor? Tell me what you'd build with it.",mat:'ranh'}]}
-].map(v=>({kenh:'repocrush',tuyen:'RC',che_do:'public',...v}));
+].map(v=>({kenh:'repocrush',tuyen:'RC',che_do:'private',...v}));
