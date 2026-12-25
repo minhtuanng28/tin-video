@@ -1,124 +1,121 @@
 window.__V=[
-{k:'chip2',thay:'261224091209691',ngay:'2026-12-25',gio:'21:30',theme:'tin-chu-lon',music:'news',nguon:{url:'https://www.washingtonsun.com/whitehouse/trump-chips-bill-says-sign-law',trich:'331-0 331 0 December 24 22 5.8% 3.9% 3.3% 5.8 3.9 3.3'},
- title:"Trump Says He'll Sign the AI Chip Bill He Warned About",
- caption:`First he said it could start a trade war. Now he says he'll sign it 🔄
+{k:'opensky',ngay:'2026-12-26',gio:'17:00',theme:'repo-neon',music:'upbeat',repos:['saadkamal/opensky'],
+ title:'Opensky: Free Skydive Alternative for Mac, Windows, Linux',
+ caption:`Control your computer by voice, without paying for Skydive 🎙️
 
-On December 24, President Trump told NBC News he will sign the bill limiting sales of advanced AI chips and chipmaking gear to China. He also said it "can cause lots of problems". The House passed it 331 to 0, and the Senate was unanimous.
+Opensky is a free, open-source desktop agent for Mac, Windows and Linux. Ask it to open apps, point at buttons, click, scroll or type. You can sign in with ChatGPT, use your own API key, or keep everything on your computer after one 1.9 GB download.
 
-Supporters say it closes gaps that let chips reach China. Trump's worry was chip stocks and a trade fight.
+Good to know: with ChatGPT, requests count toward your plan. With an API key, you pay that company. On Linux you add voice yourself.
 
-Good move or bad move?
-
-Sources: NBC News via The Washington Sun, UPI (Dec 24), Zacks. As of December 24 he had not signed it yet. News, not investment advice.`,
- hashtags:['#ainews','#nvidia','#economy','#technews'],
+Repo: saadkamal/opensky
+What would you ask it to do first?`,
+ hashtags:['#aitools','#opensource','#github','#productivity'],
  scenes:[
- {headline:'"I\'m going to sign it"',text:"Trump warned this AI chip bill could start a trade war. Now he says he'll sign it.",mat:'bat-ngo'},
- {headline:'What changed?',text:"Days ago, he said it could push chip stocks down. On Thursday, he told NBC News there will be no veto.",viz:{type:'timeline',title:'In one week',items:[{label:'Warns of a trade war',icon:'triangle_alert'},{label:'Says he has not read it yet',icon:'search'},{label:'Says he will sign it',icon:'circle_check'}]},mat:'nghi'},
- {headline:'331 to 0',text:"Congress left him little room. The House passed it with zero votes against, and the Senate was unanimous.",viz:{type:'number',title:'',items:[{label:'House vote on the bill',value:331,display:'331–0'}]},mat:'bat-ngo'},
- {headline:'What it does',text:"It limits sales of advanced AI chips to China, and of the machines that make them. And it raises the penalties.",viz:{type:'list',title:'Inside the bill',items:[{label:'Limits on AI chip sales',icon:'bot'},{label:'Limits on chipmaking machines',icon:'building'},{label:'Bigger penalties',icon:'scale'}]},mat:'nghi'},
- {headline:'Markets got nervous',text:"After the vote, on Tuesday, AMD fell almost six percent, Intel almost four, and Micron more than three.",viz:{type:'bars',title:'Share price drop, Dec 22',items:[{label:'AMD',value:5.8,display:'-5.8%'},{label:'Intel',value:3.9,display:'-3.9%'},{label:'Micron',value:3.3,display:'-3.3%'}]},mat:'ngan'},
- {headline:'Good or bad move?',text:"Stop chips leaking to China, or protect US chip makers? Which side are you on?",mat:'ranh'}]},
+ {headline:'Talk. It clicks.',text:"You talk, and your computer does it. Free, on Mac, Windows and Linux.",image:'opensky.gif',mat:'bat-ngo'},
+ {headline:'Meet Opensky',text:"It's called Opensky. An open source answer to OpenAI's Skydive.",viz:{type:'repo',title:'Your computer, by voice',items:[{label:'saadkamal/opensky'}]},mat:'thich'},
+ {headline:'What it can do',text:"It can open apps, point at the right button, click, scroll, and type for you.",viz:{type:'list',title:'Just ask it to',items:[{label:'Open an app',icon:'rocket'},{label:'Show you which button',icon:'target'},{label:'Click, scroll and type',icon:'zap'}]},mat:'cuoi'},
+ {headline:'Pick your AI',text:"Use your ChatGPT plan, your own key, or keep it all on your computer.",image:'setup-ai',mat:'thich'},
+ {headline:'Is it really free?',text:"The app is free. But ChatGPT requests count toward your plan, and an API key costs money. The local mode is the free one.",mat:'nghi'},
+ {headline:'First command?',text:"What's the first thing you'd ask it to do?",mat:'ranh'}]},
 
-{k:'googlepro',ngay:'2026-12-28',gio:'23:00',theme:'khoi-mau',music:'upbeat',nguon:{url:'https://www.androidauthority.com/google-ai-pro-black-friday-subscription-cancellations-3749660/',trich:'$99.99 99.99 $199.99 5TB 15GB 5 15 11 months'},
- title:'Google AI Pro Black Friday Deals Are Getting Canceled',
- caption:`Bought Google AI Pro for $99.99 on Black Friday? Check your account 👀
+{k:'scams',ngay:'2026-12-27',gio:'10:00',theme:'tin-chu-lon',music:'news',nguon:{url:'https://blog.google/innovation-and-ai/technology/safety-security/fraud-scams-advisory-december-2026/',trich:'five December 10 2026 5'},
+ title:"Google's Scam Warning: Even the Video Call Can Be Fake",
+ caption:`A video call no longer proves someone is real 🎭
 
-Android Authority reports that some annual plans were canceled about 11 months early, with only part of the money back. Some users say their storage dropped from 5TB to 15GB overnight. Not everyone is affected, and it is not clear why it is happening.
+In its December 10 advisory, Google lists five scam trends. One is romance scams where AI helps write the messages, then swaps the face on a live video call. Another is fake support numbers planted on real websites. A third is texts with QR codes about unpaid tolls.
 
-Google support reportedly blamed an automated system. Google had not given the site an official explanation when it was published on December 23.
+Simple habits that help: hang up and call back on a number you already trust, don't scan codes from surprise texts, and turn on passkeys.
 
-Did yours survive?
+Send this to someone who picks up every call.
 
-Source: Android Authority, Dec 23, 2026`,
- hashtags:['#google','#gemini','#ainews','#blackfriday'],
+Source: Google, December 10, 2026`,
+ hashtags:['#scamalert','#cybersecurity','#deepfake','#ainews'],
  scenes:[
- {headline:'Your $99 deal? Canceled.',text:"Some people paid Google for a full year of AI. Weeks later, it was canceled.",mat:'bat-ngo'},
- {headline:'The Black Friday deal',text:"The deal was a hundred dollars for a year of Google AI Pro. Now users say it ended about eleven months early, with a partial refund.",viz:{type:'flow',title:'What users report',items:[{label:'Paid $99.99 for a year',icon:'wallet'},{label:'Plan canceled',icon:'triangle_alert'},{label:'Partial refund',icon:'trending_down'}]},mat:'ngan'},
- {headline:'Storage gone overnight',text:"The painful part is storage. Some say they dropped from five terabytes to just fifteen gigabytes.",viz:{type:'flow',title:'Google storage',items:[{label:'Before: 5 TB',icon:'circle_check'},{label:'After: 15 GB',icon:'trending_down'}]},mat:'bat-ngo'},
- {headline:'Why? Nobody knows',text:"Support reportedly blamed an automated system, but could not say what triggered it. And not everyone is affected.",mat:'nghi'},
- {headline:'Check this today',text:"So open your Google One page. Check the plan, check the end date, and back up the files you can't lose.",viz:{type:'list',title:'Two-minute check',items:[{label:'Is the plan still active?',icon:'search'},{label:'When does it end?',icon:'clock'},{label:'Back up key files',icon:'circle_check'}]},mat:'thich'},
- {headline:'Did yours survive?',text:"Did you get the deal? Is it still working? Tell me below.",mat:'ranh'}]},
+ {headline:'That face can be fake',text:"You see their face on a live video call. It can still be fake.",mat:'bat-ngo'},
+ {headline:'Google\'s warning',text:"Google says scammers now use AI to write the love messages, then swap their face on the video call.",viz:{type:'flow',title:'How it works',items:[{label:'AI writes sweet messages',icon:'heart'},{label:'Live call, swapped face',icon:'users'},{label:'Then they ask for money',icon:'wallet'}]},mat:'ngan'},
+ {headline:'Fake help numbers',text:"Another trick. Fake support numbers, planted on real websites. You search for help, and you call the scammer.",mat:'bat-ngo'},
+ {headline:'The toll text',text:"And a text about an unpaid toll, with a QR code. Do not scan it.",mat:'nghi'},
+ {headline:'Three habits',text:"Hang up and call back on a number you trust. Don't scan codes from surprise texts. And turn on passkeys.",viz:{type:'list',title:'Do this instead',items:[{label:'Call back on a trusted number',icon:'smartphone'},{label:'Skip surprise QR codes',icon:'triangle_alert'},{label:'Turn on passkeys',icon:'key'}]},mat:'thich'},
+ {headline:'Who needs to see this?',text:"Send this to the person who always picks up.",mat:'cuoi'}]},
 
-{k:'cloudflare',ngay:'2026-12-29',gio:'23:00',theme:'tin-chu-lon',music:'news',nguon:{url:'https://techcrunch.com/2026/12/23/cloudflare-reports-3000-jump-in-cyberattack-response-calls-in-december-as-ai-hacking-takes-off/',trich:'3,000% 3000 December 1 2025'},
- title:'AI Hackers Are Going After Your Forgotten Test Site',
- caption:`Emergency calls to Cloudflare's incident team are up 3,000% since December 1 🚨
+{k:'sleepytoken',ngay:'2026-12-27',gio:'17:00',theme:'repo-pixel',music:'upbeat',repos:['erkamyaman/sleepytoken'],
+ title:'Sleepytoken: Use Your Leftover AI Limits While You Sleep',
+ caption:`Your AI plan resets tonight, used or not 😴
 
-Cloudflare links the jump to hackers using autonomous AI tools. One favorite target is the site nobody watches: old test, staging and demo versions that are still online.
+Sleepytoken reads your notes and past AI chats, picks ideas you never got to, and lets the coding agents you already have build them overnight. In the morning you get one report.
 
-Keep the number in perspective. It counts calls to one company, not attacks, and Cloudflare did not share the raw count.
+Before you try it: agents run without asking you, and how much is blocked depends on the agent. Turn paid overage off, start with one small project, and read the changes before you merge. There is no crypto token, and the author warns about fakes.
 
-When did you last check your old demo links?
-
-Source: TechCrunch, Dec 23, 2026`,
- hashtags:['#cybersecurity','#ainews','#webdev','#technews'],
+Repo: erkamyaman/sleepytoken
+What would you let it build tonight?`,
+ hashtags:['#aicoding','#github','#opensource','#productivity'],
  scenes:[
- {headline:'That old demo is a door',text:"Remember that old test site you never deleted? AI hackers are looking for it.",mat:'ngan'},
- {headline:'Calls up 3,000%',text:"Cloudflare says calls to its emergency response team jumped three thousand percent since December first.",viz:{type:'number',title:'',items:[{label:'more calls to one response team since Dec 1',value:3000,display:'+3,000%'}]},mat:'bat-ngo'},
- {headline:'Read that carefully',text:"That's calls to one company, not attacks worldwide. And they didn't share the real count. Still, the pattern matters.",mat:'nghi'},
- {headline:'AI never gets bored',text:"These tools try one trick, learn, and try the next. So they find the weakest spot, like a test site with no login.",viz:{type:'flow',title:'How the attack goes',items:[{label:'Find a forgotten site',icon:'search'},{label:'Try trick after trick',icon:'bot'},{label:'Get inside',icon:'triangle_alert'}]},mat:'ngan'},
- {headline:'Fix it this week',text:"List every site and link you own. Delete the dead ones. And put a login in front of the rest.",viz:{type:'list',title:'Your checklist',items:[{label:'List every site you own',icon:'search'},{label:'Delete the dead ones',icon:'circle_check'},{label:'Lock test sites with a login',icon:'key'}]},mat:'thich'},
- {headline:'How many do you have?',text:"Be honest. How many old demos do you still have online?",mat:'ranh'}]},
+ {headline:'AI works. You sleep.',text:"Your AI plan resets tonight. This tool uses what's left, while you sleep.",mat:'bat-ngo'},
+ {headline:'Meet Sleepytoken',text:"It's called Sleepytoken. It's free, and it runs the coding agents you already have.",viz:{type:'repo',title:'Spends your leftover AI tokens overnight',items:[{label:'erkamyaman/sleepytoken'}]},mat:'thich'},
+ {headline:'Your forgotten ideas',text:"It reads your notes and old AI chats, finds ideas you never started, and picks tonight's work.",viz:{type:'flow',title:'One night',items:[{label:'Reads your notes'},{label:'Picks an idea'},{label:'Agents build it'}]},mat:'cuoi'},
+ {headline:'Morning report',text:"You wake up to one report. What it picked, what got done, and where to find it.",mat:'thich'},
+ {headline:'Read this first',text:"But the agents don't stop to ask you. So turn paid overage off, start small, and check everything before you merge.",viz:{type:'list',title:'Before the first night',items:[{label:'Paid overage: off',icon:'wallet'},{label:'Start with a small project',icon:'target'},{label:'Check it before you merge',icon:'search'}]},mat:'nghi'},
+ {headline:'What would it build?',text:"Which forgotten idea would you give it tonight?",mat:'ranh'}]},
 
-{k:'nvidia70',ngay:'2026-12-30',gio:'23:00',theme:'giay-cat',music:'news',nguon:{url:'https://aibubblemonitor.com/news/nvidia-investments-2026-70-billion-148-deals',trich:'$70B 70 billion 148 97 2025 2026 2027'},
- title:'Nvidia Put $70 Billion Into AI Companies. Many Buy Its Chips.',
- caption:`Nvidia put at least $70 billion into other companies in 2026 💰
+{k:'framerust',ngay:'2026-12-28',gio:'10:00',theme:'repo-card',music:'upbeat',repos:['aliumutidiz/frame-rust'],
+ title:'Free Live Wallpapers for Windows 11: frame-rust',
+ caption:`Your desktop, but alive 🌲
 
-That is CNBC's tally, across 148 funding rounds. The list includes OpenAI, Anthropic and xAI. Critics call it circular financing: the supplier funds its customers, and the money comes back as orders.
+frame-rust is a free, open-source live wallpaper app for Windows, with early Linux support. Use videos, web pages, 3D scenes, or a wallpaper that shows the song you're playing. It pauses when a full-screen app covers it, and on battery saver.
 
-The other side: many AI companies need the support to build at all, and Nvidia said in November that it carefully evaluates new investments. It declined to comment to CNBC.
+Good to know: the installer isn't code signed yet, so Windows may show a warning. Download it only from the official GitHub releases page.
 
-Smart business, or a bubble?
-
-Sources: CNBC tally via AI Bubble Monitor (Dec 23, 2026). News, not investment advice.`,
- hashtags:['#nvidia','#ainews','#economy','#business'],
+Repo: aliumutidiz/frame-rust
+Forest, city or your own video?`,
+ hashtags:['#windows11','#desksetup','#opensource','#github'],
  scenes:[
- {headline:'Nvidia pays its customers?',text:"Nvidia puts money into AI companies. Then many of them spend it on Nvidia chips.",mat:'nghi'},
- {headline:'$70 billion in a year',text:"In twenty twenty six, it invested at least seventy billion dollars, according to CNBC.",viz:{type:'number',title:'',items:[{label:'invested in other companies in 2026, at least',value:70,display:'$70B'}]},mat:'bat-ngo'},
- {headline:'From 97 to 148 deals',text:"It joined a hundred and forty eight funding rounds, up from ninety seven the year before. OpenAI, Anthropic and xAI are on the list.",viz:{type:'bars',title:'Funding rounds Nvidia joined',items:[{label:'2025',value:97,display:'97'},{label:'2026',value:148,display:'148'}]},mat:'ngan'},
- {headline:'The money loop',text:"Critics call it circular. Nvidia invests, the startup grows, and the money comes back as chip orders.",viz:{type:'flow',title:'Circular financing',items:[{label:'Nvidia invests',icon:'wallet'},{label:'AI company builds',icon:'bot'},{label:'It orders Nvidia chips',icon:'trending_up'}]},mat:'nghi'},
- {headline:'The other side',text:"But many of these companies couldn't build without help. One analyst expects Nvidia to get pickier next year.",mat:'nghi'},
- {headline:'Smart or a bubble?',text:"So, is this smart business, or a bubble? Tell me what you think.",mat:'ranh'}]},
+ {headline:'Your desktop, alive',text:"These wallpapers move. They run on your desktop, and they're free.",image:'hero.webp',mat:'bat-ngo'},
+ {headline:'Meet frame-rust',text:"The app is called frame rust. Open source, no account, no tracking.",viz:{type:'repo',title:'Live wallpapers for Windows and Linux',items:[{label:'aliumutidiz/frame-rust'}]},mat:'thich'},
+ {headline:'It shows your music',text:"Play a song, and your wallpaper shows the cover, and moves with the sound.",image:'now-playing',mat:'thich'},
+ {headline:'Will it slow my PC?',text:"It pauses when a full screen app covers it, and when you're on battery saver.",viz:{type:'list',title:'It pauses by itself',items:[{label:'Full-screen apps',icon:'rocket'},{label:'Battery saver',icon:'zap'},{label:'Lock screen',icon:'key'}]},mat:'cuoi'},
+ {headline:'One warning',text:"The installer isn't signed yet, so Windows may complain. Only download it from the official GitHub page.",mat:'nghi'},
+ {headline:'Show me yours',text:"Forest, city, or your own video? What's going on your desktop?",mat:'ranh'}]},
 
-{k:'humanoit',ngay:'2026-12-31',gio:'23:00',theme:'repo-card',music:'upbeat',repos:['azakhary/humanoit'],
- title:'Humanoit: Free 3D Character Creator in Your Browser',
- caption:`Make a 3D character in a browser tab 🧍
+{k:'scrap',ngay:'2026-12-28',gio:'17:00',theme:'giay-cat',music:'news',nguon:{url:'https://www.tomshardware.com/tech-industry/data-centers/nvidia-servers-that-were-destroyed-in-a-fire-reportedly-turn-up-in-china-in-great-condition-smugglers-may-have-found-a-way-to-bypass-export-controls',trich:'50% 50 five 5 23 $500 million 2023 2026'},
+ title:'"Burned" Nvidia Servers Reportedly Turned Up Working in China',
+ caption:`On paper, they burned in a fire. In China, they reportedly worked fine 🔥
 
-Humanoit is an open-source editor where you sculpt the face, comb the hair, sew the clothes from 2D patterns, then animate the result. Export to GLB or OBJ. One developer, Avetis Zakharyan, built it.
+The Information spoke with five smugglers. Two described Nvidia AI servers in South Korea that were written off as destroyed, certified as scrap, and shipped to China, where they sold for about 50% more.
 
-Good to know: it runs in desktop Chrome or Edge, some tools need a companion app, and the character files have their own license. Check the terms before you sell anything made with it.
+Big caveat: these are claims from anonymous smugglers. The fire could not be verified.
 
-Repo: azakhary/humanoit
-Game, film or avatar: what would you make?`,
- hashtags:['#3d','#gamedev','#opensource','#github'],
+It's one reason US lawmakers want tighter chip rules. Can rules like that ever work?
+
+Source: The Information, via Tom's Hardware`,
+ hashtags:['#nvidia','#ainews','#technews','#economy'],
  scenes:[
- {headline:'Made in a browser tab',text:"This 3D character was made in a browser tab. For free.",image:'eye-motion',mat:'bat-ngo'},
- {headline:'Meet Humanoit',text:"It's called Humanoit. It's open source, and one developer built it.",viz:{type:'repo',title:'Shape, dress and animate 3D characters',items:[{label:'azakhary/humanoit'}]},mat:'thich'},
- {headline:'Drag the face',text:"Pull the nose, change the jaw, then make it smile to check your work.",image:'face.webp',mat:'cuoi'},
- {headline:'Paint the hair',text:"Hair is made of real strands. You can comb it, trim it, and color a single lock.",image:'hair.webp',mat:'thich'},
- {headline:'Sew the clothes',text:"And clothes start as flat patterns, like real sewing. You edit the panels, and the outfit changes.",viz:{type:'flow',title:'Clothes, step by step',items:[{label:'Edit a flat pattern'},{label:'Sew the panels'},{label:'See how it drapes'}]},mat:'bat-ngo'},
- {headline:'Before you sell it',text:"One catch. The code is free to use, but the character files have their own license. So read it first. What would you make?",mat:'nghi'}]},
+ {headline:'Burned. Then it worked.',text:"On paper, these Nvidia servers burned in a fire. Then they reportedly turned up in China, working fine.",mat:'bat-ngo'},
+ {headline:'Five smugglers talked',text:"Five smugglers spoke to The Information. Two of them described this story, about servers in South Korea.",mat:'nghi'},
+ {headline:'From AI server to scrap',text:"The servers get written off, labeled as scrap, and shipped out. But they're not scrap at all.",viz:{type:'flow',title:'The claim',items:[{label:'Reported destroyed',icon:'triangle_alert'},{label:'Certified as scrap',icon:'scale'},{label:'Working in China',icon:'bot'}]},mat:'ngan'},
+ {headline:'Sold for 50% more',text:"Why bother? Because in China, they reportedly sold for fifty percent more.",viz:{type:'number',title:'',items:[{label:'reported markup in China',value:50,display:'+50%'}]},mat:'bat-ngo'},
+ {headline:'Is it true?',text:"Careful, though. This comes from anonymous smugglers, and nobody could verify the fire.",mat:'nghi'},
+ {headline:'Can rules stop this?',text:"The US is about to tighten its chip rules. Will that stop it, or just raise the price?",mat:'ranh'}]},
 
-{k:'openaistore',ngay:'2027-01-01',gio:'07:00',theme:'so-toi-gian',music:'upbeat',nguon:{url:'https://unusualwhales.com/news/openai-retail-job-postings-jony-ive-hardware-device-2026-12-24',trich:'$423,000 $318,000 423,000 318,000 423000 318000 2027'},
- title:"OpenAI's Job Ads Hint at Stores for Its First Device",
- caption:`OpenAI will pay up to $423,000 for someone to plan how its hardware gets sold in stores 🛍️
+{k:'pectin',ngay:'2026-12-29',gio:'10:00',theme:'khoi-mau',music:'upbeat',repos:['Cosmo/pectin'],
+ title:'Pectin: macOS on a Raspberry Pi 5, No Virtual Machine',
+ caption:`macOS, running on a Raspberry Pi 5 🍎
 
-Two job ads, first reported by Fortune, describe demo stations in "OpenAI-owned experiences" and in other retailers. They are for its first consumer device, designed with Jony Ive's team, now expected in 2027.
+Pectin boots macOS directly on a Pi 5. No virtual machine. The project lists Wi-Fi, two displays, USB and SSD boot as working. It runs from its own drive, so you can go back by unplugging it.
 
-What we don't know: the look, the price, the date, or if these will be real stores or pop-ups. OpenAI declined to say.
+It's experimental: HDMI audio can go missing, Bluetooth can take a few tries, and some apps won't work well. It is also not an Apple project, and Apple's license limits where macOS may run, so read it first.
 
-Would you try an OpenAI device in a store?
-
-Sources: Unusual Whales, BigGo Finance (Dec 24, 2026), citing Fortune`,
- hashtags:['#openai','#ainews','#gadgets','#technews'],
+Repo: Cosmo/pectin
+Would you try this on your Pi?`,
+ hashtags:['#raspberrypi','#macos','#opensource','#github'],
  scenes:[
- {headline:'An OpenAI store?',text:"OpenAI might be coming to a store near you. Two job ads gave it away.",mat:'bat-ngo'},
- {headline:'Up to $423,000',text:"One job pays up to four hundred and twenty three thousand dollars, plus shares, to plan how its hardware gets sold.",viz:{type:'number',title:'',items:[{label:'top pay for the retail lead, plus equity',value:423000,display:'$423,000'}]},mat:'bat-ngo'},
- {headline:'Try it by hand',text:"The other job builds displays and demo tables, in OpenAI's own spaces and in other shops.",viz:{type:'list',title:'What the job ads say',items:[{label:'OpenAI-owned spaces',icon:'map_pin'},{label:'Other retailers',icon:'globe'},{label:'Hands-on demos',icon:'circle_check'}]},mat:'thich'},
- {headline:'For what, exactly?',text:"It's for OpenAI's first device, designed with Jony Ive, who shaped the iPhone. It's now expected in twenty twenty seven.",mat:'nghi'},
- {headline:'What we don\'t know',text:"We still don't know the price, the look, or if these are real stores or just pop ups. OpenAI won't say.",mat:'nghi'},
- {headline:'Would you try it?',text:"Would you walk in and try it? Or is your phone enough?",mat:'ranh'}]},
+ {headline:'macOS on a Pi?',text:"This tiny board is running macOS. No Mac. No virtual machine.",image:'overview.webp',mat:'bat-ngo'},
+ {headline:'Meet Pectin',text:"The project is called Pectin. That's the stuff you find inside an apple.",viz:{type:'repo',title:'Run macOS directly on a Raspberry Pi 5',items:[{label:'Cosmo/pectin'}]},mat:'cuoi'},
+ {headline:'Two screens, even',text:"It can drive two screens, get on Wi-Fi, and start from an SSD.",image:'displays.webp',mat:'thich'},
+ {headline:'Easy to undo',text:"And it lives on its own drive. Want your old Pi back? Just unplug it.",mat:'thich'},
+ {headline:'Still experimental',text:"But it's an experiment. Sound can go missing, some apps struggle, and Apple's license limits where macOS can run.",viz:{type:'list',title:'Know before you try',items:[{label:'HDMI audio can go missing',icon:'triangle_alert'},{label:'Some apps struggle',icon:'clock'},{label:'Read Apple\'s license',icon:'scale'}]},mat:'nghi'},
+ {headline:'Cool or pointless?',text:"So, is this genius, or totally pointless? Tell me.",mat:'ranh'}]},
 
-{k:'nomodem',ngay:'2027-01-01',gio:'20:00',theme:'repo-neon',music:'news',repos:['jonathanmuller/NoModem'],
+{k:'nomodem',ngay:'2026-12-29',gio:'17:00',theme:'repo-neon',music:'news',repos:['jonathanmuller/NoModem'],
  title:'NoModem: 4G on a $5 Chip With No SIM Card',
  caption:`4G on a $5 chip, with no modem and no SIM card 📡
 
