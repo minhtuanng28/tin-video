@@ -130,3 +130,14 @@ Tab **Kịch bản Claude** nhận JSON viết sẵn rồi dựng và gửi Bàn
 ## Nguồn AI dự phòng
 
 ⚙ Cài đặt → **Nguồn AI viết chữ**: Gemini và các cổng kiểu OpenAI (OpenRouter, Groq, OpenAI, cổng tự nhập) chạy theo thứ tự. Nguồn lỗi bị tạm bỏ qua (429: 10 phút, quá tải: 3 phút, sai key hoặc sai model: 6 giờ). Tra Google và đọc PDF chỉ dùng được Gemini. Key chỉ nằm trong trình duyệt.
+
+## Dựng lời nói
+
+`loi-noi/`: thả clip bạn nói trước camera, trang chép lời, cắt khoảng lặng, chia cảnh theo lời rồi dựng video chữ động 9:16. Mở từ Học viện → Quầy sáng tạo → **Dựng lời nói**.
+
+- `ke-hoach.js` khớp chữ, cắt, chia cảnh (không cần AI, có kiểm thử); `canh.js` bố cục và chuyển cảnh; `vat.js` 18 vật minh hoạ; `tach-nen.js` tách người; `loi-noi.js` giao diện, xuất MP4, gửi Bàn duyệt.
+- Gemini chép lời và chia cảnh, dùng key đã lưu trong ⚙ Cài đặt. Hết lượt thì dán lời hoặc SRT rồi bấm **Chia nhanh trên máy**.
+- Hình không rời máy. Chỉ phần tiếng gửi tới Gemini khi bấm **Nghe và chép lời**. Bản chia cảnh của AI bị loại nếu đổi lời gốc.
+- Tách nền dùng [MediaPipe Selfie Segmenter](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) (Apache 2.0), tải từ CDN. Không tải được thì người nằm trong khung ảnh.
+- Mã và hình viết mới. Không dùng mã của Hop Studio vì giấy phép PolyForm Noncommercial không cho dùng thương mại.
+- Claude điều khiển qua `window.__ln`: `load(file)`, `hear()`, `own(lời)`, `plan({title,caption,hashtags,shots:[{text,key,layout,prop}]})`, `frame(giây)`, `render()`. Trang không tự gửi hay tự duyệt.
