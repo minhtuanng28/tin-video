@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="vi"><meta charset="utf-8"><title>Thử tách nền</title><body style="font:16px system-ui;background:#c8102e;color:#fff">
+<h1>Thử tách nền với thư viện thật</h1><pre id="r">đang chạy…</pre><div id="v"></div>
+<script type="module">
+import { createCutter, boxOf } from '../loi-noi/tach-nen.js?v=1'; import { mono } from '../loi-noi/canh.js?v=1'; const r = document.querySelector('#r');
+try {
+  const im = new Image(); im.crossOrigin = 'anonymous'; im.src = 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Commander_Eileen_Collins_-_GPN-2000-001177.jpg/500px-Commander_Eileen_Collins_-_GPN-2000-001177.jpg'; await im.decode();
+  const w = im.naturalWidth, h = im.naturalHeight, t0 = performance.now(), cut = await createCutter(), t1 = performance.now(); let m; for (let i = 0; i < 10; i++) m = cut(im, w, h, i / 30); const t2 = performance.now();
+  const c = mono(im, w, h, m.canvas), o = document.createElement('canvas'); o.width = w; o.height = h; o.getContext('2d').drawImage(c, 0, 0); document.querySelector('#v').append(o);
+  await document.fonts.ready; r.textContent = `XONG · tải ${Math.round(t1 - t0)} ms · mỗi khung ${((t2 - t1) / 10).toFixed(1)} ms · mặt nạ ${m.w}×${m.h} · khung người ${JSON.stringify(boxOf(m))} · WebCodecs ${'VideoEncoder' in window}`;
+} catch (e) { r.textContent = 'LỖI ' + (e.stack || e.message || e.type || e); }
+</script></body></html>
