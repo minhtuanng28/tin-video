@@ -1,6 +1,6 @@
 // Phòng Dựng lời nói. Chạy hoàn toàn trong trình duyệt, dùng chung cài đặt và Bàn duyệt với Tin → Video.
 import * as K from './ke-hoach.js?v=1';
-import { createStage, mono, strikeAt, PALETTES } from './canh.js?v=1';
+import { createStage, mono, strikeAt, PALETTES } from './canh.js?v=2';
 import { createCutter, boxOf } from './tach-nen.js?v=1';
 import { TRACKS, renderTrack } from '../music.js?v=9';
 
@@ -10,6 +10,8 @@ const cfg = () => read('tv_settings', {}), sleep = ms => new Promise(r => setTim
 const st = { file: null, key: '', MB: null, sink: null, w: 0, h: 0, dur: 0, voice: null, regions: [], words: [], shots: [], photos: [], cuts: null, tl: null, wave: null, cutter: null, cutterTried: false, box: null, meta: {}, video: null, wmode: 'cut', busy: false,
   opt: { pal: 'do', backstage: false, title: '', music: 'none', vol: 10, sfx: true, tight: true, ...read('tv_loinoi_opt', {}) } };
 const stage = createStage($('#stage'));
+// Đo chữ trước khi phông tải xong sẽ làm chữ dính nhau, nên mọi khung hình đều chờ đủ các độ đậm.
+const fonts = Promise.race([Promise.all(['300', '600', '700', '800', '900'].map(w => document.fonts.load(`${w} 40px "Be Vietnam Pro"`, 'Tiếng Việt ₫ “”'))).catch(() => {}), sleep(8000)]);
 function log(m, c = '') { const d = document.createElement('div'); d.textContent = m; d.className = c; $('#log').append(d); $('#log').scrollTop = 1e6; }
 async function run(name, fn) { // một việc nặng mỗi lúc, lỗi luôn hiện ra
   if (st.busy) return; stop(); st.busy = true; gate();
@@ -68,17 +70,17 @@ async function personAt(src, need) {
   if (need) { const m = st.box && st.cutter ? st.cutter(f, st.w, st.h, src) : null; p.img = mono(f, st.w, st.h, m?.canvas); p.cut = !!m; } return p;
 }
 const env = person => ({ person, pal: PALETTES[st.opt.pal] || PALETTES.do, photos: st.photos, meta: { left: cfg().channel || 'Mintun', right: new Date().getFullYear() + '' }, handle: cfg().handle ?? '@mintun', backstage: st.opt.backstage, title: st.opt.title, wave: st.wave });
-async function frame(t) { const s = st.tl.shots.find(s => t < s.end) || st.tl.shots.at(-1), need = K.LAYOUTS[s.layout]?.person; const p = need || st.opt.backstage ? await personAt(st.cuts.toSrc(t), need && s.layout !== 'goc') : null; stage.draw(t, st.tl, env(p)); }
+async function frame(t) { await fonts; const s = st.tl.shots.find(s => t < s.end) || st.tl.shots.at(-1), need = K.LAYOUTS[s.layout]?.person; const p = need || st.opt.backstage ? await personAt(st.cuts.toSrc(t), need && s.layout !== 'goc') : null; stage.draw(t, st.tl, env(p)); }
 async function still(src) { const f = await reader.get(src), c = $('#stage').getContext('2d'); $('#stage').width = 1080; $('#stage').height = 1920; if (f) { const k = Math.max(1080 / st.w, 1920 / st.h); c.drawImage(f, (1080 - st.w * k) / 2, (1920 - st.h * k) / 2, st.w * k, st.h * k); } }
 
 // ---------------------------------------------------------------- Gemini
-async function gemini(parts) {
+async function gemini(parts, wait = 150000) {
   const S = cfg(); if (!S.geminiKey) throw new Error('Chưa có Gemini API key. Mở Tin → Video, vào Cài đặt để nhập, rồi quay lại. Bạn cũng có thể dùng lời có sẵn.');
   const day = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10), used = Object.values(read('tv_usage', {})[day] || {}).reduce((a, u) => a + u.i + u.o, 0);
   if (S.dayCap > 0 && used >= S.dayCap) throw new Error('Đã chạm giới hạn token Gemini bạn đặt cho hôm nay.');
   const models = [...new Set([S.textModel || 'gemini-3.6-flash', ...(S.fallbackModels || 'gemini-3.7-flash, gemini-3.8-flash, gemini-3.5-flash, gemini-3.5-flash-lite').split(/[\s,]+/)].filter(Boolean))]; let last = '';
   for (const model of models) {
-    const stopper = new AbortController(), timer = setTimeout(() => stopper.abort(), 150000);
+    const stopper = new AbortController(), timer = setTimeout(() => stopper.abort(), wait);
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, { method: 'POST', signal: stopper.signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.geminiKey }, body: JSON.stringify({ contents: [{ parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 16000 } }) });
       const j = await r.json().catch(() => ({}));
@@ -93,8 +95,8 @@ async function wav16() { const b = await resample(st.voice, 16000), d = b.getCha
 const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
 async function hear() { log('Gemini đang nghe và chép lời…'); const j = await gemini([{ text: K.promptTranscribe() }, { inlineData: { mimeType: 'audio/wav', data: await b64(await wav16()) } }]); usePhrases(j.phrases || []); await aiShots(true); }
 async function aiShots(soft) {
-  log('AI đang chia cảnh…');
-  try { const j = await gemini([{ text: K.promptShots(st.words, st.cuts.duration) }]); usePlan(j); log(`Đã chia ${st.shots.length} cảnh.`, 'o'); }
+  log('AI đang chia cảnh, có thể mất hơn một phút. Bản chia trên máy đã hiện sẵn bên dưới.');
+  try { const j = await gemini([{ text: K.promptShots(st.words, st.cuts.duration) }], 80000); usePlan(j); log(`Đã chia ${st.shots.length} cảnh.`, 'o'); }
   catch (e) { if (!soft) throw e; log(`AI chưa chia cảnh được (${e.message}). Đang dùng bản chia trên máy.`, 'w'); }
 }
 
@@ -171,7 +173,7 @@ function showOut(on) { $('#out').classList.toggle('hidden', !on); $('#stage').cl
 // ---------------------------------------------------------------- xuất
 async function render() {
   if (!('VideoEncoder' in window)) throw new Error('Trình duyệt này không xuất được video. Hãy mở bằng Chrome hoặc Edge trên máy tính.');
-  const MB = st.MB, canvas = $('#stage'), d = st.tl.duration, bar = $('#bar'), t0 = performance.now(); bar.classList.remove('hidden'); bar.value = 0; showOut(false); await Promise.all(['300', '600', '700', '800', '900'].map(w => document.fonts.load(`${w} 40px "Be Vietnam Pro"`, 'Tiếng Việt'))).catch(() => {}); st.tl.shots.forEach(s => { s.set = null; });
+  const MB = st.MB, canvas = $('#stage'), d = st.tl.duration, bar = $('#bar'), t0 = performance.now(); bar.classList.remove('hidden'); bar.value = 0; showOut(false); await fonts; st.tl.shots.forEach(s => { s.set = null; });
   try {
     const format = new MB.Mp4OutputFormat({ fastStart: 'in-memory' }), v = await MB.getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'].filter(c => format.getSupportedVideoCodecs().includes(c)), { width: 1080, height: 1920 }), a = await MB.getFirstEncodableAudioCodec(['aac', 'opus'].filter(c => format.getSupportedAudioCodecs().includes(c)));
     if (!v || !a) throw new Error('Máy này không mã hoá được video 1080×1920 kèm tiếng.'); if (a !== 'aac') log('Trình duyệt không có AAC nên dùng Opus, Facebook và TikTok có thể mất tiếng. Hãy dựng trên Chrome của Mac hoặc Windows.', 'w');
@@ -214,7 +216,7 @@ $('#music').value = st.opt.music; $('#mvol').value = st.opt.vol; $('#sfx').check
 $('#music').onchange = e => { st.opt.music = e.target.value; redraw(); }; $('#mvol').onchange = e => { st.opt.vol = +e.target.value; redraw(); }; $('#sfx').onchange = e => { st.opt.sfx = e.target.checked; redraw(); }; $('#tight').onchange = e => { st.opt.tight = e.target.checked; if (st.words.length) rebuild(); };
 $('#backstage').onchange = e => { st.opt.backstage = e.target.checked; $('#titleBox').classList.toggle('hidden', !e.target.checked); redraw(); }; $('#title').oninput = e => { st.opt.title = e.target.value; redraw(); };
 if (window.parent !== window) { $('#toAcademy').classList.add('hidden'); }
-document.fonts?.load('900 40px "Be Vietnam Pro"', 'Tiếng Việt').then(() => { if (st.tl && !playing && !st.busy) { st.tl.shots.forEach(s => { s.set = null; }); redraw(); } }).catch(() => {});
+fonts.then(() => { document.fonts.addEventListener?.('loadingdone', () => { if (st.tl && !playing && !st.busy) { st.tl.shots.forEach(s => { s.set = null; }); redraw(); } }); });
 gate();
 /** Cổng cho Claude điều khiển qua trình duyệt. Không trả key. */
 window.__ln = { state: st, load: f => run('Đọc clip', () => load(f)), hear: () => run('Chép lời', hear), own: t => run('Khớp lời', async () => useOwn(t)), plan: p => run('Chia cảnh', async () => usePlan(p)), text: () => st.words.filter(w => !w.cut).map(w => w.w).join(' '), fillers: dropFillers, frame: async t => { await lock; stage.reset(); await frame(t); return $('#stage'); }, render: () => run('Dựng video', render), next: t => frame(t), layouts: K.LAYOUTS, props: K.PROPS, log: () => $('#log').innerText };
