@@ -2619,7 +2619,7 @@ function skinContent(P, si, t, tl, alpha, L, dy = 0) {
   const face = !que && faceOn(P), fh = 340 * L.s; if (face && viz?.type !== 'repo') B = { ...B, h: B.h - fh * 0.62 };
   const V = que || face && viz?.type !== 'repo' || (look && W > H) ? { ...L, full: false, imgTop: B.y, imgBot: B.y + B.h - 40 * L.s, headY: L.headY + (W > H ? 56 * L.s : 0) } : L;
   let F = null; ctx.save(); ctx.globalAlpha = alpha; ctx.translate(0, dy); if (im?.seek) im.seek(tin);
-  if (viz?.type === 've') veTranh(ctx, viz.items[0].label, { x: L.pad * 0.5, y: B.y - 30 * L.s, w: W - L.pad, h: B.h + 60 * L.s }, tin, sv.end - sv.start, FF(), false, skin);
+  if (viz?.type === 've') veTranh(ctx, viz.items[0].label, { x: L.pad * 0.5, y: B.y - 30 * L.s, w: W - L.pad, h: B.h + 60 * L.s }, tin + (si ? 0 : 1.1), sv.end - sv.start, FF(), false, skin); // cảnh đầu: khung hình đầu tiên đã có tranh để giữ người lướt
   else if (viz && REPO_VIZ.includes(viz.type)) drawRepoViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), skin, ff: FF(), lang: S.lang, B, s: L.s });
   else if (viz) drawViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), th: T(), color: COL(), ff: FF(), lang: S.lang, site: P.article?.site, artTitle: P.article?.title || '', dateText: dateOf(P), alpha, L: V, W, H, panel: (c, box) => skinPanel(c, skin, box, L.s) });
   else if (im && look && !P.article?.repo) F = lookPhoto(ctx, skin, im.el, B, L.s, tin, W, H, im.blur, t);
