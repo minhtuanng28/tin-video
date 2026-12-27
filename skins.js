@@ -2,7 +2,7 @@
 // Hình vẽ riêng cho Mintun bằng canvas, không dùng ảnh hay nhân vật của kênh khác.
 import { wrapText, fit, countUp, easeBack } from './graphics.js?v=7';
 
-import { LOOKS, isLook, lookBg, lookPanel, lookHeadline, lookStatement, lookLabel } from './styles.js?v=4';
+import { LOOKS, isLook, lookBg, lookPanel, lookHeadline, lookStatement, lookLabel } from './styles.js?v=5';
 
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = x => 1 - Math.pow(1 - cl(x), 3);

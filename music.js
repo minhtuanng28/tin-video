@@ -9,6 +9,9 @@ export const TRACKS = {
   corporate: { name: 'Sang trọng / BĐS', bpm: 100 },
   calm:      { name: 'Trầm lắng', bpm: 68 },
   moc:       { name: 'Mộc (đàn tranh, sáo)', bpm: 63 },
+  guitar:    { name: 'Guitar mộc, thong thả', bpm: 84 },
+  xua:       { name: 'Ngày xưa (piano, hộp nhạc)', bpm: 72 },
+  thien:     { name: 'Thiền (chuông bát, sáo trầm)', bpm: 46 },
 };
 
 const mf = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -73,6 +76,17 @@ class Engine {
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak * a, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + d); os.connect(g).connect(o.dest || this.master); os.start(t); os.stop(t + d + 0.05);
     });
   }
+  // guitar dây nylon: ấm, tắt nhanh hơn đàn tranh
+  gui(m, t, o = {}) {
+    const oc = this.oc, hz = mf(m), peak = o.g ?? 0.1, D = o.d ?? 1.3;
+    [[1, 1, D], [2, 0.32, D * 0.55], [3, 0.12, D * 0.35], [4, 0.05, D * 0.2]].forEach(([h, a, d]) => { const os = oc.createOscillator(), g = oc.createGain(); os.type = h === 1 ? 'triangle' : 'sine'; os.frequency.value = hz * h; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak * a, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + d); os.connect(g).connect(o.dest || this.master); os.start(t); os.stop(t + d + 0.05); });
+    this.nz(t, 0.02, peak * 0.12, 'bandpass', 1800, 1, o.dest);
+  }
+  // chuông bát: vài họa âm lệch, ngân rất dài
+  bat(m, t, o = {}) {
+    const oc = this.oc, hz = mf(m), peak = o.g ?? 0.14, D = o.d ?? 9;
+    [[1, 1, D], [1.004, 0.6, D], [2.71, 0.34, D * 0.6], [5.15, 0.13, D * 0.32], [8.4, 0.05, D * 0.16]].forEach(([h, a, d]) => { const os = oc.createOscillator(), g = oc.createGain(); os.frequency.value = hz * h; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak * a, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d); os.connect(g).connect(o.dest || this.master); os.start(t); os.stop(t + d + 0.05); });
+  }
   // sáo: sine rung nhẹ, có chút hơi
   sao(m, t, dur, o = {}) {
     const oc = this.oc, hz = mf(m), g = oc.createGain(), peak = o.g ?? 0.05, l = oc.createOscillator(), lg = oc.createGain();
@@ -108,6 +122,9 @@ const CH = {
   upbeat: [[60, 64, 67], [55, 59, 62], [57, 60, 64], [53, 57, 60]],        // C G Am F
   corporate: [[55, 59, 62], [50, 54, 57], [52, 55, 59], [48, 52, 55]],     // G D Em C
   moc: [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 64]], // Rê ngũ cung: D Bm G A
+  guitar: [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]], // C Am F G
+  xua: [[53, 57, 60, 65], [50, 57, 62, 65], [46, 53, 58, 62], [48, 55, 58, 64]],    // F Dm Bb C7
+  thien: [[38, 45, 50, 57], [38, 45, 52, 57], [38, 43, 50, 55], [38, 45, 50, 54]],  // giữ nền Rê
   calm: [[53, 57, 60, 64], [57, 60, 64, 67], [58, 62, 65, 69], [48, 52, 55, 58]], // Fmaj7 Am7 Bbmaj7 C7
 };
 
@@ -156,6 +173,20 @@ function arrange(E, id, nBars, dur) {
       E.tranh(ch[0], t0, { g: 0.13, d: 3, dest: bass }); E.tranh(ch[1], t0 + beat * 2, { g: 0.07, d: 2.4, dest: bass });
       ch.slice(1).forEach(m => E.note(m, t0, bar, { det: [-5, 5], type: 'triangle', cut: 700, a: 1.4, r: 2, g: 0.022, dest: pad }));
       if (full) [[[78, 0.5, 2.2], [76, 3, 0.9]], [[74, 0, 2.6]], [[71, 1, 1], [74, 2, 1.8]], [[73, 0, 1.4], [76, 2, 1.6]]][b % 4].forEach(([m, x, d]) => E.sao(m, t0 + x * beat, d * beat, { g: 0.04, dest: lead }));
+    } else if (id === 'guitar') { // guitar rải ngón, bass nhẹ, không trống
+      const p = [0, 2, 3, 2, 1, 2, 3, 2]; p.forEach((k, i) => E.gui(ch[k] + (k ? 0 : 0), t0 + i * beat / 2 + r() * 0.012, { g: (i % 4 === 0 ? 0.11 : 0.07), dest: keysO }));
+      E.gui(ch[0] - 12, t0, { g: 0.12, d: 1.8, dest: bass }); E.gui(ch[1] - 12, t0 + beat * 2, { g: 0.08, d: 1.5, dest: bass });
+      if (full) [[[72, 0.5], [76, 1.5], [74, 3]], [[72, 0.5], [69, 2]], [[69, 0], [72, 1.5], [77, 3]], [[74, 0.5], [71, 2]]][b % 4].forEach(([m, x]) => E.gui(m, t0 + x * beat, { g: 0.06, d: 1.7, dest: lead }));
+    } else if (id === 'xua') { // piano chậm, hộp nhạc điểm xa
+      ch.forEach((m, k) => E.keys(m, t0 + k * 0.06, bar * 0.9, { g: 0.055, r: 1.4, dest: keysO }));
+      [ch[2] + 12, ch[3] + 12, ch[1] + 24, ch[3] + 12].forEach((m, i) => { if (i || full) E.keys(m, t0 + (i + 0.5) * beat, beat, { g: 0.035, r: 1, dest: keysO }); });
+      E.note(root, t0, bar * 0.9, { type: 'sine', cut: 400, g: 0.13, a: 0.08, r: 0.5, dest: bass });
+      if (full) [[[84, 0], [81, 1.5], [77, 3]], [[81, 0.5], [77, 2]], [[82, 0], [77, 1.5], [74, 3]], [[76, 0.5], [79, 2]]][b % 4].forEach(([m, x]) => E.tranh(m, t0 + x * beat, { g: 0.03, d: 1.5, dest: lead }));
+    } else if (id === 'thien') { // chuông bát mỗi hai ô nhịp, nền trầm, sáo rất thưa
+      if (b % 2 === 0) E.bat(b % 4 ? 57 : 62, t0, { g: 0.13, d: 8, dest: keysO });
+      E.note(ch[0], t0, bar, { det: [-4, 4], type: 'triangle', cut: 320, a: 1.6, r: 2.4, g: 0.11, dest: bass });
+      ch.slice(1).forEach(m => E.note(m, t0, bar, { det: [-6, 0, 6], type: 'triangle', cut: 620, a: 2, r: 2.6, g: 0.03, dest: pad }));
+      if (full) [[[69, 1, 2.6]], [[66, 0.5, 1.4], [64, 2, 1.8]], [[62, 1, 2.6]], [[64, 0.5, 1.2], [66, 2, 1.8]]][b % 4].forEach(([m, x, d]) => E.sao(m, t0 + x * beat, d * beat, { g: 0.042, dest: lead }));
     } else { // calm
       ch.forEach(m => E.note(m, t0, bar, { det: [-7, 0, 7], type: 'sawtooth', cut: 900, a: 1.2, r: 2, g: 0.04, dest: pad }));
       const pick = [ch[3] + 12, ch[1] + 12, ch[2] + 12, ch[0] + 24];
