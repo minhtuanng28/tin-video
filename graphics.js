@@ -50,6 +50,7 @@ export const VIZ_TYPES = {
   repo: { name: 'Thẻ repo GitHub', desc: 'tên, mô tả, số sao thật', repo: true },
   terminal: { name: 'Dòng lệnh', desc: 'gõ lệnh cài trong README', repo: true },
   rank: { name: 'Xếp hạng repo', desc: 'top repo theo thứ tự', repo: true },
+  ve: { name: 'Tranh vẽ tay', desc: 'tranh nét mực, lên màu nước (ve.js)', repo: true },
 };
 export const ICON_NAMES = Object.keys(ICON_PATHS);
 const PATHS = {};
@@ -107,7 +108,7 @@ export function cleanViz(v, enabled) {
   if (!v || !v.type || v.type === 'none' || !VIZ_TYPES[v.type]) return null;
   if (enabled && !enabled.includes(v.type)) return null;
   const items = (v.items || []).map(x => ({ label: String(x.label || '').trim(), value: x.value === '' || x.value == null || !isFinite(+x.value) ? null : +x.value, display: String(x.display || '').trim(), icon: ICON_PATHS[x.icon] ? x.icon : '' })).filter(x => x.label || x.display);
-  const need = { number: 1, bars: 2, donut: 2, line: 3, list: 2, timeline: 2, flow: 2, compare: 2, quote: 1, repo: 1, terminal: 1, rank: 2 }[v.type];
+  const need = { number: 1, bars: 2, donut: 2, line: 3, list: 2, timeline: 2, flow: 2, compare: 2, quote: 1, repo: 1, terminal: 1, rank: 2, ve: 1 }[v.type];
   if (items.length < need) return null;
   if (['bars', 'donut', 'line'].includes(v.type) && items.filter(x => isFinite(valOf(x))).length < need) return null;
   return { type: v.type, title: String(v.title || '').trim(), unit: String(v.unit || '').trim(), items: items.slice(0, v.type === 'line' ? 8 : v.type === 'quote' ? 1 : 6), ...(v.repo ? { repo: v.repo } : {}) };
@@ -119,7 +120,7 @@ const norm = s => String(s).toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}
 /** Thời điểm hiện từng ý: tìm chỗ lời đọc nhắc tới ý đó, không thấy thì rải đều trong cảnh. */
 export function revealTimes(viz, words, sv) {
   const n = viz.items.length, t0 = sv.start + 0.35, t1 = Math.max(t0 + 0.5, sv.end - 0.7);
-  if (viz.type === 'quote' || viz.type === 'repo' || viz.type === 'number' && n === 1) return [t0];
+  if (viz.type === 'quote' || viz.type === 'repo' || viz.type === 've' || viz.type === 'number' && n === 1) return [t0];
   const toks = words.map(w => norm(w.w));
   const found = viz.items.map(() => null); let from = 0;
   viz.items.forEach((it, k) => {

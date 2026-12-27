@@ -1,6 +1,7 @@
 // Năm mẫu hình cho mọi loại tin. Tự vẽ bằng canvas cho Mintun, lấy cảm hứng bố cục từ các bộ mã nguồn mở:
 // lemomo-ai/lemo-opuscar (tin chữ lớn, khối màu), artemnovitckii/claude-animation-skills (giấy cắt, số tối giản), doorlessai/stickman-video-director (người que).
-import { wrapText, fit, easeBack } from './graphics.js?v=6';
+import { wrapText, fit, easeBack } from './graphics.js?v=7';
+import { nenGiay } from './ve.js?v=1';
 
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = x => 1 - Math.pow(1 - cl(x), 3);
@@ -10,6 +11,7 @@ export const LOOKS = {
   khoi: { light: true, panel: '#ffffff', line: '#151a3c', fg: '#151a3c', mute: '#5b6080', accent: '#2036c8', hot: '#2036c8', ok: '#0b8f6c', ink: '#ffffff', r: 0, upper: false, k: 1 },
   giay: { light: true, panel: '#fffdf6', line: '#d8ccb2', fg: '#1c1a17', mute: '#6b6354', accent: '#c8281f', hot: '#c8281f', ok: '#2f7d4f', ink: '#ffffff', r: 0, upper: false, k: 1 },
   so: { light: true, panel: '#ffffff', line: '#e4e4e7', fg: '#111113', mute: '#71717a', accent: '#111113', hot: '#111113', ok: '#16a34a', ink: '#ffffff', r: 30, upper: false, k: 0.94 },
+  ve: { light: true, panel: '#fbfaf0', line: '#2b3352', fg: '#2b3352', mute: '#6a6f86', accent: '#c2501c', hot: '#c2501c', ok: '#5f7f55', ink: '#ffffff', r: 0, upper: false, k: 1.12 },
   que: { light: true, panel: '#fffefa', line: '#1b1b1b', fg: '#1b1b1b', mute: '#5f5b53', accent: '#d9432f', hot: '#d9432f', ok: '#2f8f5b', ink: '#ffffff', r: 0, upper: false, k: 1.04 },
 };
 export const isLook = n => n in LOOKS;
@@ -37,7 +39,8 @@ function still(name, W, H, paint) { const key = W + 'x' + H; if (cache[name]?.ke
 
 export function lookBg(c, name, t, W, H, s) {
   c.drawImage(still(name, W, H, g => {
-    if (name === 'tin') {
+    if (name === 've') nenGiay(g, W, H, s);
+    else if (name === 'tin') {
       const b = g.createLinearGradient(0, 0, 0, H); b.addColorStop(0, '#1b1b20'); b.addColorStop(1, '#09090b'); g.fillStyle = b; g.fillRect(0, 0, W, H);
       g.fillStyle = 'rgba(255,255,255,0.025)'; for (let i = -H; i < W; i += 90 * s) { poly(g, [[i, H], [i + 40 * s, H], [i + H * 0.5 + 40 * s, 0], [i + H * 0.5, 0]]); g.fill(); }
     } else if (name === 'khoi') {
@@ -105,6 +108,7 @@ export function lookHeadline(c, name, text, hook, tin, L, W, H, ff, low = false,
     const p = ease((tin - i * 0.09) / 0.28), y = y0 + lh * (i + 0.5), w = c.measureText(ln).width, last = i === lines.length - 1, x0 = left ? x : x - w / 2; c.globalAlpha = a * p;
     if (name === 'tin') { if (last) { c.fillStyle = k.hot; c.fillRect(x0, y - lh * 0.47, (w + 32 * s) * p, lh * 0.94); } c.fillStyle = last ? k.ink : '#fff'; if (!last) { c.shadowColor = 'rgba(0,0,0,0.7)'; c.shadowBlur = 18 * s; } c.fillText(ln, x0 + (last ? 16 * s : 0), y + 3 * s + (1 - p) * 20 * s); c.shadowBlur = 0; }
     else if (name === 'giay') { c.save(); c.translate(W / 2, y); c.rotate((i % 2 ? 0.012 : -0.012)); c.fillStyle = '#fffdf6'; c.shadowColor = 'rgba(60,40,10,0.3)'; c.shadowBlur = 12 * s; c.shadowOffsetY = 5 * s; torn(c, -w / 2 - 26 * s, -lh * 0.47, w + 52 * s, lh * 0.94, s, i + 21); c.fill(); c.shadowColor = 'transparent'; if (last) { c.fillStyle = '#ffd21f'; c.fillRect(-w / 2 - 6 * s, lh * 0.02, (w + 12 * s) * ease((tin - 0.35) / 0.5), lh * 0.32); } c.fillStyle = k.fg; c.fillText(ln, 0, 3 * s); c.restore(); }
+    else if (name === 've') { if (last) { c.fillStyle = 'rgba(237,192,92,0.62)'; c.beginPath(); c.roundRect(x0 - 14 * s, y + lh * 0.08, (w + 28 * s) * ease((tin - 0.3) / 0.7), lh * 0.34, 16 * s); c.fill(); } c.fillStyle = k.fg; c.fillText(ln, x, y + (1 - p) * 16 * s); }
     else { c.fillStyle = name === 'khoi' && last ? k.accent : k.fg; c.fillText(ln, x, y + (1 - p) * 24 * s); if (name === 'que' && last) { c.strokeStyle = k.accent; c.lineWidth = 9 * s; c.lineCap = 'round'; const q = ease((tin - 0.3) / 0.4), n = 9, pts = []; for (let j = 0; j <= n * q; j++) pts.push([x0 + w * j / n, y + lh * 0.46 + (j % 2) * 6 * s]); if (pts.length > 1) sketch(c, pts, s, t, 9, 3); } }
   });
   c.restore();

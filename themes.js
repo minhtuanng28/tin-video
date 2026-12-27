@@ -15,6 +15,8 @@ export const THEMES = {
   'so-toi-gian': { name: 'Số tối giản', skin: 'so', font: 'Inter', dark: false, bg: '#fafafa', accent: '#111113', hl: '#2563eb' },
   'khoi-mau': { name: 'Khối màu', skin: 'khoi', font: 'Lexend', dark: false, bg: '#f6f4ee', accent: '#2036c8', hl: '#2036c8' },
   'nguoi-que': { name: 'Người que', skin: 'que', font: 'Baloo 2', dark: false, bg: '#f3eee2', accent: '#d9432f', hl: '#d9432f' },
+  // Kể chuyện cho người trung niên: tranh nét mực trên giấy dó, chữ to (ve.js)
+  've-tay': { name: 'Vẽ tay giấy dó', skin: 've', font: 'Lexend', dark: false, bg: '#f1f1e4', accent: '#c2501c', hl: '#c2501c' },
   // Mẫu làm cho video repo GitHub, dùng được cả cho tin thường (skins.js)
   'repo-pixel': { name: 'Pixel đêm biển', skin: 'pixel', font: 'Handjet', dark: true, bg: '#160b33', accent: '#ff4f8b', hl: '#ffcf3f' },
   'repo-neon': { name: 'Lưới neon', skin: 'neon', font: 'Be Vietnam Pro', dark: true, bg: '#04101f', accent: '#2f8bff', hl: '#5fd4ff' },
@@ -66,5 +68,6 @@ export const STYLE_PRESETS = {
   young: { name: 'Trẻ, năng động (tin MKT)', vi: 'young, energetic Vietnamese social-media presenter in their mid-20s, upbeat and natural, fairly fast pace', en: 'young, energetic American social-media creator in their mid-20s, upbeat and natural, fairly fast pace' },
   heart: { name: 'Truyền cảm, năng lượng (kể chuyện trẻ)', vi: 'young energetic Vietnamese storyteller, heartfelt and enthusiastic, vivid emotional range: curious hook, building excitement, warm sincere ending', en: 'young energetic American storyteller, heartfelt and enthusiastic, vivid emotional range: curious hook, building excitement, warm sincere ending' },
   news: { name: 'Chững chạc, đọc tin (~30 tuổi)', vi: 'mature, confident presenter in their early 30s, warm voice, natural and fairly brisk news-reading pace with short pauses', en: 'confident American news anchor in their early 30s, warm, clear, brisk pace' },
+  cochu: { name: 'Ấm, chậm (kể cho cô chú)', vi: 'gentle warm Vietnamese storyteller in their late 40s talking to older relatives over tea, slow unhurried pace, very clear pronunciation, soft smile, a calm pause after each sentence', en: 'gentle warm storyteller in their late 40s, slow unhurried pace, very clear, calm pauses' },
   friendly: { name: 'Gần gũi, kể chuyện', vi: 'friendly storyteller talking to a friend, relaxed and warm, natural pace', en: 'friendly storyteller talking to a friend, relaxed and warm, natural pace' },
 };
