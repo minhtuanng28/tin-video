@@ -6,12 +6,13 @@ import {extract, realtyPrompt, group, fits, pronounce} from './realty.js?v=1';
 // Tin → Video · bản cá nhân của Mintun
 // đọc bài → ảnh → Gemini viết kịch bản → fact-check → giọng AI → khớp phụ đề → nhạc + SFX → dựng MP4 (canvas + Mediabunny)
 import { VOICES, PROVIDERS, voiceKey, findVoice, SAMPLE, CONSULT_SAMPLE } from './voices.js?v=6';
-import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=10';
-import { TRACKS, renderTrack } from './music.js?v=9';
-import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox, easeBack } from './graphics.js?v=6';
+import { THEMES, FONTS, SUB_STYLES, FEEDS, STYLE_PRESETS } from './themes.js?v=11';
+import { TRACKS, renderTrack } from './music.js?v=10';
+import { VIZ_TYPES, ICON_NAMES, cleanViz, revealTimes, drawViz, drawFooter, FOOTERS, parseNum, vizBox, easeBack } from './graphics.js?v=7';
 import { hotRepos, parseRepo, readRepo, readTop, repoPrompt, repoVizRule, fillRepoViz, TOPICS, vn } from './github.js?v=1';
-import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=6';
-import { isLook, lookPhoto, queRoom, stickman } from './styles.js?v=3';
+import { veTranh, TRANH, TEN_TRANH } from './ve.js?v=1';
+import { REPO_VIZ, skinBg, skinPanel, skinLabel, skinHeadline, skinCaption, browserFrame, statement, drawRepoViz } from './skins.js?v=7';
+import { isLook, lookPhoto, queRoom, stickman } from './styles.js?v=4';
 import { FACES, loadFaces, hasFaces, faceOf, drawFace } from './face.js?v=3';
 import { PRESETS, cleanChain, ready, canServe, callOpenAI, listModels, publicOnly, Rest, runChain } from './models.js?v=2';
 
@@ -49,14 +50,16 @@ if (!saved.v3) {
   saveS();
 }
 // Kênh khác (vd kênh tiếng Anh) mượn cài đặt trong lúc dựng một video; bản lưu trên máy luôn là cài đặt gốc.
-const BRANDS = { repocrush: { logo: 'assets/logo-repocrush.png?v=1', set: { lang: 'en', channel: 'Repo Crush', handle: '@repocrush', introTag: 'AI NEWS', bandText: 'AI NEWS', outro: 'AI news and hot repos, every day', cta: 'Follow for more', intro: false, accent: '' } } };
+const BRANDS = { repocrush: { logo: 'assets/logo-repocrush.png?v=1', set: { lang: 'en', channel: 'Repo Crush', handle: '@repocrush', introTag: 'AI NEWS', bandText: 'AI NEWS', outro: 'AI news and hot repos, every day', cta: 'Follow for more', intro: false, accent: '' } },
+  // Kênh kể chuyện cho cô chú 45+: tên tạm, chờ Tuấn chốt tên và ảnh đại diện.
+  cochu: { set: { lang: 'vi', voiceVi: 'gemini:Sulafat', stylePreset: 'cochu', channel: 'Chuyện Nhỏ Mỗi Ngày', handle: '', introTag: '', bandText: '', band: false, intro: false, bgmVol: 0.09, sub: 'karaoke', outro: 'Mỗi ngày một chuyện nhỏ, kể cho cô chú nghe', cta: 'Theo dõi kênh nhé' } } };
 let brandKeep = null;
 function saveS() { try { localStorage.setItem('tv_settings', JSON.stringify({ ...S, ...brandKeep })); } catch {} }
 async function useBrand(name) {
   if (brandKeep) { Object.assign(S, brandKeep); brandKeep = null; if (!name) await loadLogo(); }
   const b = BRANDS[name]; if (!b) return;
   brandKeep = Object.fromEntries(Object.keys(b.set).map(k => [k, S[k]])); Object.assign(S, b.set);
-  try { state.logo = await loadImg(b.logo); } catch { state.logo = null; }
+  try { state.logo = b.logo ? await loadImg(b.logo) : null; } catch { state.logo = null; }
 }
 function safeJSON(t) { try { return JSON.parse(t); } catch { return null; } }
 
@@ -1124,7 +1127,7 @@ const VIZ_SCHEMA = { type: 'OBJECT', properties: {
   items: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, display: { type: 'STRING' }, value: { type: 'NUMBER' }, icon: { type: 'STRING' } }, required: ['label', 'display', 'icon'], propertyOrdering: ['label', 'display', 'value', 'icon'] } },
 }, required: ['type', 'title', 'unit', 'items'], propertyOrdering: ['type', 'title', 'unit', 'items'] };
 const SCENE_SCHEMA = { type: 'OBJECT', properties: { text: { type: 'STRING' }, headline: { type: 'STRING' }, image: { type: 'INTEGER' }, stat: { type: 'STRING' }, viz: VIZ_SCHEMA }, required: ['text', 'headline', 'image'] };
-const vizEnabled = () => S.vizAmount === 'off' ? [] : [...(S.vizOn || []).filter(k => VIZ_TYPES[k] && !VIZ_TYPES[k].repo), ...(state.article?.repo ? REPO_VIZ : [])];
+const vizEnabled = () => S.vizAmount === 'off' ? [] : [...(S.vizOn || []).filter(k => VIZ_TYPES[k] && !VIZ_TYPES[k].repo), ...(state.article?.repo ? REPO_VIZ : []), ...(T().skin === 've' ? ['ve'] : [])];
 function vizRule() {
   const on = vizEnabled(); if (!on.length) return '- "viz": luôn {"type":"none"}.';
   const kind = state.article?.kind, noNum = kind === 'topic';
@@ -2616,7 +2619,8 @@ function skinContent(P, si, t, tl, alpha, L, dy = 0) {
   const face = !que && faceOn(P), fh = 340 * L.s; if (face && viz?.type !== 'repo') B = { ...B, h: B.h - fh * 0.62 };
   const V = que || face && viz?.type !== 'repo' || (look && W > H) ? { ...L, full: false, imgTop: B.y, imgBot: B.y + B.h - 40 * L.s, headY: L.headY + (W > H ? 56 * L.s : 0) } : L;
   let F = null; ctx.save(); ctx.globalAlpha = alpha; ctx.translate(0, dy); if (im?.seek) im.seek(tin);
-  if (viz && REPO_VIZ.includes(viz.type)) drawRepoViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), skin, ff: FF(), lang: S.lang, B, s: L.s });
+  if (viz?.type === 've') veTranh(ctx, viz.items[0].label, { x: L.pad * 0.5, y: B.y - 30 * L.s, w: W - L.pad, h: B.h + 60 * L.s }, tin, sv.end - sv.start, FF());
+  else if (viz && REPO_VIZ.includes(viz.type)) drawRepoViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), skin, ff: FF(), lang: S.lang, B, s: L.s });
   else if (viz) drawViz(ctx, { viz, t, sv, times: vizTimes(tl, si, viz), th: T(), color: COL(), ff: FF(), lang: S.lang, site: P.article?.site, artTitle: P.article?.title || '', dateText: dateOf(P), alpha, L: V, W, H, panel: (c, box) => skinPanel(c, skin, box, L.s) });
   else if (im && look && !P.article?.repo) F = lookPhoto(ctx, skin, im.el, B, L.s, tin, W, H, im.blur, t);
   else if (im) F = browserFrame(ctx, skin, im.el, B, L.s, tin, P.article?.repo ? 'github.com/' + (P.article.repo.items.length === 1 ? P.article.repo.items[0].name : 'trending') : P.article?.site || S.channel || '');
@@ -2627,7 +2631,7 @@ function skinContent(P, si, t, tl, alpha, L, dy = 0) {
   ctx.restore();
 }
 /** Nhân vật chỉ có trong video repo khổ đứng hoặc vuông; mẫu Người que đã có nhân vật riêng. */
-const faceOn = P => S.face && hasFaces() && !!(P.article?.repo || brandKeep) && H >= W && T().skin !== 'que';
+const faceOn = P => S.face && hasFaces() && !!(P.article?.repo || brandKeep) && H >= W && !['que', 've'].includes(T().skin);
 const cl01 = x => Math.min(1, Math.max(0, x));
 function drawSkinFrame(P, si, t, tl, L) {
   const tin = t - tl.scenes[si].start, X = 0.3; skinBg(ctx, T().skin, t, W, H, L.s);
@@ -2828,7 +2832,7 @@ function heart(x, y, r) { ctx.beginPath(); ctx.moveTo(x, y + r * 0.35); ctx.bezi
 const outroDur = () => brandKeep ? OUTRO_NGAN : OUTRO;
 function drawOutro(dt, L, th) {
   const s = L.s, a = ease(dt / 0.45), land = W > H, en = S.lang === 'en';
-  ctx.fillStyle = `rgba(0,0,0,${0.82 * a})`; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = T().skin === 've' ? `rgba(43,51,82,${0.95 * a})` : `rgba(0,0,0,${0.82 * a})`; ctx.fillRect(0, 0, W, H);
   const rg = ctx.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, Math.max(W, H) * 0.55);
   rg.addColorStop(0, `rgba(${hexRgb(COL())},${0.32 * a})`); rg.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
   ctx.save(); ctx.globalAlpha = a; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2843,7 +2847,7 @@ function drawOutro(dt, L, th) {
   if (S.handle) { y += 62 * s; ctx.font = `600 ${38 * s}px ${FF()}`; ctx.fillStyle = 'rgba(255,255,255,0.72)'; ctx.fillText(S.handle, W / 2, y); }
   // CTA
   const ca = ease((dt - 0.35) / 0.4); y += 110 * s;
-  ctx.globalAlpha = a * ca; ctx.font = `900 ${70 * s}px ${FF()}`; ctx.fillStyle = HL(); ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 16 * s;
+  ctx.globalAlpha = a * ca; ctx.font = `900 ${70 * s}px ${FF()}`; ctx.fillStyle = T().skin === 've' ? '#edc05c' : HL(); ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 16 * s;
   ctx.fillText(S.cta || 'Click follow', W / 2, y + (1 - ca) * 30 * s); ctx.shadowBlur = 0;
   const ay = y + 62 * s + Math.sin(dt * 9) * 9 * s;
   ctx.strokeStyle = HL(); ctx.lineWidth = 9 * s; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -2879,7 +2883,12 @@ function captionGroups(words) {
     if (cur.length && (cur.length >= max || words[cur.at(-1)].scene !== w.scene)) { groups.push(cur); cur = []; }
     cur.push(i); if (/[,.!?;:…]$/.test(w.w) && cur.length >= 2) { groups.push(cur); cur = []; }
   });
-  if (cur.length) groups.push(cur); return groups;
+  if (cur.length) groups.push(cur);
+  if (T().skin === 've') for (let i = 1; i < groups.length; i++) { // chữ to, đọc chậm: không để một, hai từ đứng lẻ
+    const a = groups[i - 1], b = groups[i]; if (b.length > 2 || words[a[0]].scene !== words[b[0]].scene || /[,.!?;:…]$/.test(words[a.at(-1)].w)) continue;
+    b.unshift(...a.splice(Math.ceil((a.length + b.length) / 2)));
+  }
+  return groups;
 }
 function drawCaptions(t, tl, L, th) {
   const words = tl.words; if (!words.length || t < words[0].start - 0.1) return;
@@ -2888,7 +2897,7 @@ function drawCaptions(t, tl, L, th) {
   if (!tl._groups || tl._groupsFor !== S.sub + W + T().skin) { tl._groups = captionGroups(words); tl._groupsFor = S.sub + W + T().skin; }
   const grp = tl._groups.find(g => g.includes(wi)); if (!grp || t > words[grp.at(-1)].end + 0.8) return;
   if (th.skin === 'pixel') return skinCaption(ctx, grp.map(i => words[i].w), grp.indexOf(wi), L.capY, W, L.s, FF());
-  const s = L.s, style = th.skin === 'card' ? 'box' : S.sub, dark = th.skin ? th.dark : th.dark || L.full || style === 'box';
+  const s = L.s * (th.skin === 've' ? 1.2 : 1), style = th.skin === 'card' ? 'box' : th.skin === 've' ? 'karaoke' : S.sub, dark = th.skin ? th.dark : th.dark || L.full || style === 'box';
   if (style === 'pop') {
     const w = words[wi], k = easeBack((t - w.start) / 0.18), size = 112 * s;
     ctx.save(); ctx.font = `900 ${size}px ${FF()}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -2896,7 +2905,7 @@ function drawCaptions(t, tl, L, th) {
     const txt = w.w.replace(/[,.;:]$/, ''); ctx.strokeText(txt, 0, 0); ctx.fillStyle = wi % 2 ? HL() : '#fff'; ctx.fillText(txt, 0, 0); ctx.restore(); return;
   }
   ctx.font = `800 ${70 * s}px ${FF()}`; ctx.textBaseline = 'middle';
-  const space = S.lang === 'zh' ? 0 : ctx.measureText(' ').width, maxW = Math.min(W - 140 * s, 1500 * s);
+  const space = S.lang === 'zh' ? 0 : ctx.measureText(' ').width, maxW = Math.min(W - 116 * s, 1500 * s);
   const items = grp.map(i => ({ i, ww: ctx.measureText(words[i].w).width }));
   const widthOf = arr => arr.reduce((a, x, k) => a + x.ww + (k ? space : 0), 0);
   let lines;
@@ -2950,7 +2959,8 @@ async function coverBlob() {
   }
   if (th.skin) { // bìa tin theo mẫu hình riêng
     const text = P.script.title || P.script.scenes[0].headline, pic = skinImage(P, 0) || im, room = th.skin === 'que' && H > W ? queRoom(vizBox(L, W, H), s) : null, B = room ? room.B : vizBox(L, W, H);
-    skinBg(ctx, th.skin, 1, W, H, s);
+    skinBg(ctx, th.skin, 1, W, H, s); const tr = vizOf(P.script.scenes[0]);
+    if (tr?.type === 've') { veTranh(ctx, tr.items[0].label, { x: L.pad * 0.5, y: B.y, w: W - L.pad, h: B.h + 60 * s }, 9, 9, FF(), true); drawTopBar(P, L, th); skinHeadline(ctx, th.skin, text, true, 9, L, W, FF(), { H, t: 1 }); return { blob: await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.88)), title: text }; }
     if (pic && isLook(th.skin)) lookPhoto(ctx, th.skin, pic.el, B, s, 9, W, H, pic.blur, 1); else if (pic) browserFrame(ctx, th.skin, pic.el, B, s, 9, P.article?.site || ''); else statement(ctx, th.skin, text, B, s, 9, FF(), 1);
     if (room) stickman(ctx, W * 0.24, room.foot, room.h, 0, 1, s, false);
     drawTopBar(P, L, th); if (pic) skinHeadline(ctx, th.skin, text, true, 9, L, W, FF(), { H, t: 1, low: th.skin === 'tin' && H > W });
@@ -3691,6 +3701,7 @@ async function claudeScript(d, send = false) {
     else setArticle({ kind: 'own', url: '', title: d.title || scenes[0].text.slice(0, 80), text: scenes.map(s => s.text).join('\n\n'), images: [] });
     if (!state.article) throw new Error('Không đọc được nguồn của kịch bản.');
     for (const s of scenes) if (typeof s.image === 'string') { const k = state.images.findIndex(i => i.src.includes(s.image)); if (k < 0) throw new Error('Không thấy ảnh ' + s.image); s.image = k; } // chọn ảnh theo tên file, không phụ thuộc thứ tự
+    for (const s of scenes) if (s.viz?.type === 've' && !TRANH[s.viz.items?.[0]?.label]) throw new Error('Không có tranh: ' + (s.viz.items?.[0]?.label || '(trống)') + '. Có: ' + TEN_TRANH.join(', '));
     if (THEMES[d.theme]) state.article.repo ? (THEMES[d.theme].skin && (state.article.repo.theme = d.theme)) : (state.article.theme = d.theme);
     state.runUsage = {}; state.voice = null; state.recs = [];
     state.script = normalizeScript({ title: String(d.title || state.article.title).slice(0, 150), caption: String(d.caption || ''), hashtags: (d.hashtags || []).map(String).slice(0, 6), music: d.music || '', notes: [], keywords: [], byClaude: true,
