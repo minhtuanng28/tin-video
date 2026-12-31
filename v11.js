@@ -74,7 +74,7 @@ Safe Anything scans your code for leaked keys, common security holes and risky A
 Good to know: no scanner finds everything. For an app that handles money or personal data, get a person to review it too.`,'cybersecurity vibecoding opensource github',[
 ['Is your app leaking?',"If you built an app with AI, your passwords might be sitting in the code.",'','bat-ngo'],
 ['Meet Safe Anything',"This is Safe Anything. A free, open-source security check.",'repo','thich'],
-['One command',"Run one command in your project, and it reads every file.",'$npx safe-anything .','cuoi'],
+['One command',"Run one command in your project, and it reads every file.",'','cuoi'],
 ['What it looks for',"It looks for leaked keys, common holes, and risky settings in your AI agent.",['Leaked keys and passwords','Common security holes','Risky AI agent settings'],'nghi'],
 ['Good to know',"No scanner catches everything. If your app handles money, ask a person to check it too.",'','nghi'],
 ['Checked yours yet?',"Have you ever checked yours?",'','ranh']]),
